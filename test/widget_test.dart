@@ -16,7 +16,8 @@ void main() {
 
     // Verify that the navigation bar destinations are displayed.
     expect(find.text('Home'), findsOneWidget);
-    expect(find.text('Run'), findsOneWidget);
-    expect(find.text('Profile'), findsOneWidget);
+    expect(find.text('Cardio'), findsOneWidget);
+    expect(find.text('Academia'), findsOneWidget);
+    expect(find.text('Perfil'), findsOneWidget);
   });
 }

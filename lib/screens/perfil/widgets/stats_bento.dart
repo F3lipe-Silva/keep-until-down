@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../theme/app_theme.dart';
 import '../../../repositories/workout_repository.dart';
+import '../../../models/activity_modality.dart';
 
 class StatsBento extends StatelessWidget {
   const StatsBento({super.key});
@@ -8,14 +9,19 @@ class StatsBento extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final workouts = WorkoutRepository().workouts;
-    final totalRuns = workouts.length;
-    
-    String longestRun = '0:00';
-    
-    if (totalRuns > 0) {
-      final bestRun = workouts.reduce((curr, next) => curr.totalSeconds > next.totalSeconds ? curr : next);
-      longestRun = bestRun.formattedDuration;
-    }
+
+    final cardioWorkouts = workouts.where((w) =>
+        w.modality == ActivityModality.run ||
+        w.modality == ActivityModality.walk ||
+        w.modality == ActivityModality.stationaryBike ||
+        w.modality == ActivityModality.jumpRope).toList();
+
+    final forceWorkouts = workouts.where((w) =>
+        w.modality == ActivityModality.plank ||
+        w.modality == ActivityModality.pushUp).toList();
+
+    final cardioMinutes = (cardioWorkouts.fold(0, (sum, w) => sum + w.totalSeconds) / 60).toStringAsFixed(0);
+    final forceMinutes = (forceWorkouts.fold(0, (sum, w) => sum + w.totalSeconds) / 60).toStringAsFixed(0);
 
     return GridView.count(
       shrinkWrap: true,
@@ -25,10 +31,10 @@ class StatsBento extends StatelessWidget {
       mainAxisSpacing: 16,
       childAspectRatio: 1.5,
       children: [
-        _StatItem(label: 'TOTAL TIME', value: '${(workouts.fold(0, (sum, w) => sum + w.totalSeconds) / 60).toStringAsFixed(0)} MIN'),
-        _StatItem(label: 'LONGEST RUN', value: longestRun),
-        _StatItem(label: 'RUNS', value: '$totalRuns'),
-        _StatItem(label: 'LAST RUN', value: totalRuns > 0 ? workouts.first.formattedDuration : '0:00'),
+        _StatItem(label: 'TREINOS CARDIO', value: '${cardioWorkouts.length}'),
+        _StatItem(label: 'MINUTOS CARDIO', value: '$cardioMinutes MIN'),
+        _StatItem(label: 'TREINOS FORÇA', value: '${forceWorkouts.length}'),
+        _StatItem(label: 'MINUTOS FORÇA', value: '$forceMinutes MIN'),
       ],
     );
   }

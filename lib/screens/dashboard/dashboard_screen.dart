@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 import '../../repositories/workout_repository.dart';
 import '../../repositories/goal_repository.dart';
-import '../corrida_ativa/run_setup_screen.dart';
+import '../../repositories/profile_repository.dart';
+import '../corrida_ativa/corrida_ativa_screen.dart';
+import '../../models/workout_interval.dart';
+import '../../models/activity_modality.dart';
 import 'widgets/bento_stats_grid.dart';
 import 'widgets/weekly_momentum_chart.dart';
 import 'widgets/progression_map.dart';
@@ -22,6 +25,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _loadData() async {
+    await ProfileRepository().load();
     await WorkoutRepository().loadWorkouts();
     await GoalRepository().loadGoal();
     setState(() {});
@@ -234,12 +238,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildGreeting(BuildContext context) {
-    return const Column(
+    final name = ProfileRepository().name;
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Olá, Corredor!', style: TextStyle(color: AppColors.onSurface, fontSize: 32, fontWeight: FontWeight.bold, fontFamily: 'Anybody')),
-        SizedBox(height: 4),
-        Text('Pronto para superar seus limites hoje?', style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 16)),
+        Text(
+          'Olá, $name!',
+          style: const TextStyle(color: AppColors.onSurface, fontSize: 32, fontWeight: FontWeight.bold, fontFamily: 'Anybody'),
+        ),
+        const SizedBox(height: 4),
+        const Text('Pronto para superar seus limites hoje?', style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 16)),
       ],
     );
   }
@@ -259,7 +267,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
             children: [
               Expanded(
                 child: ElevatedButton(
-                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (context) => const RunSetupScreen())),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (context) => CorridaAtivaScreen(
+                        title: 'Corrida Livre',
+                        modality: ActivityModality.run,
+                        intervals: [
+                          WorkoutInterval(type: ActivityType.run, durationSeconds: 1800),
+                        ],
+                      ),
+                    ),
+                  ),
                   style: ElevatedButton.styleFrom(backgroundColor: AppColors.primaryContainer, foregroundColor: AppColors.onPrimaryFixed, padding: const EdgeInsets.symmetric(vertical: 20)),
                   child: const Text('CORRIDA LIVRE', style: TextStyle(fontWeight: FontWeight.bold)),
                 ),

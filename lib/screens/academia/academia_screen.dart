@@ -1,0 +1,499 @@
+import 'package:flutter/material.dart';
+import '../../theme/app_theme.dart';
+import '../../repositories/gym_repository.dart';
+import '../../models/gym_workout.dart';
+import 'create_ficha_screen.dart';
+import 'active_gym_screen.dart';
+import 'widgets/exercise_library_view.dart';
+
+class AcademiaScreen extends StatefulWidget {
+  const AcademiaScreen({super.key});
+
+  @override
+  State<AcademiaScreen> createState() => _AcademiaScreenState();
+}
+
+class _AcademiaScreenState extends State<AcademiaScreen> with SingleTickerProviderStateMixin {
+  late TabController _tabController;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 2, vsync: this);
+    _loadData();
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadData() async {
+    await GymRepository().loadAll();
+    setState(() {});
+  }
+
+  void _confirmDeleteSheet(BuildContext context, GymWorkoutSheet sheet) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppColors.surfaceContainerHigh,
+        title: const Text('Excluir Ficha', style: TextStyle(color: AppColors.primary, fontFamily: 'Anybody')),
+        content: Text('Tem certeza que deseja excluir a ficha "${sheet.name}"?', style: const TextStyle(color: AppColors.onSurfaceVariant)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('CANCELAR', style: TextStyle(color: AppColors.onSurfaceVariant)),
+          ),
+          TextButton(
+            onPressed: () async {
+              Navigator.of(context).pop();
+              await GymRepository().deleteSheet(sheet.id);
+              _loadData();
+            },
+            child: const Text('EXCLUIR', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _formatLastCompleted(DateTime? date) {
+    if (date == null) return 'Nunca realizado';
+    final day = date.day.toString().padLeft(2, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    final year = date.year;
+    return 'Último treino: $day/$month/$year';
+  }
+
+  void _showWorkoutPreview(BuildContext context, GymWorkoutSheet sheet, {required bool isPreset}) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppColors.surfaceContainerHigh,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        final totalSets = sheet.exercises.fold(0, (sum, e) => sum + e.sets.length);
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 16),
+                  decoration: BoxDecoration(
+                    color: AppColors.outlineVariant.withValues(alpha: 0.3),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      sheet.name.toUpperCase(),
+                      style: const TextStyle(
+                        fontFamily: 'Anybody',
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close, color: AppColors.onSurfaceVariant),
+                    onPressed: () => Navigator.pop(ctx),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${sheet.exercises.length} Exercícios • $totalSets Séries',
+                style: const TextStyle(
+                  color: AppColors.onSurfaceVariant,
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Divider(color: AppColors.outlineVariant, height: 1),
+              const SizedBox(height: 12),
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: sheet.exercises.length,
+                  separatorBuilder: (_, _) => const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 6),
+                    child: Divider(color: AppColors.outlineVariant, height: 1),
+                  ),
+                  itemBuilder: (_, idx) {
+                    final ex = sheet.exercises[idx];
+                    final exSets = ex.sets.length;
+                    final totalReps = ex.sets.fold(0, (sum, s) => sum + s.reps);
+                    final hasWeight = ex.sets.any((s) => s.weight > 0);
+                    return Row(
+                      children: [
+                        Container(
+                          width: 28,
+                          height: 28,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryContainer.withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            '${idx + 1}',
+                            style: const TextStyle(
+                              color: AppColors.primaryContainer,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                ex.exercise.name,
+                                style: const TextStyle(
+                                  color: AppColors.primary,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 15,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '$exSets séries • $totalReps reps${hasWeight ? ' • ${ex.sets.map((s) => '${s.weight.toStringAsFixed(0)}kg').join(' / ')}' : ''}',
+                                style: TextStyle(
+                                  color: AppColors.onSurfaceVariant.withValues(alpha: 0.7),
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.onSurfaceVariant,
+                        side: BorderSide(color: AppColors.outlineVariant.withValues(alpha: 0.3)),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      child: const Text('CANCELAR', style: TextStyle(fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        _startWorkout(context, sheet, isPreset: isPreset);
+                      },
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.primaryContainer,
+                        foregroundColor: AppColors.onPrimaryFixed,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      child: const Text('INICIAR TREINO', style: TextStyle(fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _startWorkout(BuildContext context, GymWorkoutSheet sheet, {required bool isPreset}) async {
+    if (isPreset) {
+      await GymRepository().importPresetSheet(sheet);
+    }
+    if (!context.mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => ActiveGymScreen(sheet: sheet),
+      ),
+    );
+    _loadData();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        backgroundColor: AppColors.background,
+        elevation: 0,
+        title: const Row(
+          children: [
+            CircleAvatar(radius: 20, backgroundColor: AppColors.surfaceContainer, child: Icon(Icons.fitness_center, color: AppColors.primaryContainer, size: 20)),
+            SizedBox(width: 16),
+            Text('STRIDE_GYM', style: TextStyle(fontFamily: 'Anybody', fontWeight: FontWeight.w900, fontSize: 24, color: AppColors.primaryContainer, fontStyle: FontStyle.italic)),
+          ],
+        ),
+        bottom: TabBar(
+          controller: _tabController,
+          indicatorColor: AppColors.primaryContainer,
+          labelColor: AppColors.primaryContainer,
+          unselectedLabelColor: AppColors.onSurfaceVariant,
+          labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+          tabs: const [
+            Tab(text: 'TREINOS'),
+            Tab(text: 'EXERCÍCIOS'),
+          ],
+        ),
+      ),
+      body: TabBarView(
+        controller: _tabController,
+        children: [
+          _buildTreinosTab(),
+          _buildExerciciosTab(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTreinosTab() {
+    final sheets = GymRepository().sheets;
+    final presets = GymRepository().getPresetSheets();
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: () async {
+                    await Navigator.of(context).push(
+                      MaterialPageRoute(builder: (context) => const CreateFichaScreen()),
+                    );
+                    _loadData();
+                  },
+                  icon: const Icon(Icons.add, size: 20),
+                  label: const Text('CRIAR TREINO', style: TextStyle(fontWeight: FontWeight.bold)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primaryContainer,
+                    foregroundColor: AppColors.onPrimaryFixed,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    elevation: 0,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
+
+          if (sheets.isEmpty && presets.isEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 16),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.outlineVariant.withValues(alpha: 0.1)),
+              ),
+              child: const Column(
+                children: [
+                  Icon(Icons.fitness_center_outlined, color: AppColors.outlineVariant, size: 64),
+                  SizedBox(height: 16),
+                  Text(
+                    'Nenhum treino cadastrado',
+                    style: TextStyle(color: AppColors.primary, fontSize: 18, fontWeight: FontWeight.bold, fontFamily: 'Anybody'),
+                  ),
+                  SizedBox(height: 8),
+                  Text(
+                    'Crie seu primeiro treino tocando no botão acima!',
+                    style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 14),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            )
+          else
+            ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: sheets.length + presets.length,
+              separatorBuilder: (context, index) => const SizedBox(height: 16),
+              itemBuilder: (context, index) {
+                final bool isPreset = index >= sheets.length;
+                final sheet = isPreset ? presets[index - sheets.length] : sheets[index];
+                final totalSets = sheet.exercises.fold(0, (sum, e) => sum + e.sets.length);
+                final isCalisthenics = isPreset && sheet.id.contains('calist');
+
+                return Container(
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceContainer,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: isPreset
+                          ? AppColors.primaryContainer.withValues(alpha: 0.2)
+                          : AppColors.outlineVariant.withValues(alpha: 0.2),
+                    ),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: Material(
+                      color: Colors.transparent,
+                        child: InkWell(
+                        onTap: () => _showWorkoutPreview(context, sheet, isPreset: isPreset),
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  if (isPreset) ...[
+                                    Icon(
+                                      isCalisthenics ? Icons.sports_gymnastics : Icons.auto_awesome,
+                                      color: AppColors.primaryContainer,
+                                      size: 16,
+                                    ),
+                                    const SizedBox(width: 8),
+                                  ],
+                                  Expanded(
+                                    child: Text(
+                                      sheet.name.toUpperCase(),
+                                      style: const TextStyle(
+                                        fontFamily: 'Anybody',
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.bold,
+                                        color: AppColors.primary,
+                                      ),
+                                    ),
+                                  ),
+                                  if (!isPreset) ...[
+                                    IconButton(
+                                      icon: const Icon(Icons.edit_outlined, color: AppColors.primaryContainer, size: 22),
+                                      onPressed: () async {
+                                        await Navigator.of(context).push(
+                                          MaterialPageRoute(
+                                            builder: (context) => CreateFichaScreen(sheetToEdit: sheet),
+                                          ),
+                                        );
+                                        _loadData();
+                                      },
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 22),
+                                      onPressed: () => _confirmDeleteSheet(context, sheet),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                '${sheet.exercises.length} Exercícios • $totalSets Séries no Total',
+                                style: const TextStyle(
+                                  color: AppColors.onSurfaceVariant,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 4,
+                                children: sheet.exercises.map((e) {
+                                  return Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: isPreset
+                                          ? AppColors.primaryContainer.withValues(alpha: 0.1)
+                                          : AppColors.surfaceContainerHigh,
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      e.exercise.name,
+                                      style: TextStyle(
+                                        color: isPreset ? AppColors.primaryContainer : AppColors.primary,
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                  );
+                                }).toList(),
+                              ),
+                              if (!isPreset) ...[
+                                const SizedBox(height: 16),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      _formatLastCompleted(sheet.lastCompleted),
+                                      style: const TextStyle(
+                                        color: AppColors.onSurfaceVariant,
+                                        fontSize: 12,
+                                        fontFamily: 'JetBrains Mono',
+                                      ),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.primaryContainer,
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
+                                      child: const Row(
+                                        children: [
+                                          Icon(Icons.play_arrow_rounded, color: AppColors.onPrimaryFixed, size: 18),
+                                          SizedBox(width: 4),
+                                          Text(
+                                            'INICIAR',
+                                            style: TextStyle(
+                                              color: AppColors.onPrimaryFixed,
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 12,
+                                              letterSpacing: 0.5,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildExerciciosTab() {
+    return const ExerciseLibraryView();
+  }
+}

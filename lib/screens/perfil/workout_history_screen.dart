@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 import '../../repositories/workout_repository.dart';
 import '../../models/workout.dart';
+import '../../models/activity_modality.dart';
 import '../planos_de_treino/details/workout_detail_screen.dart';
 
 enum SortOrder { newest, longest, fastest }
@@ -108,7 +109,7 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
               controller: _searchController,
               style: const TextStyle(color: AppColors.primary),
               decoration: InputDecoration(
-                hintText: 'Buscar por título da corrida...',
+                hintText: 'Buscar por título do treino...',
                 hintStyle: const TextStyle(color: AppColors.onSurfaceVariant),
                 prefixIcon: const Icon(Icons.search, color: AppColors.onSurfaceVariant),
                 suffixIcon: _searchController.text.isNotEmpty
@@ -153,7 +154,7 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
                 ? const Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.directions_run, color: AppColors.outlineVariant, size: 64),
+                      Icon(Icons.fitness_center, color: AppColors.outlineVariant, size: 64),
                       SizedBox(height: 16),
                       Text(
                         'Nenhuma atividade encontrada',
@@ -213,6 +214,22 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
         ? '$hours:${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}'
         : '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
 
+    final bool hasDistance = workout.distance != null && workout.distance! > 0;
+
+    final String exerciseName = workout.modality == ActivityModality.plank
+        ? 'Prancha'
+        : workout.modality == ActivityModality.pushUp
+            ? 'Flexão'
+            : workout.modality == ActivityModality.jumpRope
+                ? 'Pular Corda'
+                : workout.modality == ActivityModality.gym
+                    ? 'Academia'
+                    : 'Cardio';
+
+    final String intervalsStr = workout.totalIntervals != null
+        ? '${workout.intervalsCompleted}/${workout.totalIntervals}'
+        : '1/1';
+
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surfaceContainer,
@@ -259,9 +276,15 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    _buildStatCol('DISTÂNCIA', distanceStr),
-                    _buildStatCol('TEMPO', durationStr),
-                    _buildStatCol('PACE RITMO', '$paceStr /km'),
+                    if (hasDistance) ...[
+                      _buildStatCol('DISTÂNCIA', distanceStr),
+                      _buildStatCol('TEMPO', durationStr),
+                      _buildStatCol('PACE RITMO', '$paceStr /km'),
+                    ] else ...[
+                      _buildStatCol('EXERCÍCIO', exerciseName.toUpperCase()),
+                      _buildStatCol('TEMPO', durationStr),
+                      _buildStatCol('INTERVALOS', intervalsStr),
+                    ],
                   ],
                 ),
               ],

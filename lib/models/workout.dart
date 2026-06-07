@@ -10,6 +10,8 @@ class Workout {
   final List<Map<String, double>> path;
   final List<double> splits;
   final ActivityModality modality;
+  final List<String>? gymExerciseNames;
+  final List<Map<String, dynamic>>? gymExerciseDetails;
 
   Workout({
     required this.title,
@@ -21,6 +23,8 @@ class Workout {
     required this.path,
     this.splits = const [],
     this.modality = ActivityModality.run,
+    this.gymExerciseNames,
+    this.gymExerciseDetails,
   });
 
   Map<String, dynamic> toJson() => {
@@ -33,6 +37,8 @@ class Workout {
     'path': path,
     'splits': splits,
     'modality': modality.name,
+    if (gymExerciseNames != null) 'gymExerciseNames': gymExerciseNames,
+    if (gymExerciseDetails != null) 'gymExerciseDetails': gymExerciseDetails,
   };
 
   factory Workout.fromJson(Map<String, dynamic> json) => Workout(
@@ -52,6 +58,12 @@ class Workout {
             orElse: () => ActivityModality.run,
           )
         : ActivityModality.run,
+    gymExerciseNames: json['gymExerciseNames'] != null
+        ? (json['gymExerciseNames'] as List).cast<String>()
+        : null,
+    gymExerciseDetails: json['gymExerciseDetails'] != null
+        ? (json['gymExerciseDetails'] as List).cast<Map<String, dynamic>>()
+        : null,
   );
 
   String get formattedDuration {

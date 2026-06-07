@@ -11,9 +11,8 @@ import '../../models/activity_modality.dart';
 import '../corrida_ativa/corrida_ativa_screen.dart';
 import 'details/data_5km.dart';
 import 'details/data_bike.dart';
-import 'details/data_plank.dart';
 import 'details/data_jump_rope.dart';
-import 'details/data_push_up.dart';
+import 'details/data_plank.dart';
 
 class PlanosDeTreinoScreen extends StatefulWidget {
   const PlanosDeTreinoScreen({super.key});
@@ -23,21 +22,25 @@ class PlanosDeTreinoScreen extends StatefulWidget {
 }
 
 class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
-  int _activeTab = 0; // 0 for Plans, 1 for Challenges
+  int _activeTab = 0; // 0 for Iniciar Atividade, 1 for Planos de Cardio, 2 for Desafios
   ActivityModality? _selectedModalityFilter;
   String? _selectedPlanTitle;
+
+  // Quick Setup Cardio Variables (unified from RunSetupScreen)
+  double _quickValue = 30.0;
+  bool _quickIsDistanceMode = false;
+  ActivityModality _quickModality = ActivityModality.run;
+
   final Map<String, bool> _collapsedSections = {
     'plan_corrida': false,
     'plan_ergometrica': false,
-    'plan_prancha': false,
     'plan_pular_corda': false,
-    'plan_flexao': false,
+    'plan_prancha': false,
     'my_corrida': false,
     'my_caminhada': false,
     'my_ergometrica': false,
-    'my_prancha': false,
     'my_pular_corda': false,
-    'my_flexao': false,
+    'my_prancha': false,
   };
 
   @override
@@ -80,27 +83,24 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
   Widget _buildTimelineItem(int index, int total, WorkoutInterval interval, ActivityModality modality) {
     final isFirst = index == 0;
     final isLast = index == total - 1;
-    final isPlank = modality == ActivityModality.plank;
     final isJumpRope = modality == ActivityModality.jumpRope;
-    final isPushUp = modality == ActivityModality.pushUp;
+    final isPlank = modality == ActivityModality.plank;
+    final int stretchTime = isPlank ? 60 : (isJumpRope ? 120 : 300);
     
-    final isWarmup = isFirst && interval.type == ActivityType.walk && (isPlank ? interval.durationSeconds == 60 : ((isJumpRope || isPushUp) ? interval.durationSeconds == 120 : interval.durationSeconds == 300));
-    final isCooldown = isLast && interval.type == ActivityType.walk && (isPlank ? interval.durationSeconds == 60 : ((isJumpRope || isPushUp) ? interval.durationSeconds == 120 : interval.durationSeconds == 300));
+    final isWarmup = isFirst && interval.type == ActivityType.walk && interval.durationSeconds == stretchTime;
+    final isCooldown = isLast && interval.type == ActivityType.walk && interval.durationSeconds == stretchTime;
     final isRun = interval.type == ActivityType.run;
 
     final String label;
     final Color dotColor;
     if (isWarmup) {
-      label = isPlank ? 'Alongamento Inicial' : 'Aquecimento';
+      label = 'Aquecimento';
       dotColor = Colors.blueAccent;
     } else if (isCooldown) {
-      label = isPlank ? 'Alongamento Final' : 'Desaquecimento';
+      label = 'Desaquecimento';
       dotColor = Colors.blueAccent;
     } else {
-      if (isPlank) {
-        label = isRun ? 'Prancha' : 'Descanso';
-        dotColor = isRun ? AppColors.primaryContainer : AppColors.onSurfaceVariant.withValues(alpha: 0.5);
-      } else if (modality == ActivityModality.stationaryBike) {
+      if (modality == ActivityModality.stationaryBike) {
         label = isRun ? 'Pedalada Forte' : 'Pedalada Leve';
         dotColor = isRun ? AppColors.primaryContainer : AppColors.onSurfaceVariant.withValues(alpha: 0.5);
       } else if (modality == ActivityModality.walk) {
@@ -108,9 +108,6 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
         dotColor = isRun ? AppColors.primaryContainer : AppColors.onSurfaceVariant.withValues(alpha: 0.5);
       } else if (isJumpRope) {
         label = isRun ? 'Salto de Corda' : 'Descanso';
-        dotColor = isRun ? AppColors.primaryContainer : AppColors.onSurfaceVariant.withValues(alpha: 0.5);
-      } else if (isPushUp) {
-        label = isRun ? 'Flexões' : 'Descanso';
         dotColor = isRun ? AppColors.primaryContainer : AppColors.onSurfaceVariant.withValues(alpha: 0.5);
       } else {
         label = isRun ? 'Corrida' : 'Caminhada / Trote';
@@ -273,13 +270,11 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
                                     ? Icons.directions_bike
                                     : (workout.modality == ActivityModality.walk
                                         ? Icons.directions_walk
-                                        : (workout.modality == ActivityModality.plank
-                                            ? Icons.fitness_center
-                                            : (workout.modality == ActivityModality.jumpRope
-                                                ? Icons.bolt
-                                                : (workout.modality == ActivityModality.pushUp
-                                                    ? Icons.accessibility_new
-                                                    : Icons.directions_run)))),
+                                        : (workout.modality == ActivityModality.jumpRope
+                                            ? Icons.bolt
+                                            : (workout.modality == ActivityModality.plank
+                                                ? Icons.shield
+                                                : Icons.directions_run))),
                                 color: AppColors.primaryContainer,
                                 size: 28,
                               ),
@@ -433,13 +428,11 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
                       ? Icons.directions_bike
                       : (workout.modality == ActivityModality.walk
                           ? Icons.directions_walk
-                          : (workout.modality == ActivityModality.plank
-                              ? Icons.fitness_center
-                              : (workout.modality == ActivityModality.jumpRope
-                                  ? Icons.bolt
-                                  : (workout.modality == ActivityModality.pushUp
-                                      ? Icons.accessibility_new
-                                      : Icons.directions_run)))),
+                          : (workout.modality == ActivityModality.jumpRope
+                              ? Icons.bolt
+                              : (workout.modality == ActivityModality.plank
+                                  ? Icons.shield
+                                  : Icons.directions_run))),
                   color: AppColors.primaryContainer,
                 ),
               ),
@@ -505,19 +498,27 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
   }
 
   Widget _buildTabBar() {
-    return Row(
-      children: [
-        _buildTabButton(0, 'PLANOS DE TREINO'),
-        const SizedBox(width: 12),
-        _buildTabButton(1, 'DESAFIOS DO MÊS'),
-      ],
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          _buildTabButton(0, 'INICIAR ATIVIDADE'),
+          const SizedBox(width: 8),
+          _buildTabButton(1, 'PLANOS DE CARDIO'),
+          const SizedBox(width: 8),
+          _buildTabButton(2, 'DESAFIOS DO MÊS'),
+        ],
+      ),
     );
   }
 
   Widget _buildTabButton(int index, String title) {
     final isActive = _activeTab == index;
     return GestureDetector(
-      onTap: () => setState(() => _activeTab = index),
+      onTap: () => setState(() {
+        _activeTab = index;
+        _selectedModalityFilter = null; // Clear filter when changing tab
+      }),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(
@@ -731,14 +732,13 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
   }
 
   Widget _buildModalityFilterBar() {
-    final filters = [
+    final List<_ModalityFilterItem> filters = [
       _ModalityFilterItem(label: 'Todos', modality: null, icon: Icons.grid_view_rounded),
       _ModalityFilterItem(label: 'Corrida', modality: ActivityModality.run, icon: Icons.directions_run),
       _ModalityFilterItem(label: 'Caminhada', modality: ActivityModality.walk, icon: Icons.directions_walk),
       _ModalityFilterItem(label: 'Ergométrica', modality: ActivityModality.stationaryBike, icon: Icons.directions_bike),
-      _ModalityFilterItem(label: 'Prancha', modality: ActivityModality.plank, icon: Icons.fitness_center),
       _ModalityFilterItem(label: 'Pular Corda', modality: ActivityModality.jumpRope, icon: Icons.bolt),
-      _ModalityFilterItem(label: 'Flexão', modality: ActivityModality.pushUp, icon: Icons.accessibility_new),
+      _ModalityFilterItem(label: 'Prancha', modality: ActivityModality.plank, icon: Icons.shield),
     ];
 
     return SingleChildScrollView(
@@ -825,29 +825,237 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
     );
   }
 
+  Widget _buildQuickSetupView() {
+    final isBike = _quickModality == ActivityModality.stationaryBike;
+    String btnText = 'INICIAR CORRIDA';
+    IconData headerIcon = Icons.directions_run;
+
+    if (_quickModality == ActivityModality.walk) {
+      btnText = 'INICIAR CAMINHADA';
+      headerIcon = Icons.directions_walk;
+    } else if (_quickModality == ActivityModality.stationaryBike) {
+      btnText = 'INICIAR PEDALADA';
+      headerIcon = Icons.directions_bike;
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'INICIAR ATIVIDADE',
+          style: TextStyle(fontSize: 36, fontWeight: FontWeight.w800, fontFamily: 'Anybody', color: AppColors.primary),
+        ),
+        const Text(
+          'Configure uma atividade rápida baseada em tempo ou distância e inicie imediatamente.',
+          style: TextStyle(fontSize: 18, color: AppColors.onSurfaceVariant),
+        ),
+        const SizedBox(height: 32),
+
+        // Modality Selectors
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            _buildQuickModalityOption(ActivityModality.run, Icons.directions_run, 'Corrida'),
+            const SizedBox(width: 12),
+            _buildQuickModalityOption(ActivityModality.walk, Icons.directions_walk, 'Caminhada'),
+            const SizedBox(width: 12),
+            _buildQuickModalityOption(ActivityModality.stationaryBike, Icons.directions_bike, 'Ergométrica'),
+          ],
+        ),
+        const SizedBox(height: 48),
+
+        Center(
+          child: Column(
+            children: [
+              Icon(headerIcon, size: 80, color: AppColors.onSurfaceVariant),
+              const SizedBox(height: 24),
+              Text(
+                '${_quickValue.toInt()} ${_quickIsDistanceMode ? 'KM' : 'MIN'}',
+                style: const TextStyle(
+                  color: AppColors.primary,
+                  fontSize: 52,
+                  fontWeight: FontWeight.bold,
+                  fontFamily: 'JetBrains Mono',
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 24),
+
+        if (isBike)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceContainer,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.outlineVariant.withValues(alpha: 0.15)),
+            ),
+            child: const Text(
+              'Ciclismo indoor é uma atividade estática. O treino é baseado em tempo, e você poderá inserir a distância manualmente ao concluir.',
+              style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 12),
+              textAlign: TextAlign.center,
+            ),
+          )
+        else
+          SwitchListTile(
+            title: Text(
+              _quickIsDistanceMode ? 'Modo Distância' : 'Modo Tempo',
+              style: const TextStyle(color: AppColors.onSurfaceVariant, fontWeight: FontWeight.bold),
+            ),
+            value: _quickIsDistanceMode,
+            activeThumbColor: AppColors.primaryContainer,
+            onChanged: (value) {
+              setState(() {
+                _quickIsDistanceMode = value;
+                _quickValue = value ? 5.0 : 30.0;
+              });
+            },
+          ),
+        const SizedBox(height: 16),
+        Slider(
+          value: _quickValue,
+          min: _quickIsDistanceMode ? 1 : 5,
+          max: _quickIsDistanceMode ? 42 : 120,
+          divisions: _quickIsDistanceMode ? 41 : 23,
+          activeColor: AppColors.primaryContainer,
+          inactiveColor: AppColors.surfaceContainerHigh,
+          onChanged: (value) {
+            setState(() {
+              _quickValue = value;
+            });
+          },
+        ),
+
+        const SizedBox(height: 48),
+        ElevatedButton(
+          onPressed: () {
+            String workoutTitle = 'Corrida Livre';
+            if (_quickModality == ActivityModality.walk) {
+              workoutTitle = 'Caminhada Livre';
+            } else if (_quickModality == ActivityModality.stationaryBike) {
+              workoutTitle = 'Bicicleta Ergométrica';
+            }
+
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (context) => CorridaAtivaScreen(
+                  title: workoutTitle,
+                  modality: _quickModality,
+                  intervals: [
+                    _quickIsDistanceMode
+                        ? WorkoutInterval(type: ActivityType.run, distanceKm: _quickValue)
+                        : WorkoutInterval(
+                            type: _quickModality == ActivityModality.run
+                                ? ActivityType.run
+                                : ActivityType.walk,
+                            durationSeconds: (_quickValue * 60).toInt(),
+                          ),
+                  ],
+                ),
+              ),
+            );
+          },
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.primaryContainer,
+            foregroundColor: AppColors.onPrimaryFixed,
+            minimumSize: const Size(double.infinity, 64),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+          child: Text(
+            btnText,
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, letterSpacing: 1.0),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildQuickModalityOption(ActivityModality modality, IconData icon, String label) {
+    final isSelected = _quickModality == modality;
+    return GestureDetector(
+      onTap: () {
+        setState(() {
+          _quickModality = modality;
+          if (modality == ActivityModality.stationaryBike) {
+            _quickIsDistanceMode = false;
+            _quickValue = 30.0;
+          }
+        });
+      },
+      child: Container(
+        width: 100,
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(
+          color: isSelected ? AppColors.primaryContainer : AppColors.surfaceContainer,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: isSelected ? AppColors.primaryContainer : AppColors.outlineVariant.withValues(alpha: 0.3),
+            width: 1.5,
+          ),
+        ),
+        child: Column(
+          children: [
+            Icon(
+              icon,
+              color: isSelected ? AppColors.onPrimaryFixed : AppColors.onSurfaceVariant,
+              size: 24,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              label,
+              style: TextStyle(
+                color: isSelected ? AppColors.onPrimaryFixed : AppColors.onSurfaceVariant,
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final customPlans = CustomPlanRepository().customWorkouts;
     final runPlans = customPlans.asMap().entries.where((e) => e.value.modality == ActivityModality.run).toList();
     final walkPlans = customPlans.asMap().entries.where((e) => e.value.modality == ActivityModality.walk).toList();
     final bikePlans = customPlans.asMap().entries.where((e) => e.value.modality == ActivityModality.stationaryBike).toList();
-    final plankPlans = customPlans.asMap().entries.where((e) => e.value.modality == ActivityModality.plank).toList();
     final jumpRopePlans = customPlans.asMap().entries.where((e) => e.value.modality == ActivityModality.jumpRope).toList();
-    final pushUpPlans = customPlans.asMap().entries.where((e) => e.value.modality == ActivityModality.pushUp).toList();
+    final plankPlans = customPlans.asMap().entries.where((e) => e.value.modality == ActivityModality.plank).toList();
 
-    final showRun = _selectedModalityFilter == null || _selectedModalityFilter == ActivityModality.run;
-    final showWalk = _selectedModalityFilter == null || _selectedModalityFilter == ActivityModality.walk;
-    final showBike = _selectedModalityFilter == null || _selectedModalityFilter == ActivityModality.stationaryBike;
-    final showPlank = _selectedModalityFilter == null || _selectedModalityFilter == ActivityModality.plank;
-    final showJumpRope = _selectedModalityFilter == null || _selectedModalityFilter == ActivityModality.jumpRope;
-    final showPushUp = _selectedModalityFilter == null || _selectedModalityFilter == ActivityModality.pushUp;
+    final isAerobics = _activeTab == 1;
+
+    final showRun = isAerobics && (_selectedModalityFilter == null || _selectedModalityFilter == ActivityModality.run);
+    final showWalk = isAerobics && (_selectedModalityFilter == null || _selectedModalityFilter == ActivityModality.walk);
+    final showBike = isAerobics && (_selectedModalityFilter == null || _selectedModalityFilter == ActivityModality.stationaryBike);
+    final showJumpRope = isAerobics && (_selectedModalityFilter == null || _selectedModalityFilter == ActivityModality.jumpRope);
+    final showPlank = isAerobics && (_selectedModalityFilter == null || _selectedModalityFilter == ActivityModality.plank);
 
     final hasFilteredCustom = (showRun && runPlans.isNotEmpty) ||
         (showWalk && walkPlans.isNotEmpty) ||
         (showBike && bikePlans.isNotEmpty) ||
-        (showPlank && plankPlans.isNotEmpty) ||
         (showJumpRope && jumpRopePlans.isNotEmpty) ||
-        (showPushUp && pushUpPlans.isNotEmpty);
+        (showPlank && plankPlans.isNotEmpty);
+
+    final hasAnyCustomForTab = runPlans.isNotEmpty || walkPlans.isNotEmpty || bikePlans.isNotEmpty || jumpRopePlans.isNotEmpty || plankPlans.isNotEmpty;
+
+    final String emptyCustomText;
+    if (_selectedModalityFilter == null) {
+      emptyCustomText = 'Nenhum treino cardio/aeróbico personalizado encontrado.';
+    } else {
+      final modalityName = _selectedModalityFilter == ActivityModality.run 
+          ? "Corrida" 
+          : _selectedModalityFilter == ActivityModality.walk 
+              ? "Caminhada" 
+              : _selectedModalityFilter == ActivityModality.stationaryBike 
+                  ? "Bicicleta" 
+                  : _selectedModalityFilter == ActivityModality.jumpRope
+                      ? "Pular Corda"
+                      : "Prancha";
+      emptyCustomText = 'Nenhum treino de $modalityName encontrado.';
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -869,15 +1077,23 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
           children: [
             _buildTabBar(),
             const SizedBox(height: 24),
-            if (_activeTab == 0) ...[
+            if (_activeTab == 1) ...[
               _buildModalityFilterBar(),
               const SizedBox(height: 24),
             ] else
               const SizedBox(height: 8),
             
             if (_activeTab == 0) ...[
-              const Text('PLANOS DE TREINO', style: TextStyle(fontSize: 36, fontWeight: FontWeight.w800, fontFamily: 'Anybody', color: AppColors.primary)),
-              const Text('Selecione seu próximo marco. Rotinas de alta intensidade projetadas para progressão cinética.', style: TextStyle(fontSize: 18, color: AppColors.onSurfaceVariant)),
+              _buildQuickSetupView(),
+            ] else if (_activeTab == 1) ...[
+              const Text(
+                'PLANOS DE CARDIO',
+                style: TextStyle(fontSize: 36, fontWeight: FontWeight.w800, fontFamily: 'Anybody', color: AppColors.primary),
+              ),
+              const Text(
+                'Selecione seu próximo marco. Rotinas de alta intensidade projetadas para progressão cinética.',
+                style: TextStyle(fontSize: 18, color: AppColors.onSurfaceVariant),
+              ),
               const SizedBox(height: 16),
               
               if (showRun) ...[
@@ -943,50 +1159,8 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
                 ],
               ],
               
-              if (showPlank) ...[
-                _buildSectionHeader(
-                  'Prancha',
-                  Icons.fitness_center,
-                  _collapsedSections['plan_prancha'] ?? false,
-                  () => setState(() => _collapsedSections['plan_prancha'] = !(_collapsedSections['plan_prancha'] ?? false)),
-                ),
-                if (!(_collapsedSections['plan_prancha'] ?? false)) ...[
-                  TrainingPlanCard(
-                    title: 'Prancha Iniciante',
-                    level: 'INICIANTE',
-                    description: 'Fortaleça seu core com este programa de 4 semanas. Focado na base estrutural da prancha com intervalos acessíveis.',
-                    duration: '4 SEM',
-                    isActive: false,
-                    plan: planPlankBeginner,
-                    isFollowed: _selectedPlanTitle == planPlankBeginner.title,
-                    onToggleFollow: () => _toggleFollowPlan(planPlankBeginner.title),
-                  ),
-                  const SizedBox(height: 16),
-                  TrainingPlanCard(
-                    title: 'Prancha Intermediária',
-                    level: 'INTERMEDIÁRIO',
-                    description: 'Desafie sua estabilidade abdominal com este programa de 6 semanas, aumentando o tempo de prancha e reduzindo a recuperação.',
-                    duration: '6 SEM',
-                    isActive: false,
-                    plan: planPlankIntermediate,
-                    isFollowed: _selectedPlanTitle == planPlankIntermediate.title,
-                    onToggleFollow: () => _toggleFollowPlan(planPlankIntermediate.title),
-                  ),
-                  const SizedBox(height: 16),
-                  TrainingPlanCard(
-                    title: 'Prancha Avançada',
-                    level: 'AVANÇADO',
-                    description: 'Programa implacável de 8 semanas para atletas. Tiros longos de prancha com tempo de recuperação extremamente curto.',
-                    duration: '8 SEM',
-                    isActive: false,
-                    plan: planPlankAdvanced,
-                    isFollowed: _selectedPlanTitle == planPlankAdvanced.title,
-                    onToggleFollow: () => _toggleFollowPlan(planPlankAdvanced.title),
-                  ),
-                ],
-              ],
               if (showJumpRope) ...[
-                if (showPlank) const SizedBox(height: 16),
+                if (showBike) const SizedBox(height: 16),
                 _buildSectionHeader(
                   'Pular Corda',
                   Icons.bolt,
@@ -1028,46 +1202,47 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
                   ),
                 ],
               ],
-              if (showPushUp) ...[
-                if (showJumpRope || showPlank) const SizedBox(height: 16),
+
+              if (showPlank) ...[
+                if (showJumpRope || showBike || showRun || showWalk) const SizedBox(height: 16),
                 _buildSectionHeader(
-                  'Flexão',
-                  Icons.accessibility_new,
-                  _collapsedSections['plan_flexao'] ?? false,
-                  () => setState(() => _collapsedSections['plan_flexao'] = !(_collapsedSections['plan_flexao'] ?? false)),
+                  'Prancha',
+                  Icons.shield,
+                  _collapsedSections['plan_prancha'] ?? false,
+                  () => setState(() => _collapsedSections['plan_prancha'] = !(_collapsedSections['plan_prancha'] ?? false)),
                 ),
-                if (!(_collapsedSections['plan_flexao'] ?? false)) ...[
+                if (!(_collapsedSections['plan_prancha'] ?? false)) ...[
                   TrainingPlanCard(
-                    title: 'Flexão Iniciante',
+                    title: 'Prancha Iniciante',
                     level: 'INICIANTE',
-                    description: 'Desenvolva força básica nos braços, peito e core com este programa de 4 semanas. Foco em repetições consistentes e boa forma.',
+                    description: 'Fortaleça seu core com este programa de 4 semanas. Focado na base estrutural da prancha com intervalos acessíveis.',
                     duration: '4 SEM',
                     isActive: false,
-                    plan: planPushUpBeginner,
-                    isFollowed: _selectedPlanTitle == planPushUpBeginner.title,
-                    onToggleFollow: () => _toggleFollowPlan(planPushUpBeginner.title),
+                    plan: planPlankBeginner,
+                    isFollowed: _selectedPlanTitle == planPlankBeginner.title,
+                    onToggleFollow: () => _toggleFollowPlan(planPlankBeginner.title),
                   ),
                   const SizedBox(height: 16),
                   TrainingPlanCard(
-                    title: 'Flexão Intermediária',
+                    title: 'Prancha Intermediário',
                     level: 'INTERMEDIÁRIO',
-                    description: 'Aumente o volume de flexões e reduza o tempo de descanso com este programa de 6 semanas, desafiando a fadiga muscular.',
+                    description: 'Desafie sua estabilidade abdominal com este programa de 6 semanas, aumentando o tempo de prancha e reduzindo a recuperação.',
                     duration: '6 SEM',
                     isActive: false,
-                    plan: planPushUpIntermediate,
-                    isFollowed: _selectedPlanTitle == planPushUpIntermediate.title,
-                    onToggleFollow: () => _toggleFollowPlan(planPushUpIntermediate.title),
+                    plan: planPlankIntermediate,
+                    isFollowed: _selectedPlanTitle == planPlankIntermediate.title,
+                    onToggleFollow: () => _toggleFollowPlan(planPlankIntermediate.title),
                   ),
                   const SizedBox(height: 16),
                   TrainingPlanCard(
-                    title: 'Flexão Avançada',
+                    title: 'Prancha Avançado',
                     level: 'AVANÇADO',
-                    description: 'Programa implacável de 8 semanas para alta performance. Altas repetições sob fadiga e tempo de recuperação extremamente reduzido.',
+                    description: 'Programa implacável de 8 semanas para atletas. Tiros longos de prancha com tempo de recuperação extremamente curto.',
                     duration: '8 SEM',
                     isActive: false,
-                    plan: planPushUpAdvanced,
-                    isFollowed: _selectedPlanTitle == planPushUpAdvanced.title,
-                    onToggleFollow: () => _toggleFollowPlan(planPushUpAdvanced.title),
+                    plan: planPlankAdvanced,
+                    isFollowed: _selectedPlanTitle == planPlankAdvanced.title,
+                    onToggleFollow: () => _toggleFollowPlan(planPlankAdvanced.title),
                   ),
                 ],
               ],
@@ -1076,7 +1251,7 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
               const Text('MEUS TREINOS', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.primary, fontFamily: 'Anybody')),
               const SizedBox(height: 16),
               
-              if (customPlans.isEmpty)
+              if (!hasAnyCustomForTab)
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 16),
@@ -1085,16 +1260,16 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: AppColors.outlineVariant.withValues(alpha: 0.1)),
                   ),
-                  child: const Column(
+                  child: Column(
                     children: [
-                      Icon(Icons.fitness_center, color: AppColors.outlineVariant, size: 48),
-                      SizedBox(height: 16),
-                      Text(
-                        'Nenhum treino personalizado',
+                      const Icon(Icons.directions_run, color: AppColors.outlineVariant, size: 48),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Nenhum treino de Cardio personalizado',
                         style: TextStyle(color: AppColors.primary, fontSize: 16, fontWeight: FontWeight.bold, fontFamily: 'Anybody'),
                       ),
-                      SizedBox(height: 4),
-                      Text(
+                      const SizedBox(height: 4),
+                      const Text(
                         'Toque no "+" abaixo para criar seu primeiro treino!',
                         style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 13),
                         textAlign: TextAlign.center,
@@ -1107,7 +1282,7 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 32),
                   child: Center(
                     child: Text(
-                      'Nenhum treino de ${_selectedModalityFilter == ActivityModality.run ? "Corrida" : _selectedModalityFilter == ActivityModality.walk ? "Caminhada" : _selectedModalityFilter == ActivityModality.stationaryBike ? "Bicicleta" : _selectedModalityFilter == ActivityModality.plank ? "Prancha" : _selectedModalityFilter == ActivityModality.jumpRope ? "Pular Corda" : "Flexão"} encontrado.',
+                      emptyCustomText,
                       style: const TextStyle(color: AppColors.onSurfaceVariant, fontSize: 14, fontFamily: 'Inter'),
                     ),
                   ),
@@ -1149,20 +1324,7 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
                     const SizedBox(height: 16),
                   ],
                 ],
-                if (showPlank && plankPlans.isNotEmpty) ...[
-                  _buildSectionHeader(
-                    'Prancha',
-                    Icons.fitness_center,
-                    _collapsedSections['my_prancha'] ?? false,
-                    () => setState(() => _collapsedSections['my_prancha'] = !(_collapsedSections['my_prancha'] ?? false)),
-                  ),
-                  if (!(_collapsedSections['my_prancha'] ?? false)) ...[
-                    ...plankPlans.map((entry) => _buildCustomWorkoutCard(context, entry.key, entry.value)),
-                  ],
-                ],
                 if (showJumpRope && jumpRopePlans.isNotEmpty) ...[
-                  if (showPlank && plankPlans.isNotEmpty && !(_collapsedSections['my_prancha'] ?? false))
-                    const SizedBox(height: 16),
                   _buildSectionHeader(
                     'Pular Corda',
                     Icons.bolt,
@@ -1173,18 +1335,15 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
                     ...jumpRopePlans.map((entry) => _buildCustomWorkoutCard(context, entry.key, entry.value)),
                   ],
                 ],
-                if (showPushUp && pushUpPlans.isNotEmpty) ...[
-                  if ((showPlank && plankPlans.isNotEmpty && !(_collapsedSections['my_prancha'] ?? false)) ||
-                      (showJumpRope && jumpRopePlans.isNotEmpty && !(_collapsedSections['my_pular_corda'] ?? false)))
-                    const SizedBox(height: 16),
+                if (showPlank && plankPlans.isNotEmpty) ...[
                   _buildSectionHeader(
-                    'Flexão',
-                    Icons.accessibility_new,
-                    _collapsedSections['my_flexao'] ?? false,
-                    () => setState(() => _collapsedSections['my_flexao'] = !(_collapsedSections['my_flexao'] ?? false)),
+                    'Prancha',
+                    Icons.shield,
+                    _collapsedSections['my_prancha'] ?? false,
+                    () => setState(() => _collapsedSections['my_prancha'] = !(_collapsedSections['my_prancha'] ?? false)),
                   ),
-                  if (!(_collapsedSections['my_flexao'] ?? false)) ...[
-                    ...pushUpPlans.map((entry) => _buildCustomWorkoutCard(context, entry.key, entry.value)),
+                  if (!(_collapsedSections['my_prancha'] ?? false)) ...[
+                    ...plankPlans.map((entry) => _buildCustomWorkoutCard(context, entry.key, entry.value)),
                   ],
                 ],
               ],
@@ -1193,7 +1352,7 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
           ],
         ),
       ),
-      floatingActionButton: _activeTab == 0
+      floatingActionButton: _activeTab == 1
           ? FloatingActionButton(
               onPressed: () async {
                 await Navigator.of(context).push(MaterialPageRoute(builder: (context) => const CreatePlanScreen()));
@@ -1230,7 +1389,7 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
       list.removeLast();
     }
 
-    final stretchDuration = modality == ActivityModality.plank ? 60 : ((modality == ActivityModality.jumpRope || modality == ActivityModality.pushUp) ? 120 : 300);
+    final stretchDuration = modality == ActivityModality.plank ? 60 : (modality == ActivityModality.jumpRope ? 120 : 300);
     final bool nowHasInitial = _hasInitialStretching(list);
     final bool nowHasFinal = _hasFinalStretching(list);
 

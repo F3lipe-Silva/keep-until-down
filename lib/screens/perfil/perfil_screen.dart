@@ -4,12 +4,13 @@ import '../../models/shoe.dart';
 import '../../repositories/shoe_repository.dart';
 import '../../models/workout.dart';
 import '../../repositories/workout_repository.dart';
+import '../../repositories/profile_repository.dart';
 import '../planos_de_treino/details/workout_detail_screen.dart';
+import '../dashboard/widgets/workout_calendar.dart';
 import 'widgets/profile_header.dart';
 import 'widgets/stats_bento.dart';
 import 'widgets/progression_level.dart';
 import 'widgets/achievements_gallery.dart';
-import 'widgets/recent_activity.dart';
 
 class PerfilScreen extends StatefulWidget {
   const PerfilScreen({super.key});
@@ -38,6 +39,7 @@ class _PerfilScreenState extends State<PerfilScreen> {
   }
 
   Future<void> _loadShoes() async {
+    await ProfileRepository().load();
     await ShoeRepository().loadShoes();
     await WorkoutRepository().loadWorkouts();
     _calculateRecords();
@@ -510,6 +512,7 @@ class _PerfilScreenState extends State<PerfilScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final workouts = WorkoutRepository().workouts;
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -534,7 +537,7 @@ class _PerfilScreenState extends State<PerfilScreen> {
             const SizedBox(height: 24),
             const AchievementsGallery(),
             const SizedBox(height: 24),
-            const RecentActivity(),
+            WorkoutCalendar(workouts: workouts),
             const SizedBox(height: 40),
           ],
         ),

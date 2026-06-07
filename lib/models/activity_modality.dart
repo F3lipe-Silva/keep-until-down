@@ -1,1 +1,1 @@
-enum ActivityModality { run, walk, stationaryBike, plank, jumpRope, pushUp }
+enum ActivityModality { run, walk, stationaryBike, plank, jumpRope, pushUp, gym }

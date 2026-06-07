@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../screens/dashboard/dashboard_screen.dart';
 import '../screens/planos_de_treino/planos_de_treino_screen.dart';
-import '../screens/corrida_ativa/run_setup_screen.dart';
+import '../screens/academia/academia_screen.dart';
 import '../screens/perfil/perfil_screen.dart';
 import '../theme/app_theme.dart';
 
@@ -17,9 +17,9 @@ class _MainNavigationState extends State<MainNavigation> {
 
   final List<Widget> _screens = [
     const DashboardScreen(),
-    const PlanosDeTreinoScreen(),
-    const RunSetupScreen(),
-    const PerfilScreen(),
+    const PlanosDeTreinoScreen(), // Cardio: Quick Activity, Plans, Challenges
+    const AcademiaScreen(),       // Gym: Workout Sheets, Library, Sessions
+    const PerfilScreen(),         // Profile: History, Stats, Personal Records
   ];
 
   @override
@@ -37,9 +37,9 @@ class _MainNavigationState extends State<MainNavigation> {
         indicatorColor: AppColors.primaryContainer,
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.fitness_center), label: 'Training'),
-          NavigationDestination(icon: Icon(Icons.speed), label: 'Run'),
-          NavigationDestination(icon: Icon(Icons.person), label: 'Profile'),
+          NavigationDestination(icon: Icon(Icons.speed), label: 'Cardio'),
+          NavigationDestination(icon: Icon(Icons.fitness_center), label: 'Academia'),
+          NavigationDestination(icon: Icon(Icons.person), label: 'Perfil'),
         ],
       ),
     );

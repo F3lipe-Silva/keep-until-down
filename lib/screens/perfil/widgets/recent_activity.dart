@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../theme/app_theme.dart';
 import '../../../repositories/workout_repository.dart';
 import '../../../models/workout.dart';
+import '../../../models/activity_modality.dart';
 import '../../planos_de_treino/details/workout_detail_screen.dart';
 import '../workout_history_screen.dart';
 
@@ -61,10 +62,37 @@ class _ActivityItem extends StatelessWidget {
         : '';
     
     String statusText;
-    if (workout.totalIntervals != null && workout.totalIntervals! > 1) {
+    if (workout.modality == ActivityModality.gym) {
+      statusText = 'Total: $totalMinutes min • ${workout.intervalsCompleted ?? 0}/${workout.totalIntervals ?? 0} séries';
+    } else if (workout.totalIntervals != null && workout.totalIntervals! > 1) {
       statusText = 'Total: $totalMinutes min • ${workout.intervalsCompleted}/${workout.totalIntervals} int$distanceText';
     } else {
       statusText = 'Total: $totalMinutes min$distanceText';
+    }
+
+    final IconData modalityIcon;
+    switch (workout.modality) {
+      case ActivityModality.run:
+        modalityIcon = Icons.directions_run;
+        break;
+      case ActivityModality.walk:
+        modalityIcon = Icons.directions_walk;
+        break;
+      case ActivityModality.stationaryBike:
+        modalityIcon = Icons.directions_bike;
+        break;
+      case ActivityModality.plank:
+        modalityIcon = Icons.fitness_center;
+        break;
+      case ActivityModality.jumpRope:
+        modalityIcon = Icons.bolt;
+        break;
+      case ActivityModality.pushUp:
+        modalityIcon = Icons.accessibility_new;
+        break;
+      case ActivityModality.gym:
+        modalityIcon = Icons.fitness_center;
+        break;
     }
 
     return Container(
@@ -87,27 +115,52 @@ class _ActivityItem extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           child: Padding(
             padding: const EdgeInsets.all(12),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Row(
-                    children: [
-                      const Icon(Icons.directions_run, color: AppColors.primaryContainer),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(displayTitle, style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis),
-                            Text(dateStr, style: const TextStyle(color: AppColors.onSurfaceVariant, fontSize: 10)),
-                          ],
-                        ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Icon(modalityIcon, color: AppColors.primaryContainer),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(displayTitle, style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis),
+                                Text(dateStr, style: const TextStyle(color: AppColors.onSurfaceVariant, fontSize: 10)),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                    Text(statusText, style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 11)),
+                  ],
                 ),
-                Text(statusText, style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 11)),
+                if (workout.modality == ActivityModality.gym && workout.gymExerciseNames != null && workout.gymExerciseNames!.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: workout.gymExerciseNames!.map((name) {
+                      return Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryContainer.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          name,
+                          style: const TextStyle(color: AppColors.primaryContainer, fontSize: 10, fontWeight: FontWeight.bold),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ],
               ],
             ),
           ),

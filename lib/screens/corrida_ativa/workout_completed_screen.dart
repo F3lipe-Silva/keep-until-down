@@ -38,6 +38,9 @@ class WorkoutCompletedScreen extends StatelessWidget {
     if (workout.modality == ActivityModality.pushUp) {
       return (workout.totalSeconds * 0.10).toStringAsFixed(0);
     }
+    if (workout.modality == ActivityModality.gym) {
+      return (workout.totalSeconds * 0.12).toStringAsFixed(0);
+    }
     final distanceKm = workout.distance;
     if (distanceKm == null || distanceKm < 0.05) return '0';
     return (distanceKm * 65.0).toStringAsFixed(0);
@@ -60,17 +63,19 @@ class WorkoutCompletedScreen extends StatelessWidget {
     final isPlank = workout.modality == ActivityModality.plank;
     final isJumpRope = workout.modality == ActivityModality.jumpRope;
     final isPushUp = workout.modality == ActivityModality.pushUp;
-    final speedOrPaceLabel = (isPlank || isJumpRope || isPushUp)
+    final isGym = workout.modality == ActivityModality.gym;
+    
+    final speedOrPaceLabel = (isPlank || isJumpRope || isPushUp || isGym)
         ? 'RITMO'
         : (isBike ? 'VELOCIDADE MÉDIA' : 'RITMO MÉDIO (PACE)');
-    final speedOrPaceValue = (isPlank || isJumpRope || isPushUp)
+    final speedOrPaceValue = (isPlank || isJumpRope || isPushUp || isGym)
         ? '--'
         : (isBike
             ? ((workout.distance ?? 0.0) < 0.01 || workout.totalSeconds < 10
                 ? '--'
                 : ((workout.distance ?? 0.0) / workout.totalSeconds * 3600).toStringAsFixed(1))
             : paceStr);
-    final speedOrPaceUnit = (isPlank || isJumpRope || isPushUp) ? '' : (isBike ? 'km/h' : '/km');
+    final speedOrPaceUnit = (isPlank || isJumpRope || isPushUp || isGym) ? '' : (isBike ? 'km/h' : '/km');
     final caloriesStr = _calculateCalories(workout);
 
     return Scaffold(
@@ -82,7 +87,7 @@ class WorkoutCompletedScreen extends StatelessWidget {
             
             // Completion Header
             Icon(
-              workout.modality == ActivityModality.plank
+              workout.modality == ActivityModality.plank || workout.modality == ActivityModality.gym
                   ? Icons.fitness_center
                   : (workout.modality == ActivityModality.jumpRope
                       ? Icons.bolt
@@ -146,7 +151,10 @@ class WorkoutCompletedScreen extends StatelessWidget {
                 mainAxisSpacing: 16,
                 childAspectRatio: 1.5,
                 children: [
-                  _buildStravaCard('DISTÂNCIA', distanceVal.toStringAsFixed(2), 'km'),
+                  if (isGym)
+                    _buildStravaCard('SÉRIES CONCLUÍDAS', '${workout.intervalsCompleted ?? 0} / ${workout.totalIntervals ?? 0}', 'séries')
+                  else
+                    _buildStravaCard('DISTÂNCIA', distanceVal.toStringAsFixed(2), 'km'),
                   _buildStravaCard(speedOrPaceLabel, speedOrPaceValue, speedOrPaceUnit),
                   _buildStravaCard('TEMPO DE ATIVIDADE', durationStr, ''),
                   _buildStravaCard('CALORIAS ESTIMADAS', caloriesStr, 'kcal'),
@@ -184,6 +192,115 @@ class WorkoutCompletedScreen extends StatelessWidget {
   }
 
   Widget _buildMapSection(bool hasPath, Workout workout) {
+    if (workout.modality == ActivityModality.gym) {
+      final details = workout.gymExerciseDetails;
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceContainer,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.outlineVariant.withValues(alpha: 0.2)),
+        ),
+        child: details != null && details.isNotEmpty
+            ? ListView.separated(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: details.length,
+                separatorBuilder: (_, _) => const Divider(color: AppColors.outlineVariant, height: 1),
+                itemBuilder: (_, idx) {
+                  final d = details[idx];
+                  final name = d['name'] as String? ?? '';
+                  final completedSets = d['completedSetsCount'] as int? ?? 0;
+                  final totalSets = d['totalSets'] as int? ?? 0;
+                  final repsList = (d['repsPerSet'] as List?)?.cast<int>() ?? <int>[];
+                  final weightsList = (d['weights'] as List?)?.cast<double>() ?? <double>[];
+                  final hasWeight = weightsList.any((w) => w > 0);
+
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 26,
+                          height: 26,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryContainer.withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            '${idx + 1}',
+                            style: const TextStyle(
+                              color: AppColors.primaryContainer,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                name,
+                                style: const TextStyle(
+                                  color: AppColors.primary,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '$completedSets/$totalSets séries',
+                                style: TextStyle(
+                                  color: completedSets == totalSets
+                                      ? AppColors.primaryContainer
+                                      : AppColors.onSurfaceVariant,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              if (repsList.isNotEmpty) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  hasWeight
+                                      ? repsList.asMap().entries.map((e) => '${e.value} reps${weightsList[e.key] > 0 ? ' x ${weightsList[e.key].toStringAsFixed(0)}kg' : ''}').join(' | ')
+                                      : repsList.map((r) => '$r reps').join(' | '),
+                                  style: TextStyle(
+                                    color: AppColors.onSurfaceVariant.withValues(alpha: 0.7),
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              )
+            : const Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.fitness_center, color: AppColors.primaryContainer, size: 48),
+                  SizedBox(height: 12),
+                  Text(
+                    'TREINO DE ACADEMIA',
+                    style: TextStyle(color: AppColors.primary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Anybody'),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    'Sessão de musculação / fortalecimento.',
+                    style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 12),
+                  ),
+                ],
+              ),
+      );
+    }
     if (workout.modality == ActivityModality.stationaryBike) {
       return Container(
         color: AppColors.surfaceContainer,
