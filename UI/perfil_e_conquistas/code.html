@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Stride Pro - Profile &amp; Achievements</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Anybody:ital,wght@0,400..900;1,400..900&amp;family=Inter:wght@300;400;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<style>
+        body {
+            background-color: #121317;
+            color: #e3e2e7;
+            -webkit-font-smoothing: antialiased;
+        }
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .glass-card {
+            background: rgba(26, 26, 26, 0.6);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(68, 73, 51, 0.3);
+        }
+        .glow-primary {
+            box-shadow: 0 0 15px rgba(195, 244, 0, 0.15);
+        }
+        .segmented-progress {
+            display: flex;
+            gap: 2px;
+        }
+        .progress-segment {
+            height: 4px;
+            flex: 1;
+            background: #343539;
+        }
+        .progress-segment.active {
+            background: #c3f400;
+            box-shadow: 0 0 8px rgba(195, 244, 0, 0.4);
+        }
+    </style>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "on-tertiary-container": "#b83500",
+                        "on-surface": "#e3e2e7",
+                        "secondary": "#c8c6c5",
+                        "on-primary-fixed": "#161e00",
+                        "error-container": "#93000a",
+                        "inverse-surface": "#e3e2e7",
+                        "on-secondary-fixed": "#1c1b1b",
+                        "on-primary": "#283500",
+                        "on-surface-variant": "#c4c9ac",
+                        "on-secondary": "#313030",
+                        "background": "#121317",
+                        "surface-container-low": "#1a1b1f",
+                        "outline": "#8e9379",
+                        "tertiary-container": "#ffdbd0",
+                        "surface-variant": "#343539",
+                        "surface-dim": "#121317",
+                        "on-error-container": "#ffdad6",
+                        "primary-container": "#c3f400",
+                        "on-tertiary-fixed": "#3a0b00",
+                        "surface-tint": "#abd600",
+                        "tertiary-fixed": "#ffdbd0",
+                        "surface-container-highest": "#343539",
+                        "primary": "#ffffff",
+                        "on-primary-container": "#556d00",
+                        "surface-container": "#1e1f23",
+                        "on-secondary-fixed-variant": "#474746",
+                        "on-background": "#e3e2e7",
+                        "outline-variant": "#444933",
+                        "primary-fixed-dim": "#abd600",
+                        "secondary-fixed": "#e5e2e1",
+                        "surface": "#121317",
+                        "surface-container-lowest": "#0d0e12",
+                        "secondary-container": "#474746",
+                        "on-tertiary": "#5e1700",
+                        "error": "#ffb4ab",
+                        "secondary-fixed-dim": "#c8c6c5",
+                        "on-secondary-container": "#b7b5b4",
+                        "surface-bright": "#38393d",
+                        "tertiary": "#ffffff",
+                        "on-tertiary-fixed-variant": "#852400",
+                        "inverse-on-surface": "#2f3034",
+                        "surface-container-high": "#292a2e",
+                        "tertiary-fixed-dim": "#ffb59e",
+                        "on-error": "#690005",
+                        "inverse-primary": "#506600",
+                        "on-primary-fixed-variant": "#3c4d00",
+                        "primary-fixed": "#c3f400"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.125rem",
+                        "lg": "0.25rem",
+                        "xl": "0.5rem",
+                        "full": "0.75rem"
+                    },
+                    "spacing": {
+                        "xl": "64px",
+                        "lg": "40px",
+                        "sm": "16px",
+                        "xs": "8px",
+                        "margin-desktop": "80px",
+                        "md": "24px",
+                        "gutter": "16px",
+                        "margin-mobile": "20px",
+                        "base": "4px"
+                    },
+                    "fontFamily": {
+                        "headline-md": ["Anybody"],
+                        "label-caps": ["JetBrains Mono"],
+                        "display-lg-mobile": ["Anybody"],
+                        "display-lg": ["Anybody"],
+                        "body-lg": ["Inter"],
+                        "body-md": ["Inter"],
+                        "stat-lg": ["JetBrains Mono"]
+                    },
+                    "fontSize": {
+                        "headline-md": ["24px", {"lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "700"}],
+                        "label-caps": ["12px", {"lineHeight": "16px", "letterSpacing": "0.1em", "fontWeight": "700"}],
+                        "display-lg-mobile": ["36px", {"lineHeight": "40px", "letterSpacing": "-0.04em", "fontWeight": "800"}],
+                        "display-lg": ["48px", {"lineHeight": "52px", "letterSpacing": "-0.04em", "fontWeight": "800"}],
+                        "body-lg": ["18px", {"lineHeight": "28px", "fontWeight": "400"}],
+                        "body-md": ["16px", {"lineHeight": "24px", "fontWeight": "400"}],
+                        "stat-lg": ["32px", {"lineHeight": "32px", "fontWeight": "700"}]
+                    }
+                },
+            },
+        }
+    </script>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background min-h-screen pb-32">
+<!-- Top AppBar -->
+<header class="w-full top-0 sticky z-50 bg-background border-b border-outline-variant flex justify-between items-center px-margin-mobile py-sm">
+<div class="flex items-center gap-sm">
+<div class="w-10 h-10 rounded-full overflow-hidden border border-primary-fixed">
+<img alt="User Profile" class="w-full h-full object-cover" data-alt="A professional close-up portrait of a fit runner with a focused expression, set against a dark, moody gym background with dramatic rim lighting. The style is cinematic and high-contrast, incorporating the dark-mode aesthetic of the app with subtle neon green highlights reflecting on the skin. The lighting is sharp and aggressive, emphasizing athletic determination." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDl-ZRA_h8D6sGDBKWyS81i51nIlLAGlG0XlDElNRYvZAqFVEqveM1Asa4fDOca6PvXXB9ZQ3VT3kin9pzBRBe7IaGjwVWNXOF4LvQa2Uy9g68hhT8SA-sRBdxMCUSl0ZUqV8wyh0PMGVRPLKIBG_bU52ohg2LRXwNaX274oGEs8vPc9lpNRk5DIsMPY-fFoSfPniE0XAZg83I2MGwPvOyI2e9E6wTaEvqAkraJrMpE9Eftx1LeNIq1E3x3ydGq9S5I0V2cFLpAeWzL"/>
+</div>
+<span class="font-display-lg-mobile text-display-lg-mobile italic font-black text-primary-fixed">STRIDE_PRO</span>
+</div>
+<button class="w-10 h-10 flex items-center justify-center rounded-full hover:bg-surface-variant transition-colors duration-200 active:scale-95 duration-150">
+<span class="material-symbols-outlined text-primary">notifications</span>
+</button>
+</header>
+<main class="px-margin-mobile pt-sm space-y-lg">
+<!-- Profile Header & Edit -->
+<section class="flex justify-between items-end">
+<div>
+<h1 class="font-headline-md text-headline-md text-on-surface">Alex Rivera</h1>
+<p class="font-label-caps text-label-caps text-on-surface-variant mt-1 uppercase">Level 24 Elite Runner</p>
+</div>
+<button class="flex items-center gap-xs px-sm py-xs border border-outline rounded-lg font-label-caps text-label-caps text-primary hover:bg-surface-variant transition-all">
+<span class="material-symbols-outlined text-[18px]">edit</span>
+                EDIT PROFILE
+            </button>
+</section>
+<!-- Stats Bento Grid -->
+<section class="grid grid-cols-2 md:grid-cols-4 gap-gutter">
+<div class="bg-surface-container p-sm rounded-xl border border-outline-variant/30 glow-primary">
+<p class="font-label-caps text-label-caps text-on-surface-variant">TOTAL DISTANCE</p>
+<div class="flex items-baseline gap-xs mt-xs">
+<span class="font-stat-lg text-stat-lg text-primary-fixed">1,284</span>
+<span class="font-label-caps text-label-caps text-on-surface-variant">KM</span>
+</div>
+</div>
+<div class="bg-surface-container p-sm rounded-xl border border-outline-variant/30">
+<p class="font-label-caps text-label-caps text-on-surface-variant">AVG PACE</p>
+<div class="flex items-baseline gap-xs mt-xs">
+<span class="font-stat-lg text-stat-lg text-primary">4'42"</span>
+<span class="font-label-caps text-label-caps text-on-surface-variant">/KM</span>
+</div>
+</div>
+<div class="bg-surface-container p-sm rounded-xl border border-outline-variant/30">
+<p class="font-label-caps text-label-caps text-on-surface-variant">RUNS</p>
+<div class="flex items-baseline gap-xs mt-xs">
+<span class="font-stat-lg text-stat-lg text-primary">156</span>
+</div>
+</div>
+<div class="bg-surface-container p-sm rounded-xl border border-outline-variant/30">
+<p class="font-label-caps text-label-caps text-on-surface-variant">PR (10K)</p>
+<div class="flex items-baseline gap-xs mt-xs">
+<span class="font-stat-lg text-stat-lg text-primary">44:12</span>
+</div>
+</div>
+</section>
+<!-- Level Progression -->
+<section class="bg-surface-container-low p-md rounded-xl border border-outline-variant">
+<div class="flex justify-between items-center mb-sm">
+<h2 class="font-label-caps text-label-caps text-on-surface">PROGRESSION TO PRO</h2>
+<span class="font-label-caps text-label-caps text-primary-fixed">8,420 / 10,000 XP</span>
+</div>
+<div class="segmented-progress">
+<div class="progress-segment active"></div>
+<div class="progress-segment active"></div>
+<div class="progress-segment active"></div>
+<div class="progress-segment active"></div>
+<div class="progress-segment active"></div>
+<div class="progress-segment active"></div>
+<div class="progress-segment"></div>
+<div class="progress-segment"></div>
+</div>
+<p class="font-body-md text-body-md text-on-surface-variant mt-sm">Complete 3 more 5K runs to reach Level 25.</p>
+</section>
+<!-- Achievement Gallery -->
+<section>
+<div class="flex justify-between items-center mb-md">
+<h2 class="font-headline-md text-headline-md text-on-surface">Achievements</h2>
+<a class="font-label-caps text-label-caps text-primary-fixed underline" href="#">VIEW ALL</a>
+</div>
+<div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-sm">
+<!-- Achievement Item -->
+<div class="flex flex-col items-center group">
+<div class="w-16 h-16 rounded-full bg-primary-container flex items-center justify-center mb-xs group-hover:scale-110 transition-transform">
+<span class="material-symbols-outlined text-on-primary-container text-[32px]">workspace_premium</span>
+</div>
+<span class="font-label-caps text-[10px] text-center text-on-surface">FIRST 3KM</span>
+</div>
+<div class="flex flex-col items-center group">
+<div class="w-16 h-16 rounded-full bg-surface-container flex items-center justify-center mb-xs border-2 border-primary-fixed group-hover:scale-110 transition-transform">
+<span class="material-symbols-outlined text-primary-fixed text-[32px]">bolt</span>
+</div>
+<span class="font-label-caps text-[10px] text-center text-on-surface">SPEED DEMON</span>
+</div>
+<div class="flex flex-col items-center group">
+<div class="w-16 h-16 rounded-full bg-surface-container-high flex items-center justify-center mb-xs group-hover:scale-110 transition-transform">
+<span class="material-symbols-outlined text-on-surface-variant text-[32px]">timer</span>
+</div>
+<span class="font-label-caps text-[10px] text-center text-on-surface">5KM FINISHER</span>
+</div>
+<div class="flex flex-col items-center group opacity-40">
+<div class="w-16 h-16 rounded-full bg-surface-container flex items-center justify-center mb-xs border border-dashed border-outline-variant">
+<span class="material-symbols-outlined text-on-surface-variant text-[32px]">lock</span>
+</div>
+<span class="font-label-caps text-[10px] text-center text-on-surface-variant">10KM CLUB</span>
+</div>
+<div class="flex flex-col items-center group">
+<div class="w-16 h-16 rounded-full bg-on-tertiary-container flex items-center justify-center mb-xs group-hover:scale-110 transition-transform">
+<span class="material-symbols-outlined text-tertiary-fixed text-[32px]">local_fire_department</span>
+</div>
+<span class="font-label-caps text-[10px] text-center text-on-surface">7 DAY STREAK</span>
+</div>
+<div class="flex flex-col items-center group">
+<div class="w-16 h-16 rounded-full bg-surface-container flex items-center justify-center mb-xs border-2 border-outline group-hover:scale-110 transition-transform">
+<span class="material-symbols-outlined text-primary text-[32px]">mountain_flag</span>
+</div>
+<span class="font-label-caps text-[10px] text-center text-on-surface">HILL CLIMBER</span>
+</div>
+</div>
+</section>
+<!-- Recent Activities -->
+<section>
+<h2 class="font-headline-md text-headline-md text-on-surface mb-md">Recent Activity</h2>
+<div class="space-y-sm">
+<!-- Activity Card -->
+<div class="glass-card p-sm rounded-xl flex items-center justify-between group hover:border-primary-fixed transition-colors">
+<div class="flex items-center gap-sm">
+<div class="w-12 h-12 rounded-lg bg-surface-container-highest flex items-center justify-center">
+<span class="material-symbols-outlined text-primary-fixed">directions_run</span>
+</div>
+<div>
+<h3 class="font-body-lg text-body-md font-bold text-on-surface">Morning Speed Interval</h3>
+<p class="font-label-caps text-[12px] text-on-surface-variant">OCT 24 • 06:15 AM</p>
+</div>
+</div>
+<div class="text-right">
+<p class="font-stat-lg text-body-lg font-bold text-primary">5.24 km</p>
+<p class="font-label-caps text-[10px] text-on-surface-variant">24:15 • 4'38"/km</p>
+</div>
+</div>
+<div class="glass-card p-sm rounded-xl flex items-center justify-between group hover:border-primary-fixed transition-colors">
+<div class="flex items-center gap-sm">
+<div class="w-12 h-12 rounded-lg bg-surface-container-highest flex items-center justify-center">
+<span class="material-symbols-outlined text-primary-fixed">directions_run</span>
+</div>
+<div>
+<h3 class="font-body-lg text-body-md font-bold text-on-surface">Recovery Jog</h3>
+<p class="font-label-caps text-[12px] text-on-surface-variant">OCT 22 • 05:30 PM</p>
+</div>
+</div>
+<div class="text-right">
+<p class="font-stat-lg text-body-lg font-bold text-primary">3.00 km</p>
+<p class="font-label-caps text-[10px] text-on-surface-variant">18:02 • 6'01"/km</p>
+</div>
+</div>
+<div class="glass-card p-sm rounded-xl flex items-center justify-between group hover:border-primary-fixed transition-colors">
+<div class="flex items-center gap-sm">
+<div class="w-12 h-12 rounded-lg bg-surface-container-highest flex items-center justify-center">
+<span class="material-symbols-outlined text-primary-fixed">directions_run</span>
+</div>
+<div>
+<h3 class="font-body-lg text-body-md font-bold text-on-surface">Tempo Training</h3>
+<p class="font-label-caps text-[12px] text-on-surface-variant">OCT 20 • 07:00 AM</p>
+</div>
+</div>
+<div class="text-right">
+<p class="font-stat-lg text-body-lg font-bold text-primary">8.12 km</p>
+<p class="font-label-caps text-[10px] text-on-surface-variant">38:44 • 4'46"/km</p>
+</div>
+</div>
+</div>
+<button class="w-full py-md mt-sm border-t border-outline-variant font-label-caps text-label-caps text-on-surface-variant hover:text-primary transition-colors">
+                LOAD MORE ACTIVITIES
+            </button>
+</section>
+</main>
+<!-- Bottom Navigation Bar -->
+<nav class="fixed bottom-0 w-full z-50 flex justify-around items-center px-4 py-3 pb-6 bg-surface-container-high shadow-lg rounded-t-full">
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:text-primary transition-all active:scale-90 duration-200" href="#">
+<span class="material-symbols-outlined">home</span>
+<span class="font-label-caps text-label-caps text-[10px]">Home</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:text-primary transition-all active:scale-90 duration-200" href="#">
+<span class="material-symbols-outlined">fitness_center</span>
+<span class="font-label-caps text-label-caps text-[10px]">Training</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:text-primary transition-all active:scale-90 duration-200" href="#">
+<span class="material-symbols-outlined">leaderboard</span>
+<span class="font-label-caps text-label-caps text-[10px]">Stats</span>
+</a>
+<a class="flex flex-col items-center justify-center bg-primary-container text-on-primary-container rounded-full px-4 py-1 active:scale-90 duration-200" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">person</span>
+<span class="font-label-caps text-label-caps text-[10px]">Profile</span>
+</a>
+</nav>
+<script>
+        // Simple micro-interaction for cards
+        document.querySelectorAll('.glass-card').forEach(card => {
+            card.addEventListener('touchstart', () => {
+                card.style.transform = 'scale(0.98)';
+            });
+            card.addEventListener('touchend', () => {
+                card.style.transform = 'scale(1)';
+            });
+        });
+
+        // Dynamic XP filling animation
+        window.addEventListener('DOMContentLoaded', () => {
+            const segments = document.querySelectorAll('.progress-segment');
+            segments.forEach((seg, i) => {
+                setTimeout(() => {
+                    if(seg.classList.contains('active')) {
+                        seg.style.opacity = '1';
+                    }
+                }, i * 100);
+            });
+        });
+    </script>
+</body></html>

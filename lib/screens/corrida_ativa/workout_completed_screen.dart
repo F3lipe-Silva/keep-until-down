@@ -1,0 +1,321 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+import '../../theme/app_theme.dart';
+import '../../models/workout.dart';
+import '../../models/activity_modality.dart';
+import '../../widgets/workout_stats_views.dart';
+
+class WorkoutCompletedScreen extends StatelessWidget {
+  final Workout workout;
+
+  const WorkoutCompletedScreen({super.key, required this.workout});
+
+  String _formatDate(DateTime date) {
+    final weekday = ['Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado', 'Domingo'][date.weekday - 1];
+    final month = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'][date.month - 1];
+    return '$weekday, ${date.day} de $month • ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+  }
+
+  String _calculateAveragePace(double? distanceKm, int totalSeconds) {
+    if (distanceKm == null || distanceKm < 0.05) return '--:--';
+    final paceDecimal = (totalSeconds / 60.0) / distanceKm;
+    final minutes = paceDecimal.floor();
+    final seconds = ((paceDecimal - minutes) * 60).round();
+    return '$minutes:${seconds.toString().padLeft(2, '0')}';
+  }
+
+  String _calculateCalories(Workout workout) {
+    if (workout.modality == ActivityModality.stationaryBike) {
+      return (workout.totalSeconds * 0.15).toStringAsFixed(0);
+    }
+    if (workout.modality == ActivityModality.plank) {
+      return (workout.totalSeconds * 0.08).toStringAsFixed(0);
+    }
+    final distanceKm = workout.distance;
+    if (distanceKm == null || distanceKm < 0.05) return '0';
+    return (distanceKm * 65.0).toStringAsFixed(0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasPath = workout.path.isNotEmpty;
+    final distanceVal = workout.distance ?? 0.0;
+    final paceStr = _calculateAveragePace(workout.distance, workout.totalSeconds);
+    
+    // Duration format H:M:S or M:S
+    final hours = workout.totalSeconds ~/ 3600;
+    final minutes = (workout.totalSeconds % 3600) ~/ 60;
+    final seconds = workout.totalSeconds % 60;
+    final durationStr = hours > 0 
+        ? '$hours:${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}'
+        : '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+    final isBike = workout.modality == ActivityModality.stationaryBike;
+    final isPlank = workout.modality == ActivityModality.plank;
+    final speedOrPaceLabel = isPlank
+        ? 'RITMO'
+        : (isBike ? 'VELOCIDADE MÉDIA' : 'RITMO MÉDIO (PACE)');
+    final speedOrPaceValue = isPlank
+        ? '--'
+        : (isBike
+            ? ((workout.distance ?? 0.0) < 0.01 || workout.totalSeconds < 10
+                ? '--'
+                : ((workout.distance ?? 0.0) / workout.totalSeconds * 3600).toStringAsFixed(1))
+            : paceStr);
+    final speedOrPaceUnit = isPlank ? '' : (isBike ? 'km/h' : '/km');
+    final caloriesStr = _calculateCalories(workout);
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: SingleChildScrollView(
+        child: Column(
+          children: [
+            const SizedBox(height: 60),
+            
+            // Completion Header
+            Icon(
+              workout.modality == ActivityModality.plank
+                  ? Icons.fitness_center
+                  : (isBike ? Icons.directions_bike : Icons.check_circle_outline),
+              color: AppColors.primaryContainer,
+              size: 72,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              isBike ? 'ATIVIDADE CONCLUÍDA' : 'TREINO CONCLUÍDO',
+              style: const TextStyle(
+                color: AppColors.primary,
+                fontSize: 24,
+                fontWeight: FontWeight.w900,
+                fontFamily: 'Anybody',
+                letterSpacing: -0.5,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              _formatDate(workout.date),
+              style: const TextStyle(color: AppColors.onSurfaceVariant, fontSize: 12),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              workout.title.toUpperCase(),
+              style: const TextStyle(
+                fontFamily: 'Anybody',
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                color: AppColors.primaryContainer,
+                letterSpacing: 0.5,
+              ),
+            ),
+            const SizedBox(height: 24),
+
+            // Map Section
+            Container(
+              height: 230,
+              width: double.infinity,
+              margin: const EdgeInsets.symmetric(horizontal: 20),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.outlineVariant.withValues(alpha: 0.2)),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: _buildMapSection(hasPath, workout),
+            ),
+            const SizedBox(height: 24),
+
+            // Strava Grid Stats
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: GridView.count(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisCount: 2,
+                crossAxisSpacing: 16,
+                mainAxisSpacing: 16,
+                childAspectRatio: 1.5,
+                children: [
+                  _buildStravaCard('DISTÂNCIA', distanceVal.toStringAsFixed(2), 'km'),
+                  _buildStravaCard(speedOrPaceLabel, speedOrPaceValue, speedOrPaceUnit),
+                  _buildStravaCard('TEMPO DE ATIVIDADE', durationStr, ''),
+                  _buildStravaCard('CALORIAS ESTIMADAS', caloriesStr, 'kcal'),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            
+            WorkoutSplitsTable(workout: workout),
+            WorkoutPaceChart(workout: workout),
+            WorkoutPaceZonesCard(workout: workout),
+            
+            const SizedBox(height: 32),
+
+            // Back button
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: ElevatedButton(
+                onPressed: () => Navigator.of(context).pop(),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primaryContainer,
+                  foregroundColor: AppColors.onPrimaryFixed,
+                  minimumSize: const Size(double.infinity, 56),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  elevation: 0,
+                ),
+                child: const Text('CONCLUIR', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, letterSpacing: 1.0)),
+              ),
+            ),
+            const SizedBox(height: 40),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMapSection(bool hasPath, Workout workout) {
+    if (workout.modality == ActivityModality.stationaryBike) {
+      return Container(
+        color: AppColors.surfaceContainer,
+        child: const Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.directions_bike, color: AppColors.primaryContainer, size: 64),
+            SizedBox(height: 12),
+            Text(
+              'ATIVIDADE INDOOR ESTÁTICA',
+              style: TextStyle(color: AppColors.primary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Anybody'),
+            ),
+            SizedBox(height: 4),
+            Text(
+              'Treino de bicicleta ergométrica (sem dados de GPS).',
+              style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 12),
+            ),
+          ],
+        ),
+      );
+    }
+    if (workout.modality == ActivityModality.plank) {
+      return Container(
+        color: AppColors.surfaceContainer,
+        child: const Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.fitness_center, color: AppColors.primaryContainer, size: 64),
+            SizedBox(height: 12),
+            Text(
+              'ATIVIDADE INDOOR ESTÁTICA',
+              style: TextStyle(color: AppColors.primary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Anybody'),
+            ),
+            SizedBox(height: 4),
+            Text(
+              'Treino de prancha (sem dados de GPS).',
+              style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 12),
+            ),
+          ],
+        ),
+      );
+    }
+    if (hasPath) {
+      return FlutterMap(
+        options: MapOptions(
+          initialCenter: LatLng(workout.path.first['lat']!, workout.path.first['lng']!),
+          initialZoom: 15,
+        ),
+        children: [
+          TileLayer(
+            urlTemplate: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+            subdomains: const ['a', 'b', 'c', 'd'],
+            userAgentPackageName: 'com.example.keepuntildown',
+          ),
+          PolylineLayer(
+            polylines: [
+              Polyline(
+                points: workout.path.map((p) => LatLng(p['lat']!, p['lng']!)).toList(),
+                strokeWidth: 5.5,
+                color: const Color(0xFFFC5200),
+              ),
+            ],
+          ),
+          MarkerLayer(
+            markers: [
+              Marker(
+                point: LatLng(workout.path.first['lat']!, workout.path.first['lng']!),
+                child: Container(
+                  decoration: const BoxDecoration(
+                    color: Colors.green,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+              Marker(
+                point: LatLng(workout.path.last['lat']!, workout.path.last['lng']!),
+                child: Container(
+                  decoration: const BoxDecoration(
+                    color: Colors.red,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
+    return Container(
+      color: AppColors.surfaceContainer,
+      child: const Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.map_outlined, color: AppColors.outlineVariant, size: 48),
+          SizedBox(height: 12),
+          Text(
+            'Sem dados de GPS para este treino.',
+            style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 13),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStravaCard(String label, String value, String unit) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainer,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.outlineVariant.withValues(alpha: 0.15)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(label, style: const TextStyle(color: AppColors.onSurfaceVariant, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
+          const SizedBox(height: 8),
+          RichText(
+            text: TextSpan(
+              children: [
+                TextSpan(
+                  text: value,
+                  style: const TextStyle(
+                    fontFamily: 'JetBrains Mono',
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.primary,
+                  ),
+                ),
+                if (unit.isNotEmpty)
+                  TextSpan(
+                    text: ' $unit',
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 12,
+                      color: AppColors.onSurfaceVariant,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
