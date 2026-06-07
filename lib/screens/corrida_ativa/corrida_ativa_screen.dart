@@ -65,7 +65,7 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
         _showStretchingSelectionDialog();
       });
     } else {
-      if (widget.modality == ActivityModality.stationaryBike || widget.modality == ActivityModality.plank) {
+      if (widget.modality == ActivityModality.stationaryBike || widget.modality == ActivityModality.plank || widget.modality == ActivityModality.jumpRope) {
         _startIndoorTracking();
       } else {
         _checkLocationPermission();
@@ -107,7 +107,7 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
         _setupIntervals(selectedOption);
       });
       
-      if (widget.modality == ActivityModality.stationaryBike || widget.modality == ActivityModality.plank) {
+      if (widget.modality == ActivityModality.stationaryBike || widget.modality == ActivityModality.plank || widget.modality == ActivityModality.jumpRope) {
         _startIndoorTracking();
       } else {
         _checkLocationPermission();
@@ -142,13 +142,13 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
   bool _hasInitialStretching(List<WorkoutInterval> intervals) {
     if (intervals.isEmpty) return false;
     final first = intervals.first;
-    return first.type == ActivityType.walk && (first.durationSeconds == 300 || first.durationSeconds == 60);
+    return first.type == ActivityType.walk && (first.durationSeconds == 300 || first.durationSeconds == 60 || first.durationSeconds == 120);
   }
 
   bool _hasFinalStretching(List<WorkoutInterval> intervals) {
     if (intervals.length < 2) return false;
     final last = intervals.last;
-    return last.type == ActivityType.walk && (last.durationSeconds == 300 || last.durationSeconds == 60);
+    return last.type == ActivityType.walk && (last.durationSeconds == 300 || last.durationSeconds == 60 || last.durationSeconds == 120);
   }
 
   void _setupIntervals(StretchingOption option) {
@@ -163,7 +163,7 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
       list.removeLast();
     }
 
-    final stretchDuration = widget.modality == ActivityModality.plank ? 60 : 300;
+    final stretchDuration = widget.modality == ActivityModality.plank ? 60 : (widget.modality == ActivityModality.jumpRope ? 120 : 300);
     final bool nowHasInitial = _hasInitialStretching(list);
     final bool nowHasFinal = _hasFinalStretching(list);
 
@@ -193,6 +193,8 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
     final isBike = widget.modality == ActivityModality.stationaryBike;
     final isWalk = widget.modality == ActivityModality.walk;
     final isPlank = widget.modality == ActivityModality.plank;
+    final isJumpRope = widget.modality == ActivityModality.jumpRope;
+    final isPushUp = widget.modality == ActivityModality.pushUp;
 
     if (_activeIntervals.length == 1) {
       if (isBike) {
@@ -201,6 +203,10 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
         message = "Começar caminhada";
       } else if (isPlank) {
         message = "Começar prancha";
+      } else if (isJumpRope) {
+        message = "Começar salto";
+      } else if (isPushUp) {
+        message = "Começar flexões";
       } else {
         message = "Começar corrida";
       }
@@ -208,6 +214,10 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
       if (interval.type == ActivityType.run) {
         if (isPlank) {
           message = "Começar prancha";
+        } else if (isJumpRope) {
+          message = "Começar salto";
+        } else if (isPushUp) {
+          message = "Começar flexões";
         } else {
           message = isBike ? "Começar pedalada" : "Começar corrida";
         }
@@ -217,7 +227,7 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
         } else if (_currentIntervalIndex == _activeIntervals.length - 1) {
           message = "Iniciar desaquecimento";
         } else {
-          if (isPlank) {
+          if (isPlank || isJumpRope || isPushUp) {
             message = "Começar descanso";
           } else {
             message = isBike ? "Recuperar pedalada" : "Começar caminhada";
@@ -313,8 +323,8 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
           final currentInterval = _activeIntervals[_currentIntervalIndex];
           bool intervalFinished = false;
 
-          // Check for halfway
-          if (!_halfwayAnnounced) {
+          // Check for halfway (only for time/distance intervals)
+          if (!_halfwayAnnounced && currentInterval.repetitions == null) {
             if (currentInterval.durationSeconds != null) {
               if (_elapsedIntervalTime >= (currentInterval.durationSeconds! / 2)) {
                 _halfwayAnnounced = true;
@@ -328,12 +338,12 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
             }
           }
 
-          if (currentInterval.durationSeconds != null) {
+          if (currentInterval.repetitions != null) {
+            // Reps-based intervals are manually completed by the user
+            intervalFinished = false;
+          } else if (currentInterval.durationSeconds != null) {
             intervalFinished = _elapsedIntervalTime >= currentInterval.durationSeconds!;
           } else if (currentInterval.distanceKm != null) {
-            // Need to track distance *per interval*.
-            // The current implementation of _distance tracks TOTAL distance.
-            // I need to add a tracker for interval distance.
             intervalFinished = _intervalDistance >= currentInterval.distanceKm!;
           }
           
@@ -364,6 +374,21 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
   }
 
   void _togglePause() => setState(() => _isPaused = !_isPaused);
+
+  void _completeRepSet() {
+    setState(() {
+      if (_currentIntervalIndex < _activeIntervals.length - 1) {
+        _currentIntervalIndex++;
+        _elapsedIntervalTime = 0;
+        _intervalDistance = 0.0;
+        _halfwayAnnounced = false;
+        _speakInterval(_activeIntervals[_currentIntervalIndex]);
+        Vibration.vibrate(duration: 500);
+      } else {
+        _completeWorkout();
+      }
+    });
+  }
 
   void _skipNext() {
 
@@ -526,6 +551,9 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
     
     double finalDistance = _distance;
     final isBike = widget.modality == ActivityModality.stationaryBike;
+    final isPlank = widget.modality == ActivityModality.plank;
+    final isJumpRope = widget.modality == ActivityModality.jumpRope;
+    final isPushUp = widget.modality == ActivityModality.pushUp;
 
     if (isBike && mounted) {
       final data = await _showIndoorSummaryDialog();
@@ -538,7 +566,7 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
     final isPlanWorkout = _activeIntervals.length > 1;
 
     final finalSplits = List<double>.from(_splits);
-    if (!isBike) {
+    if (!isBike && !isPlank && !isJumpRope && !isPushUp) {
       final double remainingDist = _distance - finalSplits.length;
       if (remainingDist > 0.01) {
         final double remainingTime = (_totalTime - _lastSplitTotalSeconds).toDouble();
@@ -640,6 +668,8 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
     final currentInterval = _activeIntervals[_currentIntervalIndex];
     final isBike = widget.modality == ActivityModality.stationaryBike;
     final isPlank = widget.modality == ActivityModality.plank;
+    final isJumpRope = widget.modality == ActivityModality.jumpRope;
+    final isPushUp = widget.modality == ActivityModality.pushUp;
     final isRunning = currentInterval.type == ActivityType.run;
     final String workoutTypeText;
     if (_activeIntervals.length == 1) {
@@ -649,6 +679,10 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
         workoutTypeText = 'CAMINHADA';
       } else if (isPlank) {
         workoutTypeText = 'PRANCHA';
+      } else if (isJumpRope) {
+        workoutTypeText = 'PULAR CORDA';
+      } else if (isPushUp) {
+        workoutTypeText = 'FLEXÃO';
       } else {
         workoutTypeText = 'CORRIDA';
       }
@@ -669,6 +703,22 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
                 : (_currentIntervalIndex == _activeIntervals.length - 1
                     ? 'ALONGAMENTO FINAL'
                     : 'DESCANSO'));
+      } else if (isJumpRope) {
+        workoutTypeText = isRunning
+            ? 'SALTO DE CORDA'
+            : (_currentIntervalIndex == 0
+                ? 'AQUECIMENTO'
+                : (_currentIntervalIndex == _activeIntervals.length - 1
+                    ? 'DESAQUECIMENTO'
+                    : 'DESCANSO'));
+      } else if (isPushUp) {
+        workoutTypeText = isRunning
+            ? 'FLEXÕES'
+            : (_currentIntervalIndex == 0
+                ? 'AQUECIMENTO'
+                : (_currentIntervalIndex == _activeIntervals.length - 1
+                    ? 'DESAQUECIMENTO'
+                    : 'DESCANSO'));
       } else {
         workoutTypeText = isRunning
             ? 'CORRIDA'
@@ -684,8 +734,8 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
       backgroundColor: AppColors.background,
       body: Stack(
         children: [
-          if (!isBike && !isPlank && _showMap) LiveMapView(path: _path),
-          if (!isBike && !isPlank && _showMap) Container(color: AppColors.background.withValues(alpha: 0.6)), // Overlay
+          if (!isBike && !isPlank && !isJumpRope && !isPushUp && _showMap) LiveMapView(path: _path),
+          if (!isBike && !isPlank && !isJumpRope && !isPushUp && _showMap) Container(color: AppColors.background.withValues(alpha: 0.6)), // Overlay
           Column(
             children: [
               const SizedBox(height: 50),
@@ -698,13 +748,13 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
                       children: [
                         Text('INTERVAL ${_currentIntervalIndex + 1} / ${_activeIntervals.length}', 
                           style: const TextStyle(color: AppColors.primaryContainer, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'JetBrains Mono')),
-                        if (!isBike && !isPlank)
+                        if (!isBike && !isPlank && !isJumpRope && !isPushUp)
                           IconButton(
                             icon: Icon(_showMap ? Icons.map : Icons.map_outlined, color: AppColors.primary),
                             onPressed: () => setState(() => _showMap = !_showMap),
                           )
                         else
-                          Icon(isPlank ? Icons.fitness_center : Icons.directions_bike, color: AppColors.primaryContainer),
+                          Icon(isPlank ? Icons.fitness_center : (isJumpRope ? Icons.bolt : (isPushUp ? Icons.accessibility_new : Icons.directions_bike)), color: AppColors.primaryContainer),
                         Text('${_formatDuration(_totalTime)} / ${_formatDuration(_totalPlannedTime)}', 
                           style: const TextStyle(color: AppColors.onSurfaceVariant, fontSize: 14, fontFamily: 'JetBrains Mono')),
                       ],
@@ -716,6 +766,9 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
                         if (isBike || isPlank) ...[
                           Text('${(_totalTime * (isBike ? 0.15 : 0.08)).toStringAsFixed(0)} kcal', style: const TextStyle(color: AppColors.onSurface, fontSize: 20, fontWeight: FontWeight.bold)),
                           Text(isPlank ? 'Prancha Core' : 'Indoor Estático', style: const TextStyle(color: AppColors.onSurfaceVariant, fontSize: 16, fontFamily: 'Anybody', fontWeight: FontWeight.bold)),
+                        ] else if (isPushUp || isJumpRope) ...[
+                          Text(_formatDuration(_totalTime), style: const TextStyle(color: AppColors.onSurface, fontSize: 20, fontWeight: FontWeight.bold)),
+                          Text(isPushUp ? 'Flexão' : 'Corda', style: const TextStyle(color: AppColors.onSurfaceVariant, fontSize: 16, fontFamily: 'Anybody', fontWeight: FontWeight.bold)),
                         ] else ...[
                           Text('${_distance.toStringAsFixed(2)} km', style: const TextStyle(color: AppColors.onSurface, fontSize: 20, fontWeight: FontWeight.bold)),
                           Text('${_formatPace(_pace)} min/km', style: const TextStyle(color: AppColors.onSurface, fontSize: 20, fontWeight: FontWeight.bold)),
@@ -726,16 +779,17 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
                 ),
               ),
               const SizedBox(height: 20),
-              LinearProgressIndicator(
-                value: currentInterval.durationSeconds != null 
-                    ? _elapsedIntervalTime / currentInterval.durationSeconds!
-                    : _intervalDistance / (currentInterval.distanceKm ?? 1.0),
-                color: isRunning ? AppColors.primaryContainer : AppColors.outlineVariant,
-              ),
+              if (currentInterval.repetitions == null)
+                LinearProgressIndicator(
+                  value: currentInterval.durationSeconds != null 
+                      ? _elapsedIntervalTime / currentInterval.durationSeconds!
+                      : _intervalDistance / (currentInterval.distanceKm ?? 1.0),
+                  color: isRunning ? AppColors.primaryContainer : AppColors.outlineVariant,
+                ),
               // Only show Skip button if it's a warm-up or cool-down interval
               if (_activeIntervals.length > 1 &&
-                  ((_currentIntervalIndex == 0 && currentInterval.type == ActivityType.walk && (isPlank ? currentInterval.durationSeconds == 60 : currentInterval.durationSeconds == 300)) ||
-                   (_currentIntervalIndex == _activeIntervals.length - 1 && currentInterval.type == ActivityType.walk && (isPlank ? currentInterval.durationSeconds == 60 : currentInterval.durationSeconds == 300))))
+                  ((_currentIntervalIndex == 0 && currentInterval.type == ActivityType.walk && (isPlank || isPushUp || isJumpRope ? currentInterval.durationSeconds == 60 || currentInterval.durationSeconds == 120 : currentInterval.durationSeconds == 300)) ||
+                   (_currentIntervalIndex == _activeIntervals.length - 1 && currentInterval.type == ActivityType.walk && (isPlank || isPushUp || isJumpRope ? currentInterval.durationSeconds == 60 || currentInterval.durationSeconds == 120 : currentInterval.durationSeconds == 300))))
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
                   child: TextButton(
@@ -762,10 +816,29 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
                       )
                     ),
                     const SizedBox(height: 10),
-                    // Display either timer or remaining distance
-                    currentInterval.durationSeconds != null
-                        ? Text(_formatDuration((currentInterval.durationSeconds ?? 0) - _elapsedIntervalTime), style: const TextStyle(color: AppColors.primary, fontSize: 84, fontWeight: FontWeight.bold, fontFamily: 'JetBrains Mono'))
-                        : Text('${_intervalDistance.toStringAsFixed(2)} / ${currentInterval.distanceKm?.toStringAsFixed(2)} km', style: const TextStyle(color: AppColors.primary, fontSize: 52, fontWeight: FontWeight.bold, fontFamily: 'JetBrains Mono')),
+                    // Display repetitions count, timer, or distance
+                    if (currentInterval.repetitions != null) ...[
+                      Text('${currentInterval.repetitions} reps', style: const TextStyle(color: AppColors.primaryContainer, fontSize: 64, fontWeight: FontWeight.bold, fontFamily: 'JetBrains Mono')),
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        width: 240,
+                        child: ElevatedButton.icon(
+                          onPressed: _completeRepSet,
+                          icon: const Icon(Icons.check_circle_outline, size: 28),
+                          label: const Text('SÉRIE CONCLUÍDA', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primaryContainer,
+                            foregroundColor: AppColors.onPrimaryFixed,
+                            padding: const EdgeInsets.symmetric(vertical: 20),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                            elevation: 0,
+                          ),
+                        ),
+                      ),
+                    ] else if (currentInterval.durationSeconds != null)
+                        Text(_formatDuration((currentInterval.durationSeconds ?? 0) - _elapsedIntervalTime), style: const TextStyle(color: AppColors.primary, fontSize: 84, fontWeight: FontWeight.bold, fontFamily: 'JetBrains Mono'))
+                    else
+                        Text('${_intervalDistance.toStringAsFixed(2)} / ${currentInterval.distanceKm?.toStringAsFixed(2)} km', style: const TextStyle(color: AppColors.primary, fontSize: 52, fontWeight: FontWeight.bold, fontFamily: 'JetBrains Mono')),
                     ],
                     ),
                     ),

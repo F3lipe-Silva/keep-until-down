@@ -73,7 +73,9 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
   }
 
   String _formatInterval(WorkoutInterval i) {
-    if (i.durationSeconds != null) {
+    if (i.repetitions != null) {
+      return '${i.repetitions} reps';
+    } else if (i.durationSeconds != null) {
       final minutes = i.durationSeconds! ~/ 60;
       final seconds = i.durationSeconds! % 60;
       return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')} min';
@@ -86,9 +88,11 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
   String _calculateTotalSummary() {
     int totalSeconds = 0;
     double totalDistance = 0.0;
+    int totalReps = 0;
     for (var i in _intervals) {
       if (i.interval.durationSeconds != null) totalSeconds += i.interval.durationSeconds!;
       if (i.interval.distanceKm != null) totalDistance += i.interval.distanceKm!;
+      if (i.interval.repetitions != null) totalReps += i.interval.repetitions!;
     }
     
     final minutes = totalSeconds ~/ 60;
@@ -100,6 +104,9 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
     }
     if (totalDistance > 0) {
       parts.add('${totalDistance.toStringAsFixed(2)} km');
+    }
+    if (totalReps > 0) {
+      parts.add('$totalReps reps');
     }
     
     if (parts.isEmpty) return '00:00';
@@ -151,12 +158,19 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
             required bool includeCooldown,
           }) {
             setState(() {
-              final warmupSeconds = _selectedModality == ActivityModality.plank ? 60 : 300;
+              final isPushUpModality = _selectedModality == ActivityModality.pushUp;
+              final warmupSeconds = _selectedModality == ActivityModality.plank
+                  ? 60
+                  : ((_selectedModality == ActivityModality.jumpRope || isPushUpModality) ? 120 : 300);
               if (includeWarmup) {
                 _intervals.add(IntervalWrapper(WorkoutInterval(type: ActivityType.walk, durationSeconds: warmupSeconds)));
               }
               for (int i = 0; i < repetitions; i++) {
-                _intervals.add(IntervalWrapper(WorkoutInterval(type: ActivityType.run, durationSeconds: runSeconds)));
+                if (isPushUpModality) {
+                  _intervals.add(IntervalWrapper(WorkoutInterval(type: ActivityType.run, repetitions: runSeconds)));
+                } else {
+                  _intervals.add(IntervalWrapper(WorkoutInterval(type: ActivityType.run, durationSeconds: runSeconds)));
+                }
                 _intervals.add(IntervalWrapper(WorkoutInterval(type: ActivityType.walk, durationSeconds: walkSeconds)));
               }
               if (includeCooldown) {
@@ -238,6 +252,10 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
                         _buildModalityOption(ActivityModality.stationaryBike, Icons.directions_bike, 'Ergométrica'),
                         const SizedBox(width: 8),
                         _buildModalityOption(ActivityModality.plank, Icons.fitness_center, 'Prancha'),
+                        const SizedBox(width: 8),
+                        _buildModalityOption(ActivityModality.jumpRope, Icons.bolt, 'Pular Corda'),
+                        const SizedBox(width: 8),
+                        _buildModalityOption(ActivityModality.pushUp, Icons.accessibility_new, 'Flexão'),
                       ],
                     ),
                   ),
@@ -344,8 +362,10 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
                         final isRun = i.type == ActivityType.run;
                         final isBike = _selectedModality == ActivityModality.stationaryBike;
                         final isPlank = _selectedModality == ActivityModality.plank;
+                        final isJumpRope = _selectedModality == ActivityModality.jumpRope;
+                        final isPushUp = _selectedModality == ActivityModality.pushUp;
                         final isWalkModality = _selectedModality == ActivityModality.walk;
-
+ 
                         final IconData intervalIcon;
                         final String intervalTitle;
                         if (isBike) {
@@ -354,6 +374,12 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
                         } else if (isPlank) {
                           intervalIcon = Icons.fitness_center;
                           intervalTitle = isRun ? 'PRANCHA' : 'DESCANSO';
+                        } else if (isJumpRope) {
+                          intervalIcon = Icons.bolt;
+                          intervalTitle = isRun ? 'SALTO DE CORDA' : 'DESCANSO';
+                        } else if (isPushUp) {
+                          intervalIcon = Icons.accessibility_new;
+                          intervalTitle = isRun ? 'FLEXÕES' : 'DESCANSO';
                         } else if (isWalkModality) {
                           intervalIcon = Icons.directions_walk;
                           intervalTitle = isRun ? 'CAMINHADA RÁPIDA' : 'CAMINHADA';
@@ -506,7 +532,7 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
         setState(() {
           _selectedModality = modality;
           // Clean up intervals that are distance-based if moving to stationaryBike or plank
-          if (modality == ActivityModality.stationaryBike || modality == ActivityModality.plank) {
+          if (modality == ActivityModality.stationaryBike || modality == ActivityModality.plank || modality == ActivityModality.jumpRope || modality == ActivityModality.pushUp) {
             for (var item in _intervals) {
               if (item.interval.distanceKm != null) {
                 item.interval = WorkoutInterval(
@@ -572,36 +598,48 @@ class _IntervalFormSheetState extends State<_IntervalFormSheet> {
   late bool isDistance;
   late double durationMinutes;
   late double distanceKm;
+  late int repCount;
 
   late TextEditingController minutesController;
   late TextEditingController secondsController;
   late TextEditingController distanceController;
+  late TextEditingController repController;
+
+  bool get _isRepsOnly => widget.modality == ActivityModality.pushUp;
+  bool get _isTimeOnly => widget.modality == ActivityModality.stationaryBike || widget.modality == ActivityModality.plank || widget.modality == ActivityModality.jumpRope || widget.modality == ActivityModality.pushUp;
 
   @override
   void initState() {
     super.initState();
-    final isTimeOnly = widget.modality == ActivityModality.stationaryBike || widget.modality == ActivityModality.plank;
     if (widget.intervalToEdit != null) {
       final item = widget.intervalToEdit!;
       type = item.type;
-      isDistance = isTimeOnly ? false : (item.distanceKm != null);
-      if (isDistance) {
+      isDistance = _isTimeOnly ? false : (item.distanceKm != null);
+      if (item.repetitions != null) {
+        repCount = item.repetitions!;
+        durationMinutes = 5.0;
+        distanceKm = 1.0;
+      } else if (isDistance) {
         distanceKm = item.distanceKm!;
         durationMinutes = 5.0;
+        repCount = 10;
       } else {
         durationMinutes = item.durationSeconds! / 60.0;
         distanceKm = 1.0;
+        repCount = 10;
       }
     } else {
       type = ActivityType.run;
       isDistance = false;
       durationMinutes = 5.0;
       distanceKm = 1.0;
+      repCount = 10;
     }
 
     minutesController = TextEditingController(text: durationMinutes.floor().toString());
     secondsController = TextEditingController(text: ((durationMinutes - durationMinutes.floor()) * 60).round().toString().padLeft(2, '0'));
     distanceController = TextEditingController(text: distanceKm.toStringAsFixed(2));
+    repController = TextEditingController(text: repCount.toString());
   }
 
   @override
@@ -609,6 +647,7 @@ class _IntervalFormSheetState extends State<_IntervalFormSheet> {
     minutesController.dispose();
     secondsController.dispose();
     distanceController.dispose();
+    repController.dispose();
     super.dispose();
   }
 
@@ -638,6 +677,14 @@ class _IntervalFormSheetState extends State<_IntervalFormSheet> {
     if (val < 0.01) val = 0.01;
     setState(() {
       distanceKm = val;
+    });
+  }
+
+  void _syncRepSliderFromText() {
+    int val = int.tryParse(repController.text) ?? 1;
+    if (val < 1) val = 1;
+    setState(() {
+      repCount = val;
     });
   }
 
@@ -696,6 +743,8 @@ class _IntervalFormSheetState extends State<_IntervalFormSheet> {
   Widget build(BuildContext context) {
     final isBike = widget.modality == ActivityModality.stationaryBike;
     final isPlank = widget.modality == ActivityModality.plank;
+    final isJumpRope = widget.modality == ActivityModality.jumpRope;
+    final isPushUp = widget.modality == ActivityModality.pushUp;
     final isWalkModality = widget.modality == ActivityModality.walk;
 
     final String runLabel;
@@ -705,6 +754,12 @@ class _IntervalFormSheetState extends State<_IntervalFormSheet> {
       walkLabel = 'PEDALADA LEVE';
     } else if (isPlank) {
       runLabel = 'PRANCHA';
+      walkLabel = 'DESCANSO';
+    } else if (isJumpRope) {
+      runLabel = 'SALTO DE CORDA';
+      walkLabel = 'DESCANSO';
+    } else if (isPushUp) {
+      runLabel = 'FLEXÕES';
       walkLabel = 'DESCANSO';
     } else if (isWalkModality) {
       runLabel = 'CAMINHADA RÁPIDA';
@@ -793,7 +848,7 @@ class _IntervalFormSheetState extends State<_IntervalFormSheet> {
           ),
           const SizedBox(height: 20),
 
-          if (!isBike && !isPlank) ...[
+          if (!isBike && !isPlank && !isJumpRope && !isPushUp) ...[
             const Text('MÉTRICA DO INTERVALO', style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
             const SizedBox(height: 8),
             Row(
@@ -846,92 +901,137 @@ class _IntervalFormSheetState extends State<_IntervalFormSheet> {
             const SizedBox(height: 24),
           ],
 
-          const Text('VALOR DO INTERVALO', style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
-          const SizedBox(height: 12),
-          Center(
-            child: isDistance
-                ? Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      _buildNumericField(
-                        controller: distanceController,
-                        label: 'KM',
-                        onChanged: _syncDistanceSliderFromText,
-                      ),
-                      const SizedBox(width: 12),
-                      const Text('km', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.onSurfaceVariant)),
-                    ],
-                  )
-                : Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      _buildNumericField(
-                        controller: minutesController,
-                        label: 'MINUTOS',
-                        onChanged: _syncTimeSliderFromText,
-                      ),
-                      const SizedBox(width: 8),
-                      const Text(':', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.onSurfaceVariant)),
-                      const SizedBox(width: 8),
-                      _buildNumericField(
-                        controller: secondsController,
-                        label: 'SEGUNDOS',
-                        onChanged: _syncTimeSliderFromText,
-                      ),
-                    ],
-                  ),
-          ),
-          const SizedBox(height: 16),
-
-          Slider(
-            value: isDistance ? distanceKm.clamp(0.1, 10.0) : durationMinutes.clamp(0.1, 45.0),
-            min: isDistance ? 0.1 : 0.5,
-            max: isDistance ? 10.0 : 45.0,
-            divisions: isDistance ? 99 : 89,
-            activeColor: AppColors.primaryContainer,
-            inactiveColor: AppColors.surfaceContainerHigh,
-            onChanged: (v) {
-              setState(() {
-                if (isDistance) {
-                  _syncTextFromDistanceSlider(v);
-                } else {
-                  _syncTextFromTimeSlider(v);
-                }
-              });
-            },
-          ),
-          
-          const SizedBox(height: 12),
-          const Text('PRESETS RÁPIDOS', style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
-          const SizedBox(height: 8),
-          if (!isDistance)
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  _buildPresetChip('30s', () => setState(() => _syncTextFromTimeSlider(0.5))),
-                  _buildPresetChip('1m', () => setState(() => _syncTextFromTimeSlider(1.0))),
-                  _buildPresetChip('2m', () => setState(() => _syncTextFromTimeSlider(2.0))),
-                  _buildPresetChip('3m', () => setState(() => _syncTextFromTimeSlider(3.0))),
-                  _buildPresetChip('5m', () => setState(() => _syncTextFromTimeSlider(5.0))),
-                  _buildPresetChip('10m', () => setState(() => _syncTextFromTimeSlider(10.0))),
-                ],
+          if (_isRepsOnly) ...[
+            const Text('REPETIÇÕES', style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
+            const SizedBox(height: 12),
+            Center(
+              child: _buildNumericField(
+                controller: repController,
+                label: 'REPS',
+                onChanged: _syncRepSliderFromText,
               ),
-            )
-          else
+            ),
+            const SizedBox(height: 16),
+            Slider(
+              value: repCount.toDouble().clamp(1.0, 100.0),
+              min: 1,
+              max: 100,
+              divisions: 99,
+              activeColor: AppColors.primaryContainer,
+              inactiveColor: AppColors.surfaceContainerHigh,
+              onChanged: (v) {
+                setState(() {
+                  repCount = v.round();
+                  repController.text = repCount.toString();
+                });
+              },
+            ),
+            const SizedBox(height: 12),
+            const Text('PRESETS RÁPIDOS', style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
+            const SizedBox(height: 8),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  _buildPresetChip('100m', () => setState(() => _syncTextFromDistanceSlider(0.1))),
-                  _buildPresetChip('400m', () => setState(() => _syncTextFromDistanceSlider(0.4))),
-                  _buildPresetChip('800m', () => setState(() => _syncTextFromDistanceSlider(0.8))),
-                  _buildPresetChip('1km', () => setState(() => _syncTextFromDistanceSlider(1.0))),
-                  _buildPresetChip('2km', () => setState(() => _syncTextFromDistanceSlider(2.0))),
-                  _buildPresetChip('5km', () => setState(() => _syncTextFromDistanceSlider(5.0))),
+                  _buildPresetChip('5', () => setState(() { repCount = 5; repController.text = '5'; })),
+                  _buildPresetChip('10', () => setState(() { repCount = 10; repController.text = '10'; })),
+                  _buildPresetChip('15', () => setState(() { repCount = 15; repController.text = '15'; })),
+                  _buildPresetChip('20', () => setState(() { repCount = 20; repController.text = '20'; })),
+                  _buildPresetChip('25', () => setState(() { repCount = 25; repController.text = '25'; })),
+                  _buildPresetChip('30', () => setState(() { repCount = 30; repController.text = '30'; })),
+                  _buildPresetChip('50', () => setState(() { repCount = 50; repController.text = '50'; })),
+                  _buildPresetChip('100', () => setState(() { repCount = 100; repController.text = '100'; })),
                 ],
               ),
             ),
+          ] else ...[
+            const Text('VALOR DO INTERVALO', style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
+            const SizedBox(height: 12),
+            Center(
+              child: isDistance
+                  ? Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        _buildNumericField(
+                          controller: distanceController,
+                          label: 'KM',
+                          onChanged: _syncDistanceSliderFromText,
+                        ),
+                        const SizedBox(width: 12),
+                        const Text('km', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.onSurfaceVariant)),
+                      ],
+                    )
+                  : Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        _buildNumericField(
+                          controller: minutesController,
+                          label: 'MINUTOS',
+                          onChanged: _syncTimeSliderFromText,
+                        ),
+                        const SizedBox(width: 8),
+                        const Text(':', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.onSurfaceVariant)),
+                        const SizedBox(width: 8),
+                        _buildNumericField(
+                          controller: secondsController,
+                          label: 'SEGUNDOS',
+                          onChanged: _syncTimeSliderFromText,
+                        ),
+                      ],
+                    ),
+            ),
+            const SizedBox(height: 16),
+
+            Slider(
+              value: isDistance ? distanceKm.clamp(0.1, 10.0) : durationMinutes.clamp(0.1, 45.0),
+              min: isDistance ? 0.1 : 0.5,
+              max: isDistance ? 10.0 : 45.0,
+              divisions: isDistance ? 99 : 89,
+              activeColor: AppColors.primaryContainer,
+              inactiveColor: AppColors.surfaceContainerHigh,
+              onChanged: (v) {
+                setState(() {
+                  if (isDistance) {
+                    _syncTextFromDistanceSlider(v);
+                  } else {
+                    _syncTextFromTimeSlider(v);
+                  }
+                });
+              },
+            ),
+            
+            const SizedBox(height: 12),
+            const Text('PRESETS RÁPIDOS', style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
+            const SizedBox(height: 8),
+            if (!isDistance)
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _buildPresetChip('30s', () => setState(() => _syncTextFromTimeSlider(0.5))),
+                    _buildPresetChip('1m', () => setState(() => _syncTextFromTimeSlider(1.0))),
+                    _buildPresetChip('2m', () => setState(() => _syncTextFromTimeSlider(2.0))),
+                    _buildPresetChip('3m', () => setState(() => _syncTextFromTimeSlider(3.0))),
+                    _buildPresetChip('5m', () => setState(() => _syncTextFromTimeSlider(5.0))),
+                    _buildPresetChip('10m', () => setState(() => _syncTextFromTimeSlider(10.0))),
+                  ],
+                ),
+              )
+            else
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _buildPresetChip('100m', () => setState(() => _syncTextFromDistanceSlider(0.1))),
+                    _buildPresetChip('400m', () => setState(() => _syncTextFromDistanceSlider(0.4))),
+                    _buildPresetChip('800m', () => setState(() => _syncTextFromDistanceSlider(0.8))),
+                    _buildPresetChip('1km', () => setState(() => _syncTextFromDistanceSlider(1.0))),
+                    _buildPresetChip('2km', () => setState(() => _syncTextFromDistanceSlider(2.0))),
+                    _buildPresetChip('5km', () => setState(() => _syncTextFromDistanceSlider(5.0))),
+                  ],
+                ),
+              ),
+          ],
 
           const SizedBox(height: 32),
 
@@ -952,9 +1052,11 @@ class _IntervalFormSheetState extends State<_IntervalFormSheet> {
               Expanded(
                 child: ElevatedButton(
                   onPressed: () {
-                    final newInterval = isDistance
-                        ? WorkoutInterval(type: type, distanceKm: double.parse(distanceKm.toStringAsFixed(2)))
-                        : WorkoutInterval(type: type, durationSeconds: (durationMinutes * 60).round());
+                    final newInterval = _isRepsOnly
+                        ? WorkoutInterval(type: type, repetitions: repCount)
+                        : (isDistance
+                            ? WorkoutInterval(type: type, distanceKm: double.parse(distanceKm.toStringAsFixed(2)))
+                            : WorkoutInterval(type: type, durationSeconds: (durationMinutes * 60).round()));
                     
                     widget.onSave(newInterval);
                     Navigator.pop(context);
@@ -1056,15 +1158,21 @@ class _QuickGeneratorSheetState extends State<_QuickGeneratorSheet> {
   Widget build(BuildContext context) {
     final isBike = widget.modality == ActivityModality.stationaryBike;
     final isPlank = widget.modality == ActivityModality.plank;
+    final isJumpRope = widget.modality == ActivityModality.jumpRope;
+    final isPushUp = widget.modality == ActivityModality.pushUp;
     final isWalkModality = widget.modality == ActivityModality.walk;
 
     final String runTimeLabel = isPlank
         ? 'Tempo de Prancha'
-        : (isBike 
-            ? 'Tempo de Pedalada Forte' 
-            : (isWalkModality ? 'Tempo de Caminhada Rápida' : 'Tempo de Corrida'));
+        : (isJumpRope
+            ? 'Tempo de Salto'
+            : (isPushUp
+                ? 'Repetições por Série'
+                : (isBike 
+                    ? 'Tempo de Pedalada Forte' 
+                    : (isWalkModality ? 'Tempo de Caminhada Rápida' : 'Tempo de Corrida'))));
 
-    final String walkTimeLabel = isPlank
+    final String walkTimeLabel = (isPlank || isJumpRope || isPushUp)
         ? 'Tempo de Descanso'
         : (isBike 
             ? 'Tempo de Pedalada Leve' 
@@ -1072,15 +1180,19 @@ class _QuickGeneratorSheetState extends State<_QuickGeneratorSheet> {
 
     final String warmupLabel = isPlank
         ? 'Incluir Alongamento Inicial (1 min)'
-        : (isBike 
-            ? 'Incluir Aquecimento (5 min Pedalada Leve)' 
-            : (isWalkModality ? 'Incluir Aquecimento (5 min Caminhada Leve)' : 'Incluir Aquecimento (5 min Caminhada)'));
+        : ((isJumpRope || isPushUp)
+            ? 'Incluir Aquecimento (2 min)'
+            : (isBike 
+                ? 'Incluir Aquecimento (5 min Pedalada Leve)' 
+                : (isWalkModality ? 'Incluir Aquecimento (5 min Caminhada Leve)' : 'Incluir Aquecimento (5 min Caminhada)')));
 
     final String cooldownLabel = isPlank
         ? 'Incluir Alongamento Final (1 min)'
-        : (isBike 
-            ? 'Incluir Desaquecimento (5 min Pedalada Leve)' 
-            : (isWalkModality ? 'Incluir Desaquecimento (5 min Caminhada Leve)' : 'Incluir Desaquecimento (5 min Caminhada)'));
+        : ((isJumpRope || isPushUp)
+            ? 'Incluir Desaquecimento (2 min)'
+            : (isBike 
+                ? 'Incluir Desaquecimento (5 min Pedalada Leve)' 
+                : (isWalkModality ? 'Incluir Desaquecimento (5 min Caminhada Leve)' : 'Incluir Desaquecimento (5 min Caminhada)')));
 
     return Padding(
       padding: EdgeInsets.only(
@@ -1113,21 +1225,35 @@ class _QuickGeneratorSheetState extends State<_QuickGeneratorSheet> {
           ),
           const SizedBox(height: 16),
           
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  runTimeLabel,
-                  style: const TextStyle(color: AppColors.onSurface, fontSize: 14, fontWeight: FontWeight.bold),
+          if (isPushUp) ...[
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Repetições por Série',
+                    style: TextStyle(color: AppColors.onSurface, fontSize: 14, fontWeight: FontWeight.bold),
+                  ),
                 ),
-              ),
-              _buildNumericField(controller: runMinController, label: 'MINUTOS'),
-              const SizedBox(width: 8),
-              const Text(':', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.onSurfaceVariant)),
-              const SizedBox(width: 8),
-              _buildNumericField(controller: runSecController, label: 'SEGUNDOS'),
-            ],
-          ),
+                _buildNumericField(controller: runMinController, label: 'REPS', width: 100),
+              ],
+            ),
+          ] else ...[
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    runTimeLabel,
+                    style: const TextStyle(color: AppColors.onSurface, fontSize: 14, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                _buildNumericField(controller: runMinController, label: 'MINUTOS'),
+                const SizedBox(width: 8),
+                const Text(':', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.onSurfaceVariant)),
+                const SizedBox(width: 8),
+                _buildNumericField(controller: runSecController, label: 'SEGUNDOS'),
+              ],
+            ),
+          ],
           const SizedBox(height: 16),
 
           Row(
@@ -1149,13 +1275,13 @@ class _QuickGeneratorSheetState extends State<_QuickGeneratorSheet> {
 
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Número de Repetições',
-                  style: TextStyle(color: AppColors.onSurface, fontSize: 14, fontWeight: FontWeight.bold),
+                  isPushUp ? 'Número de Séries' : 'Número de Repetições',
+                  style: const TextStyle(color: AppColors.onSurface, fontSize: 14, fontWeight: FontWeight.bold),
                 ),
               ),
-              _buildNumericField(controller: repsController, label: 'REPETIÇÕES', width: 100),
+              _buildNumericField(controller: repsController, label: 'SÉRIES', width: 100),
             ],
           ),
           const SizedBox(height: 16),
@@ -1194,6 +1320,7 @@ class _QuickGeneratorSheetState extends State<_QuickGeneratorSheet> {
               Expanded(
                 child: ElevatedButton(
                   onPressed: () {
+                    final isPushUp = widget.modality == ActivityModality.pushUp;
                     final runMin = int.tryParse(runMinController.text) ?? 0;
                     final runSec = int.tryParse(runSecController.text) ?? 0;
                     final walkMin = int.tryParse(walkMinController.text) ?? 0;
@@ -1201,7 +1328,7 @@ class _QuickGeneratorSheetState extends State<_QuickGeneratorSheet> {
                     final reps = int.tryParse(repsController.text) ?? 1;
 
                     widget.onGenerate(
-                      runSeconds: (runMin * 60) + runSec,
+                      runSeconds: isPushUp ? runMin : (runMin * 60) + runSec,
                       walkSeconds: (walkMin * 60) + walkSec,
                       repetitions: reps,
                       includeWarmup: includeWarmup,

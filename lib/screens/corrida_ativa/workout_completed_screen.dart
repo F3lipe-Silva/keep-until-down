@@ -32,6 +32,12 @@ class WorkoutCompletedScreen extends StatelessWidget {
     if (workout.modality == ActivityModality.plank) {
       return (workout.totalSeconds * 0.08).toStringAsFixed(0);
     }
+    if (workout.modality == ActivityModality.jumpRope) {
+      return (workout.totalSeconds * 0.20).toStringAsFixed(0);
+    }
+    if (workout.modality == ActivityModality.pushUp) {
+      return (workout.totalSeconds * 0.10).toStringAsFixed(0);
+    }
     final distanceKm = workout.distance;
     if (distanceKm == null || distanceKm < 0.05) return '0';
     return (distanceKm * 65.0).toStringAsFixed(0);
@@ -52,17 +58,19 @@ class WorkoutCompletedScreen extends StatelessWidget {
         : '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
     final isBike = workout.modality == ActivityModality.stationaryBike;
     final isPlank = workout.modality == ActivityModality.plank;
-    final speedOrPaceLabel = isPlank
+    final isJumpRope = workout.modality == ActivityModality.jumpRope;
+    final isPushUp = workout.modality == ActivityModality.pushUp;
+    final speedOrPaceLabel = (isPlank || isJumpRope || isPushUp)
         ? 'RITMO'
         : (isBike ? 'VELOCIDADE MÉDIA' : 'RITMO MÉDIO (PACE)');
-    final speedOrPaceValue = isPlank
+    final speedOrPaceValue = (isPlank || isJumpRope || isPushUp)
         ? '--'
         : (isBike
             ? ((workout.distance ?? 0.0) < 0.01 || workout.totalSeconds < 10
                 ? '--'
                 : ((workout.distance ?? 0.0) / workout.totalSeconds * 3600).toStringAsFixed(1))
             : paceStr);
-    final speedOrPaceUnit = isPlank ? '' : (isBike ? 'km/h' : '/km');
+    final speedOrPaceUnit = (isPlank || isJumpRope || isPushUp) ? '' : (isBike ? 'km/h' : '/km');
     final caloriesStr = _calculateCalories(workout);
 
     return Scaffold(
@@ -76,7 +84,11 @@ class WorkoutCompletedScreen extends StatelessWidget {
             Icon(
               workout.modality == ActivityModality.plank
                   ? Icons.fitness_center
-                  : (isBike ? Icons.directions_bike : Icons.check_circle_outline),
+                  : (workout.modality == ActivityModality.jumpRope
+                      ? Icons.bolt
+                      : (workout.modality == ActivityModality.pushUp
+                          ? Icons.accessibility_new
+                          : (isBike ? Icons.directions_bike : Icons.check_circle_outline))),
               color: AppColors.primaryContainer,
               size: 72,
             ),
@@ -208,6 +220,48 @@ class WorkoutCompletedScreen extends StatelessWidget {
             SizedBox(height: 4),
             Text(
               'Treino de prancha (sem dados de GPS).',
+              style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 12),
+            ),
+          ],
+        ),
+      );
+    }
+    if (workout.modality == ActivityModality.jumpRope) {
+      return Container(
+        color: AppColors.surfaceContainer,
+        child: const Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.bolt, color: AppColors.primaryContainer, size: 64),
+            SizedBox(height: 12),
+            Text(
+              'ATIVIDADE INDOOR ESTÁTICA',
+              style: TextStyle(color: AppColors.primary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Anybody'),
+            ),
+            SizedBox(height: 4),
+            Text(
+              'Treino de pular corda (sem dados de GPS).',
+              style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 12),
+            ),
+          ],
+        ),
+      );
+    }
+    if (workout.modality == ActivityModality.pushUp) {
+      return Container(
+        color: AppColors.surfaceContainer,
+        child: const Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.accessibility_new, color: AppColors.primaryContainer, size: 64),
+            SizedBox(height: 12),
+            Text(
+              'ATIVIDADE INDOOR ESTÁTICA',
+              style: TextStyle(color: AppColors.primary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Anybody'),
+            ),
+            SizedBox(height: 4),
+            Text(
+              'Treino de flexão (sem dados de GPS).',
               style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 12),
             ),
           ],

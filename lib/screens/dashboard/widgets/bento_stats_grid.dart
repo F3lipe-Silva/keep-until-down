@@ -10,6 +10,8 @@ import '../../planos_de_treino/details/plan_detail_screen.dart';
 import '../../planos_de_treino/details/data_5km.dart';
 import '../../planos_de_treino/details/data_bike.dart';
 import '../../planos_de_treino/details/data_plank.dart';
+import '../../planos_de_treino/details/data_jump_rope.dart';
+import '../../planos_de_treino/details/data_push_up.dart';
 
 class BentoStatsGrid extends StatelessWidget {
   const BentoStatsGrid({super.key});
@@ -170,6 +172,12 @@ class _NextRunCard extends StatelessWidget {
       planPlankBeginner,
       planPlankIntermediate,
       planPlankAdvanced,
+      planJumpRopeBeginner,
+      planJumpRopeIntermediate,
+      planJumpRopeAdvanced,
+      planPushUpBeginner,
+      planPushUpIntermediate,
+      planPushUpAdvanced,
     ];
 
     final selectedTitle = GoalRepository().selectedPlanTitle;

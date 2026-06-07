@@ -125,9 +125,11 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
     final isFirst = index == 0;
     final isLast = index == total - 1;
     final isPlank = modality == ActivityModality.plank;
+    final isJumpRope = modality == ActivityModality.jumpRope;
+    final isPushUp = modality == ActivityModality.pushUp;
     
-    final isWarmup = isFirst && interval.type == ActivityType.walk && (isPlank ? interval.durationSeconds == 60 : interval.durationSeconds == 300);
-    final isCooldown = isLast && interval.type == ActivityType.walk && (isPlank ? interval.durationSeconds == 60 : interval.durationSeconds == 300);
+    final isWarmup = isFirst && interval.type == ActivityType.walk && (isPlank ? interval.durationSeconds == 60 : ((isJumpRope || isPushUp) ? interval.durationSeconds == 120 : interval.durationSeconds == 300));
+    final isCooldown = isLast && interval.type == ActivityType.walk && (isPlank ? interval.durationSeconds == 60 : ((isJumpRope || isPushUp) ? interval.durationSeconds == 120 : interval.durationSeconds == 300));
     final isRun = interval.type == ActivityType.run;
 
     final String label;
@@ -148,15 +150,23 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
       } else if (modality == ActivityModality.walk) {
         label = isRun ? 'Caminhada Rápida' : 'Caminhada';
         dotColor = isRun ? AppColors.primaryContainer : AppColors.onSurfaceVariant.withValues(alpha: 0.5);
+      } else if (isJumpRope) {
+        label = isRun ? 'Salto de Corda' : 'Descanso';
+        dotColor = isRun ? AppColors.primaryContainer : AppColors.onSurfaceVariant.withValues(alpha: 0.5);
+      } else if (isPushUp) {
+        label = isRun ? 'Flexões' : 'Descanso';
+        dotColor = isRun ? AppColors.primaryContainer : AppColors.onSurfaceVariant.withValues(alpha: 0.5);
       } else {
         label = isRun ? 'Corrida' : 'Caminhada / Trote';
         dotColor = isRun ? const Color(0xFFFC5200) : AppColors.onSurfaceVariant.withValues(alpha: 0.5);
       }
     }
 
-    final String valStr = interval.durationSeconds != null
-        ? '${(interval.durationSeconds! ~/ 60)}:${(interval.durationSeconds! % 60).toString().padLeft(2, '0')} min'
-        : '${interval.distanceKm!.toStringAsFixed(2)} km';
+    final String valStr = interval.repetitions != null
+        ? '${interval.repetitions} reps'
+        : (interval.durationSeconds != null
+            ? '${(interval.durationSeconds! ~/ 60)}:${(interval.durationSeconds! % 60).toString().padLeft(2, '0')} min'
+            : '${interval.distanceKm!.toStringAsFixed(2)} km');
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -352,7 +362,11 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
                                   ? Icons.directions_walk
                                   : (session.modality == ActivityModality.plank
                                       ? Icons.fitness_center
-                                      : Icons.directions_run)),
+                                      : (session.modality == ActivityModality.jumpRope
+                                          ? Icons.bolt
+                                          : (session.modality == ActivityModality.pushUp
+                                              ? Icons.accessibility_new
+                                              : Icons.directions_run)))),
                           color: AppColors.primaryContainer,
                           size: 28,
                         ),
@@ -512,13 +526,13 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
   bool _hasInitialStretching(List<WorkoutInterval> intervals) {
     if (intervals.isEmpty) return false;
     final first = intervals.first;
-    return first.type == ActivityType.walk && (first.durationSeconds == 300 || first.durationSeconds == 60);
+    return first.type == ActivityType.walk && (first.durationSeconds == 300 || first.durationSeconds == 60 || first.durationSeconds == 120);
   }
 
   bool _hasFinalStretching(List<WorkoutInterval> intervals) {
     if (intervals.length < 2) return false;
     final last = intervals.last;
-    return last.type == ActivityType.walk && (last.durationSeconds == 300 || last.durationSeconds == 60);
+    return last.type == ActivityType.walk && (last.durationSeconds == 300 || last.durationSeconds == 60 || last.durationSeconds == 120);
   }
 
   List<WorkoutInterval> _setupIntervalsForOption(List<WorkoutInterval> originalIntervals, StretchingOption option, ActivityModality modality) {
@@ -533,7 +547,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
       list.removeLast();
     }
 
-    final stretchDuration = modality == ActivityModality.plank ? 60 : 300;
+    final stretchDuration = modality == ActivityModality.plank ? 60 : ((modality == ActivityModality.jumpRope || modality == ActivityModality.pushUp) ? 120 : 300);
     final bool nowHasInitial = _hasInitialStretching(list);
     final bool nowHasFinal = _hasFinalStretching(list);
 
