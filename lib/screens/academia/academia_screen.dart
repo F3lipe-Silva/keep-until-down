@@ -187,6 +187,37 @@ class _AcademiaScreenState extends State<AcademiaScreen> with SingleTickerProvid
                   },
                 ),
               ),
+              // Rest settings
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceContainer,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.outlineVariant.withValues(alpha: 0.15)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.timer_outlined, color: AppColors.primaryContainer, size: 16),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Descanso: ${sheet.restBetweenSets}s séries / ${sheet.restBetweenExercises}s exercícios',
+                        style: const TextStyle(color: AppColors.onSurfaceVariant, fontSize: 12),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => _showRestSettingsDialog(context, sheet, isPreset: isPreset),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: const Text('EDITAR', style: TextStyle(color: AppColors.primaryContainer, fontSize: 11, fontWeight: FontWeight.bold)),
+                    ),
+                  ],
+                ),
+              ),
               const SizedBox(height: 20),
               Row(
                 children: [
@@ -224,6 +255,123 @@ class _AcademiaScreenState extends State<AcademiaScreen> with SingleTickerProvid
           ),
         );
       },
+    );
+  }
+
+  void _showRestSettingsDialog(BuildContext context, GymWorkoutSheet sheet, {required bool isPreset}) {
+    int tempSets = sheet.restBetweenSets;
+    int tempExercises = sheet.restBetweenExercises;
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          backgroundColor: AppColors.surfaceContainerHigh,
+          title: const Text(
+            'TEMPO DE DESCANSO',
+            style: TextStyle(
+              color: AppColors.primary,
+              fontFamily: 'Anybody',
+              fontWeight: FontWeight.bold,
+              fontSize: 16,
+            ),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Ajuste o tempo de descanso entre séries e entre exercícios.',
+                style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 13),
+              ),
+              const SizedBox(height: 20),
+              _buildRestRow(
+                label: 'ENTRE SÉRIES',
+                value: tempSets,
+                onChanged: (v) => setDialogState(() => tempSets = v),
+              ),
+              const SizedBox(height: 20),
+              _buildRestRow(
+                label: 'ENTRE EXERCÍCIOS',
+                value: tempExercises,
+                onChanged: (v) => setDialogState(() => tempExercises = v),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('CANCELAR', style: TextStyle(color: AppColors.onSurfaceVariant)),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                final updatedSheet = GymWorkoutSheet(
+                  id: sheet.id,
+                  name: sheet.name,
+                  exercises: sheet.exercises,
+                  lastCompleted: sheet.lastCompleted,
+                  restBetweenSets: tempSets,
+                  restBetweenExercises: tempExercises,
+                );
+                if (isPreset) {
+                  await GymRepository().addSheet(updatedSheet);
+                } else {
+                  await GymRepository().updateSheet(updatedSheet);
+                }
+                if (ctx.mounted) Navigator.pop(ctx);
+                _loadData();
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primaryContainer,
+                foregroundColor: AppColors.onPrimaryFixed,
+              ),
+              child: const Text('SALVAR', style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRestRow({
+    required String label,
+    required int value,
+    required ValueChanged<int> onChanged,
+  }) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: const TextStyle(color: AppColors.onSurfaceVariant, fontSize: 13, fontWeight: FontWeight.bold),
+          ),
+        ),
+        IconButton(
+          icon: const Icon(Icons.remove_circle, color: AppColors.primaryContainer, size: 24),
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(),
+          onPressed: value > 15 ? () => onChanged(value - 15) : null,
+        ),
+        const SizedBox(width: 8),
+        SizedBox(
+          width: 48,
+          child: Text(
+            '${value}s',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontFamily: 'JetBrains Mono',
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: AppColors.primary,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        IconButton(
+          icon: const Icon(Icons.add_circle, color: AppColors.primaryContainer, size: 24),
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(),
+          onPressed: value < 300 ? () => onChanged(value + 15) : null,
+        ),
+      ],
     );
   }
 
@@ -278,7 +426,10 @@ class _AcademiaScreenState extends State<AcademiaScreen> with SingleTickerProvid
 
   Widget _buildTreinosTab() {
     final sheets = GymRepository().sheets;
-    final presets = GymRepository().getPresetSheets();
+    final allPresets = GymRepository().getPresetSheets();
+    final presets = allPresets.where((p) =>
+      !sheets.any((s) => s.name.toLowerCase() == p.name.toLowerCase())
+    ).toList();
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),

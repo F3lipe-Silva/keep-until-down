@@ -16,12 +16,16 @@ class CreateFichaScreen extends StatefulWidget {
 class _CreateFichaScreenState extends State<CreateFichaScreen> {
   final _nameController = TextEditingController();
   final List<GymWorkoutExercise> _exercises = [];
+  int _restBetweenSets = 60;
+  int _restBetweenExercises = 120;
 
   @override
   void initState() {
     super.initState();
     if (widget.sheetToEdit != null) {
       _nameController.text = widget.sheetToEdit!.name;
+      _restBetweenSets = widget.sheetToEdit!.restBetweenSets;
+      _restBetweenExercises = widget.sheetToEdit!.restBetweenExercises;
       // Make a deep copy of exercises/sets so changes aren't saved until user taps Save
       for (var ex in widget.sheetToEdit!.exercises) {
         final copiedSets = ex.sets.map((s) => GymSet(reps: s.reps, weight: s.weight)).toList();
@@ -356,6 +360,39 @@ class _CreateFichaScreenState extends State<CreateFichaScreen> {
                         );
                       },
                     ),
+
+                  // Rest Settings
+                  const SizedBox(height: 24),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppColors.outlineVariant.withValues(alpha: 0.15)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'DESCANSO',
+                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Anybody', color: AppColors.primary),
+                        ),
+                        const SizedBox(height: 12),
+                        _buildRestRow(
+                          label: 'ENTRE SÉRIES',
+                          value: _restBetweenSets,
+                          onChanged: (v) => setState(() => _restBetweenSets = v),
+                        ),
+                        const SizedBox(height: 12),
+                        _buildRestRow(
+                          label: 'ENTRE EXERCÍCIOS',
+                          value: _restBetweenExercises,
+                          onChanged: (v) => setState(() => _restBetweenExercises = v),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -387,6 +424,8 @@ class _CreateFichaScreenState extends State<CreateFichaScreen> {
                             name: _nameController.text.trim(),
                             exercises: _exercises,
                             lastCompleted: widget.sheetToEdit?.lastCompleted,
+                            restBetweenSets: _restBetweenSets,
+                            restBetweenExercises: _restBetweenExercises,
                           );
 
                           if (widget.sheetToEdit != null) {
@@ -418,6 +457,50 @@ class _CreateFichaScreenState extends State<CreateFichaScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildRestRow({
+    required String label,
+    required int value,
+    required ValueChanged<int> onChanged,
+  }) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: const TextStyle(color: AppColors.onSurfaceVariant, fontSize: 13, fontWeight: FontWeight.bold),
+          ),
+        ),
+        IconButton(
+          icon: const Icon(Icons.remove_circle, color: AppColors.primaryContainer, size: 24),
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(),
+          onPressed: value > 15 ? () => onChanged(value - 15) : null,
+        ),
+        const SizedBox(width: 8),
+        SizedBox(
+          width: 48,
+          child: Text(
+            '${value}s',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontFamily: 'JetBrains Mono',
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: AppColors.primary,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        IconButton(
+          icon: const Icon(Icons.add_circle, color: AppColors.primaryContainer, size: 24),
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(),
+          onPressed: value < 300 ? () => onChanged(value + 15) : null,
+        ),
+      ],
     );
   }
 

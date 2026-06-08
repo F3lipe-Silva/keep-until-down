@@ -1,10 +1,15 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import '../../theme/app_theme.dart';
 import '../../models/workout.dart';
 import '../../models/activity_modality.dart';
 import '../../widgets/workout_stats_views.dart';
+import '../../repositories/profile_repository.dart';
+import '../../repositories/daily_challenge_repository.dart';
+import '../../repositories/workout_repository.dart';
 
 class WorkoutCompletedScreen extends StatelessWidget {
   final Workout workout;
@@ -46,11 +51,162 @@ class WorkoutCompletedScreen extends StatelessWidget {
     return (distanceKm * 65.0).toStringAsFixed(0);
   }
 
+  void _showLevelUpDialog(BuildContext context, int newLevel) {
+    // Play celebratory haptic feedback sequence
+    HapticFeedback.vibrate();
+    Future.delayed(const Duration(milliseconds: 120), () => HapticFeedback.mediumImpact());
+    Future.delayed(const Duration(milliseconds: 240), () => HapticFeedback.heavyImpact());
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => TweenAnimationBuilder<double>(
+        tween: Tween<double>(begin: 0.0, end: 1.0),
+        duration: const Duration(milliseconds: 700),
+        curve: Curves.elasticOut,
+        builder: (context, value, child) {
+          return Transform.scale(
+            scale: 0.8 + (0.2 * value),
+            child: Opacity(
+              opacity: value.clamp(0.0, 1.0),
+              child: child,
+            ),
+          );
+        },
+        child: Dialog(
+          backgroundColor: Colors.transparent,
+          child: Container(
+            decoration: BoxDecoration(
+              color: AppColors.surfaceContainer,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: AppColors.primaryContainer, width: 2.0),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.primaryContainer.withValues(alpha: 0.25),
+                  blurRadius: 24,
+                  spreadRadius: 2,
+                )
+              ],
+            ),
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 80,
+                  height: 80,
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryContainer.withValues(alpha: 0.15),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: AppColors.primaryContainer.withValues(alpha: 0.3), width: 2),
+                  ),
+                  child: const Icon(
+                    Icons.emoji_events_rounded,
+                    color: AppColors.primaryContainer,
+                    size: 44,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                const Text(
+                  'LEVEL UP!',
+                  style: TextStyle(
+                    fontFamily: 'Anybody',
+                    fontSize: 28,
+                    fontWeight: FontWeight.w900,
+                    fontStyle: FontStyle.italic,
+                    color: AppColors.primaryContainer,
+                    letterSpacing: -0.5,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'PARABÉNS, VOCÊ EVOLUIU!',
+                  style: TextStyle(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'Seu novo nível de atleta é:',
+                  style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 13),
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppColors.outlineVariant.withValues(alpha: 0.3)),
+                  ),
+                  child: Text(
+                    'NÍVEL $newLevel',
+                    style: const TextStyle(
+                      fontFamily: 'Anybody',
+                      fontSize: 32,
+                      fontWeight: FontWeight.w900,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                const Text(
+                  'Novas especializações e títulos foram liberados na sua Constelação de Atleta. Acesse o seu Perfil para ativá-los!',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 12, height: 1.4),
+                ),
+                const SizedBox(height: 24),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primaryContainer,
+                      foregroundColor: AppColors.onPrimaryFixed,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    child: const Text(
+                      'REIVINDICAR GLÓRIA',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, letterSpacing: 0.5),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final xpEarned = ProfileRepository.calculateWorkoutXP(workout);
     final hasPath = workout.path.isNotEmpty;
     final distanceVal = workout.distance ?? 0.0;
     final paceStr = _calculateAveragePace(workout.distance, workout.totalSeconds);
+
+    final currentXP = ProfileRepository().totalXP;
+    int challengeXP = 0;
+    if (DailyChallengeRepository().isChallengeCompletedForDate(workout.date, WorkoutRepository().workouts)) {
+      final challenge = DailyChallengeRepository().getChallengeForDate(workout.date);
+      if (challenge.checkCompletion(workout)) {
+        challengeXP = challenge.bonusXP;
+      }
+    }
+    final previousXP = currentXP - xpEarned - challengeXP;
+    final currentLevel = ProfileRepository.calculateLevelForXP(currentXP);
+    final previousLevel = ProfileRepository.calculateLevelForXP(previousXP);
+    final didLevelUp = currentLevel > previousLevel;
+
+    if (didLevelUp) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _showLevelUpDialog(context, currentLevel);
+      });
+    }
     
     // Duration format H:M:S or M:S
     final hours = workout.totalSeconds ~/ 3600;
@@ -124,7 +280,40 @@ class WorkoutCompletedScreen extends StatelessWidget {
                 letterSpacing: 0.5,
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppColors.primaryContainer.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(100),
+                border: Border.all(
+                  color: AppColors.primaryContainer.withValues(alpha: 0.3),
+                  width: 1,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.bolt,
+                    color: AppColors.primaryContainer,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    '+$xpEarned XP GANHOS!',
+                    style: const TextStyle(
+                      color: AppColors.primaryContainer,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w900,
+                      fontFamily: 'Anybody',
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
 
             // Map Section
             Container(
@@ -386,50 +575,7 @@ class WorkoutCompletedScreen extends StatelessWidget {
       );
     }
     if (hasPath) {
-      return FlutterMap(
-        options: MapOptions(
-          initialCenter: LatLng(workout.path.first['lat']!, workout.path.first['lng']!),
-          initialZoom: 15,
-        ),
-        children: [
-          TileLayer(
-            urlTemplate: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-            subdomains: const ['a', 'b', 'c', 'd'],
-            userAgentPackageName: 'com.example.keepuntildown',
-          ),
-          PolylineLayer(
-            polylines: [
-              Polyline(
-                points: workout.path.map((p) => LatLng(p['lat']!, p['lng']!)).toList(),
-                strokeWidth: 5.5,
-                color: const Color(0xFFFC5200),
-              ),
-            ],
-          ),
-          MarkerLayer(
-            markers: [
-              Marker(
-                point: LatLng(workout.path.first['lat']!, workout.path.first['lng']!),
-                child: Container(
-                  decoration: const BoxDecoration(
-                    color: Colors.green,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ),
-              Marker(
-                point: LatLng(workout.path.last['lat']!, workout.path.last['lng']!),
-                child: Container(
-                  decoration: const BoxDecoration(
-                    color: Colors.red,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      );
+      return _ReplayableWorkoutMap(workout: workout);
     }
     return Container(
       color: AppColors.surfaceContainer,
@@ -487,6 +633,215 @@ class WorkoutCompletedScreen extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ReplayableWorkoutMap extends StatefulWidget {
+  final Workout workout;
+  const _ReplayableWorkoutMap({required this.workout});
+
+  @override
+  State<_ReplayableWorkoutMap> createState() => _ReplayableWorkoutMapState();
+}
+
+class _ReplayableWorkoutMapState extends State<_ReplayableWorkoutMap> {
+  bool _isReplaying = false;
+  int _replayIndex = 0;
+  Timer? _replayTimer;
+  List<LatLng> _pathPoints = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _pathPoints = widget.workout.path.map((p) => LatLng(p['lat']!, p['lng']!)).toList();
+    _replayIndex = _pathPoints.length; // Default to full path
+  }
+
+  @override
+  void dispose() {
+    _replayTimer?.cancel();
+    super.dispose();
+  }
+
+  void _startReplay() {
+    _replayTimer?.cancel();
+    setState(() {
+      _isReplaying = true;
+      _replayIndex = 0;
+    });
+
+    final totalPoints = _pathPoints.length;
+    if (totalPoints == 0) return;
+    
+    final int intervalMs = (4000 / totalPoints).clamp(16.0, 150.0).round();
+
+    _replayTimer = Timer.periodic(Duration(milliseconds: intervalMs), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      setState(() {
+        if (_replayIndex < totalPoints) {
+          _replayIndex++;
+        } else {
+          _isReplaying = false;
+          timer.cancel();
+        }
+      });
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_pathPoints.isEmpty) {
+      return Container(
+        color: AppColors.surfaceContainer,
+        child: const Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.map_outlined, color: AppColors.outlineVariant, size: 48),
+            SizedBox(height: 12),
+            Text(
+              'Sem dados de GPS para este treino.',
+              style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 13),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final visiblePoints = _pathPoints.sublist(0, _replayIndex);
+
+    return Stack(
+      children: [
+        FlutterMap(
+          options: MapOptions(
+            initialCenter: _pathPoints.first,
+            initialZoom: 15,
+          ),
+          children: [
+            TileLayer(
+              urlTemplate: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+              subdomains: const ['a', 'b', 'c', 'd'],
+              userAgentPackageName: 'com.example.keepuntildown',
+            ),
+            PolylineLayer(
+              polylines: [
+                Polyline(
+                  points: visiblePoints,
+                  strokeWidth: 5.5,
+                  color: const Color(0xFFFC5200),
+                ),
+              ],
+            ),
+            MarkerLayer(
+              markers: [
+                // Start marker
+                Marker(
+                  point: _pathPoints.first,
+                  width: 14,
+                  height: 14,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Colors.green,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 2),
+                    ),
+                  ),
+                ),
+                // End marker
+                if (_replayIndex == _pathPoints.length)
+                  Marker(
+                    point: _pathPoints.last,
+                    width: 14,
+                    height: 14,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Colors.red,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 2),
+                      ),
+                    ),
+                  ),
+                // Current runner marker
+                if (_isReplaying && _replayIndex > 0 && _replayIndex < _pathPoints.length)
+                  Marker(
+                    point: _pathPoints[_replayIndex - 1],
+                    width: 24,
+                    height: 24,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryContainer,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.black, width: 2),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.primaryContainer.withValues(alpha: 0.5),
+                            blurRadius: 8,
+                            spreadRadius: 2,
+                          )
+                        ],
+                      ),
+                      child: const Icon(
+                        Icons.directions_run,
+                        color: AppColors.onPrimaryFixed,
+                        size: 14,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+        
+        // Replay Button
+        Positioned(
+          right: 12,
+          bottom: 12,
+          child: Material(
+            color: Colors.black.withValues(alpha: 0.6),
+            borderRadius: BorderRadius.circular(30),
+            child: InkWell(
+              onTap: () {
+                if (_isReplaying) {
+                  _replayTimer?.cancel();
+                  setState(() {
+                    _isReplaying = false;
+                    _replayIndex = _pathPoints.length;
+                  });
+                } else {
+                  _startReplay();
+                }
+              },
+              borderRadius: BorderRadius.circular(30),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      _isReplaying ? Icons.stop : Icons.play_arrow,
+                      color: AppColors.primaryContainer,
+                      size: 16,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      _isReplaying ? 'PARAR' : 'REPLAY',
+                      style: const TextStyle(
+                        color: AppColors.primaryContainer,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                        fontFamily: 'Anybody',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -5,6 +5,7 @@ import '../../../theme/app_theme.dart';
 import '../../../models/workout.dart';
 import '../../../models/activity_modality.dart';
 import '../../../widgets/workout_stats_views.dart';
+import '../../../repositories/profile_repository.dart';
 
 class WorkoutDetailScreen extends StatelessWidget {
   final Workout workout;
@@ -48,6 +49,7 @@ class WorkoutDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final xpEarned = ProfileRepository.calculateWorkoutXP(workout);
     final hasPath = workout.path.isNotEmpty;
     final distanceVal = workout.distance ?? 0.0;
     final isBike = workout.modality == ActivityModality.stationaryBike;
@@ -107,12 +109,49 @@ class WorkoutDetailScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  Text(
-                    _formatDate(workout.date),
-                    style: const TextStyle(
-                      color: AppColors.onSurfaceVariant,
-                      fontSize: 13,
-                    ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        _formatDate(workout.date),
+                        style: const TextStyle(
+                          color: AppColors.onSurfaceVariant,
+                          fontSize: 13,
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryContainer.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(100),
+                          border: Border.all(
+                            color: AppColors.primaryContainer.withValues(alpha: 0.3),
+                            width: 1,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.bolt,
+                              color: AppColors.primaryContainer,
+                              size: 14,
+                            ),
+                            const SizedBox(width: 2),
+                            Text(
+                              '+$xpEarned XP',
+                              style: const TextStyle(
+                                color: AppColors.primaryContainer,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w900,
+                                fontFamily: 'Anybody',
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

@@ -73,6 +73,9 @@ class _ProfileHeaderState extends State<ProfileHeader> {
 
   @override
   Widget build(BuildContext context) {
+    final levelInfo = ProfileRepository().levelInfo;
+    final activeTitle = ProfileRepository().selectedTitle ?? levelInfo.title;
+
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -83,7 +86,10 @@ class _ProfileHeaderState extends State<ProfileHeader> {
               _name,
               style: const TextStyle(color: AppColors.primary, fontSize: 24, fontWeight: FontWeight.bold, fontFamily: 'Anybody'),
             ),
-            const Text('NÍVEL 24 CORREDOR DE ELITE', style: TextStyle(color: AppColors.onSurfaceVariant, fontWeight: FontWeight.bold, fontSize: 12)),
+            Text(
+              'NÍVEL ${levelInfo.level} • ${activeTitle.toUpperCase()}',
+              style: const TextStyle(color: AppColors.onSurfaceVariant, fontWeight: FontWeight.bold, fontSize: 12),
+            ),
           ],
         ),
         OutlinedButton.icon(

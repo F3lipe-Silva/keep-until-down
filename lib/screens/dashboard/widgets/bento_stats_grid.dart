@@ -253,7 +253,7 @@ class _NextRunCard extends StatelessWidget {
         ),
       ),
       child: InkWell(
-        onTap: () {
+        onTap: () async {
           final TrainingPlan? plan = nextWorkout['plan'] as TrainingPlan?;
           if (plan != null) {
             final weekIdx = nextWorkout['weekIndex'] as int;
@@ -268,12 +268,15 @@ class _NextRunCard extends StatelessWidget {
               ),
             );
           } else {
+            final stretched = await CorridaAtivaScreen.showPreWorkoutDialog(context, title, session.intervals, session.modality);
+            if (stretched == null || !context.mounted) return;
             Navigator.of(context).push(
               MaterialPageRoute(
                 builder: (context) => CorridaAtivaScreen(
-                  intervals: session.intervals,
+                  intervals: stretched,
                   title: title,
                   modality: session.modality,
+                  askStretching: false,
                 ),
               ),
             );

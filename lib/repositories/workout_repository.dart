@@ -37,6 +37,11 @@ class WorkoutRepository {
     await _saveWorkouts();
   }
 
+  Future<void> clearAllWorkouts() async {
+    _workouts.clear();
+    await _saveWorkouts();
+  }
+
   Future<void> _saveWorkouts() async {
     final file = await _getFile();
     final jsonData = jsonEncode(_workouts.map((w) => w.toJson()).toList());

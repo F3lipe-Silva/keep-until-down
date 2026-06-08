@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:geolocator/geolocator.dart' hide ActivityType;
 import 'package:vibration/vibration.dart';
@@ -9,6 +10,7 @@ import '../../repositories/workout_repository.dart';
 import '../../repositories/shoe_repository.dart';
 import '../../models/workout_interval.dart';
 import '../../models/activity_modality.dart';
+import '../../services/workout_background_service.dart';
 import 'widgets/workout_controls.dart';
 import 'workout_completed_screen.dart';
 import 'widgets/live_map_view.dart';
@@ -27,11 +29,312 @@ class CorridaAtivaScreen extends StatefulWidget {
     this.askStretching = true,
   });
 
+  static int _totalSeconds(List<WorkoutInterval> intervals) {
+    return intervals.fold(0, (sum, i) => sum + (i.durationSeconds ?? 0));
+  }
+
+  static Future<List<WorkoutInterval>?> showPreWorkoutDialog(
+    BuildContext context,
+    String workoutTitle,
+    List<WorkoutInterval> intervals,
+    ActivityModality modality,
+  ) {
+    return showDialog<List<WorkoutInterval>>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) {
+        StretchingOption selected = StretchingOption.both;
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            final adjusted = applyStretchingOption(intervals, selected, modality);
+            final adjTotalMin = (_totalSeconds(adjusted) / 60).toStringAsFixed(0);
+            return Dialog(
+              backgroundColor: AppColors.surfaceContainerHigh,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            workoutTitle.toUpperCase(),
+                            style: const TextStyle(
+                              fontFamily: 'Anybody',
+                              fontSize: 20,
+                              fontWeight: FontWeight.w900,
+                              color: AppColors.primary,
+                              letterSpacing: -0.5,
+                            ),
+                          ),
+                        ),
+                        Icon(
+                          modality == ActivityModality.walk ? Icons.directions_walk :
+                          modality == ActivityModality.stationaryBike ? Icons.directions_bike :
+                          modality == ActivityModality.plank ? Icons.fitness_center :
+                          modality == ActivityModality.jumpRope ? Icons.bolt :
+                          modality == ActivityModality.pushUp ? Icons.accessibility_new :
+                          Icons.directions_run,
+                          color: AppColors.primaryContainer, size: 28,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceContainer,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppColors.outlineVariant.withValues(alpha: 0.15)),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                        children: [
+                          Column(
+                            children: [
+                              const Text('DURAÇÃO', style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
+                              const SizedBox(height: 4),
+                              Text('$adjTotalMin min', style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 16, fontFamily: 'JetBrains Mono')),
+                            ],
+                          ),
+                          Container(width: 1, height: 24, color: AppColors.outlineVariant.withValues(alpha: 0.3)),
+                          Column(
+                            children: [
+                              const Text('INTERVALOS', style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
+                              const SizedBox(height: 4),
+                              Text('${adjusted.length}', style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 16, fontFamily: 'JetBrains Mono')),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    const Text('OPÇÕES DE ALONGAMENTO', style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.0)),
+                    const SizedBox(height: 10),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          _stretchingChip(context, setDialogState, 'Ambos', StretchingOption.both, selected, () => setDialogState(() => selected = StretchingOption.both)),
+                          const SizedBox(width: 8),
+                          _stretchingChip(context, setDialogState, 'Inicial', StretchingOption.onlyInitial, selected, () => setDialogState(() => selected = StretchingOption.onlyInitial)),
+                          const SizedBox(width: 8),
+                          _stretchingChip(context, setDialogState, 'Final', StretchingOption.onlyFinal, selected, () => setDialogState(() => selected = StretchingOption.onlyFinal)),
+                          const SizedBox(width: 8),
+                          _stretchingChip(context, setDialogState, 'Nenhum', StretchingOption.none, selected, () => setDialogState(() => selected = StretchingOption.none)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    const Text('ROTEIRO DE INTERVALOS', style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.0)),
+                    const SizedBox(height: 12),
+                    Flexible(
+                      child: SingleChildScrollView(
+                        child: Column(
+                          children: [
+                            for (int i = 0; i < adjusted.length; i++)
+                              _timelineItem(i, adjusted.length, adjusted[i], modality),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            style: OutlinedButton.styleFrom(
+                              side: const BorderSide(color: AppColors.outlineVariant),
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                            child: const Text('CANCELAR', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold)),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            onPressed: () => Navigator.pop(ctx, adjusted),
+                            icon: const Icon(Icons.play_arrow, size: 20),
+                            label: const Text('INICIAR', style: TextStyle(fontWeight: FontWeight.bold)),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primaryContainer,
+                              foregroundColor: AppColors.onPrimaryFixed,
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              elevation: 0,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  static Widget _stretchingChip(BuildContext context, StateSetter setState, String label, StretchingOption option, StretchingOption selected, VoidCallback onTap) {
+    final isSelected = option == selected;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected ? AppColors.primaryContainer : AppColors.surfaceContainer,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: isSelected ? AppColors.primaryContainer : AppColors.outlineVariant.withValues(alpha: 0.3),
+            width: 1,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: isSelected ? AppColors.onPrimaryFixed : AppColors.onSurfaceVariant,
+            fontSize: 11,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+    );
+  }
+
+  static Widget _timelineItem(int index, int total, WorkoutInterval interval, ActivityModality modality) {
+    final isFirst = index == 0;
+    final isLast = index == total - 1;
+    final isPlank = modality == ActivityModality.plank;
+    final isJumpRope = modality == ActivityModality.jumpRope;
+    final isPushUp = modality == ActivityModality.pushUp;
+
+    final isWarmup = isFirst && interval.type == ActivityType.walk && (isPlank ? interval.durationSeconds == 60 : ((isJumpRope || isPushUp) ? interval.durationSeconds == 120 : interval.durationSeconds == 300));
+    final isCooldown = isLast && interval.type == ActivityType.walk && (isPlank ? interval.durationSeconds == 60 : ((isJumpRope || isPushUp) ? interval.durationSeconds == 120 : interval.durationSeconds == 300));
+    final isRun = interval.type == ActivityType.run;
+
+    final String label;
+    final Color dotColor;
+    if (isWarmup) {
+      label = isPlank ? 'Alongamento Inicial' : 'Aquecimento';
+      dotColor = Colors.blueAccent;
+    } else if (isCooldown) {
+      label = isPlank ? 'Alongamento Final' : 'Desaquecimento';
+      dotColor = Colors.blueAccent;
+    } else {
+      if (isPlank) {
+        label = isRun ? 'Prancha' : 'Descanso';
+        dotColor = isRun ? AppColors.primaryContainer : AppColors.onSurfaceVariant.withValues(alpha: 0.5);
+      } else if (modality == ActivityModality.stationaryBike) {
+        label = isRun ? 'Pedalada Forte' : 'Pedalada Leve';
+        dotColor = isRun ? AppColors.primaryContainer : AppColors.onSurfaceVariant.withValues(alpha: 0.5);
+      } else if (modality == ActivityModality.walk) {
+        label = isRun ? 'Caminhada Rápida' : 'Caminhada';
+        dotColor = isRun ? AppColors.primaryContainer : AppColors.onSurfaceVariant.withValues(alpha: 0.5);
+      } else if (isJumpRope) {
+        label = isRun ? 'Salto de Corda' : 'Descanso';
+        dotColor = isRun ? AppColors.primaryContainer : AppColors.onSurfaceVariant.withValues(alpha: 0.5);
+      } else if (isPushUp) {
+        label = isRun ? 'Flexões' : 'Descanso';
+        dotColor = isRun ? AppColors.primaryContainer : AppColors.onSurfaceVariant.withValues(alpha: 0.5);
+      } else {
+        label = isRun ? 'Corrida' : 'Caminhada / Trote';
+        dotColor = isRun ? const Color(0xFFFC5200) : AppColors.onSurfaceVariant.withValues(alpha: 0.5);
+      }
+    }
+
+    final String valStr = interval.repetitions != null
+        ? '${interval.repetitions} reps'
+        : (interval.durationSeconds != null
+            ? '${(interval.durationSeconds! ~/ 60)}:${(interval.durationSeconds! % 60).toString().padLeft(2, '0')} min'
+            : '${interval.distanceKm!.toStringAsFixed(2)} km');
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Column(
+          children: [
+            Container(
+              width: 12, height: 12,
+              decoration: BoxDecoration(
+                color: dotColor, shape: BoxShape.circle,
+                boxShadow: [BoxShadow(color: dotColor.withValues(alpha: 0.4), blurRadius: 4, spreadRadius: 1)],
+              ),
+            ),
+            if (!isLast) Container(width: 2, height: 24, color: AppColors.outlineVariant.withValues(alpha: 0.3)),
+          ],
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Padding(
+            padding: EdgeInsets.only(bottom: isLast ? 0 : 16),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(label, style: TextStyle(
+                  color: isRun || isWarmup || isCooldown ? AppColors.primary : AppColors.onSurfaceVariant,
+                  fontWeight: isRun || isWarmup || isCooldown ? FontWeight.bold : FontWeight.normal,
+                  fontSize: 14,
+                )),
+                Text(valStr, style: const TextStyle(color: AppColors.primary, fontFamily: 'JetBrains Mono', fontWeight: FontWeight.bold, fontSize: 14)),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   State<CorridaAtivaScreen> createState() => _CorridaAtivaScreenState();
 }
 
 enum StretchingOption { both, onlyInitial, onlyFinal, none }
+
+List<WorkoutInterval> applyStretchingOption(List<WorkoutInterval> intervals, StretchingOption option, ActivityModality modality) {
+  List<WorkoutInterval> list = List.from(intervals);
+  final bool hasInitial = _hasInitialStretchingStatic(list);
+  final bool hasFinal = _hasFinalStretchingStatic(list);
+
+  if (hasInitial && (option == StretchingOption.onlyFinal || option == StretchingOption.none)) {
+    list.removeAt(0);
+  }
+  if (hasFinal && (option == StretchingOption.onlyInitial || option == StretchingOption.none)) {
+    list.removeLast();
+  }
+
+  final stretchDuration = modality == ActivityModality.plank ? 60 : (modality == ActivityModality.jumpRope || modality == ActivityModality.pushUp ? 120 : 300);
+  final bool nowHasInitial = _hasInitialStretchingStatic(list);
+  final bool nowHasFinal = _hasFinalStretchingStatic(list);
+
+  if (!nowHasInitial && (option == StretchingOption.both || option == StretchingOption.onlyInitial)) {
+    list.insert(0, WorkoutInterval(type: ActivityType.walk, durationSeconds: stretchDuration));
+  }
+  if (!nowHasFinal && (option == StretchingOption.both || option == StretchingOption.onlyFinal)) {
+    list.add(WorkoutInterval(type: ActivityType.walk, durationSeconds: stretchDuration));
+  }
+
+  return list;
+}
+
+bool _hasInitialStretchingStatic(List<WorkoutInterval> intervals) {
+  if (intervals.isEmpty) return false;
+  final first = intervals.first;
+  return first.type == ActivityType.walk && (first.durationSeconds == 300 || first.durationSeconds == 60 || first.durationSeconds == 120);
+}
+
+bool _hasFinalStretchingStatic(List<WorkoutInterval> intervals) {
+  if (intervals.length < 2) return false;
+  final last = intervals.last;
+  return last.type == ActivityType.walk && (last.durationSeconds == 300 || last.durationSeconds == 60 || last.durationSeconds == 120);
+}
 
 class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
   final FlutterTts _tts = FlutterTts();
@@ -53,9 +356,21 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
   Timer? _timer;
   StreamSubscription<Position>? _positionStream;
 
+  // Screen lock
+  bool _isLocked = false;
+  Timer? _lockTimer;
+  int _lockHoldMs = 0;
+
+  // Countdown
+  int _lastCountdownSpoken = 0;
+
+  // Notification update throttle
+  int _notifUpdateCounter = 0;
+
   @override
   void initState() {
     super.initState();
+    WorkoutBackgroundService.start();
     _initTts();
     _activeIntervals = List.from(widget.intervals);
     _totalPlannedTime = _activeIntervals.fold(0, (sum, i) => sum + (i.durationSeconds ?? 0));
@@ -74,108 +389,18 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
   }
 
   void _showStretchingSelectionDialog() {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppColors.surfaceContainerHigh,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Row(
-          children: [
-            Icon(Icons.accessibility_new, color: AppColors.primaryContainer),
-            SizedBox(width: 12),
-            Text(
-              'Alongamento / Aquecimento',
-              style: TextStyle(color: AppColors.primary, fontFamily: 'Anybody', fontSize: 16),
-            ),
-          ],
-        ),
-        content: const Text(
-          'Escolha quais sessões de alongamento deseja incluir neste treino:',
-          style: TextStyle(color: AppColors.onSurfaceVariant),
-        ),
-        actions: [
-          _buildOptionButton('AMBOS (INICIAL E FINAL)', StretchingOption.both),
-          _buildOptionButton('APENAS INICIAL', StretchingOption.onlyInitial),
-          _buildOptionButton('APENAS FINAL', StretchingOption.onlyFinal),
-          _buildOptionButton('NENHUM (SÓ TREINO)', StretchingOption.none),
-        ],
-      ),
-    ).then((option) {
-      final selectedOption = option ?? StretchingOption.both;
+    CorridaAtivaScreen.showPreWorkoutDialog(context, widget.title.isNotEmpty ? widget.title : 'Alongamento / Aquecimento', widget.intervals, widget.modality).then((intervals) {
+      if (intervals == null) return;
       setState(() {
-        _setupIntervals(selectedOption);
+        _activeIntervals = intervals;
+        _totalPlannedTime = _activeIntervals.fold(0, (sum, i) => sum + (i.durationSeconds ?? 0));
       });
-      
-      if (widget.modality == ActivityModality.stationaryBike || widget.modality == ActivityModality.plank || widget.modality == ActivityModality.jumpRope) {
+      if (widget.modality == ActivityModality.stationaryBike || widget.modality == ActivityModality.plank || widget.modality == ActivityModality.jumpRope || widget.modality == ActivityModality.pushUp) {
         _startIndoorTracking();
       } else {
         _checkLocationPermission();
       }
     });
-  }
-
-  Widget _buildOptionButton(String text, StretchingOption option) {
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      child: ElevatedButton(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: option == StretchingOption.both 
-              ? AppColors.primaryContainer 
-              : AppColors.surfaceContainer,
-          foregroundColor: option == StretchingOption.both 
-              ? AppColors.onPrimaryFixed 
-              : AppColors.primary,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          padding: const EdgeInsets.symmetric(vertical: 12),
-        ),
-        onPressed: () => Navigator.of(context).pop(option),
-        child: Text(
-          text,
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11, letterSpacing: 0.5),
-        ),
-      ),
-    );
-  }
-
-  bool _hasInitialStretching(List<WorkoutInterval> intervals) {
-    if (intervals.isEmpty) return false;
-    final first = intervals.first;
-    return first.type == ActivityType.walk && (first.durationSeconds == 300 || first.durationSeconds == 60 || first.durationSeconds == 120);
-  }
-
-  bool _hasFinalStretching(List<WorkoutInterval> intervals) {
-    if (intervals.length < 2) return false;
-    final last = intervals.last;
-    return last.type == ActivityType.walk && (last.durationSeconds == 300 || last.durationSeconds == 60 || last.durationSeconds == 120);
-  }
-
-  void _setupIntervals(StretchingOption option) {
-    List<WorkoutInterval> list = List.from(widget.intervals);
-    final bool hasInitial = _hasInitialStretching(list);
-    final bool hasFinal = _hasFinalStretching(list);
-
-    if (hasInitial && (option == StretchingOption.onlyFinal || option == StretchingOption.none)) {
-      list.removeAt(0);
-    }
-    if (hasFinal && (option == StretchingOption.onlyInitial || option == StretchingOption.none)) {
-      list.removeLast();
-    }
-
-    final stretchDuration = widget.modality == ActivityModality.plank ? 60 : (widget.modality == ActivityModality.jumpRope ? 120 : 300);
-    final bool nowHasInitial = _hasInitialStretching(list);
-    final bool nowHasFinal = _hasFinalStretching(list);
-
-    if (!nowHasInitial && (option == StretchingOption.both || option == StretchingOption.onlyInitial)) {
-      list.insert(0, WorkoutInterval(type: ActivityType.walk, durationSeconds: stretchDuration));
-    }
-    if (!nowHasFinal && (option == StretchingOption.both || option == StretchingOption.onlyFinal)) {
-      list.add(WorkoutInterval(type: ActivityType.walk, durationSeconds: stretchDuration));
-    }
-
-    _activeIntervals = list;
-    _totalPlannedTime = _activeIntervals.fold(0, (sum, i) => sum + (i.durationSeconds ?? 0));
   }
 
   void _startIndoorTracking() {
@@ -267,6 +492,53 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
     }
     if (permission == LocationPermission.whileInUse || permission == LocationPermission.always) {
       _startTracking();
+    } else {
+      if (!mounted) return;
+      final proceed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: AppColors.surfaceContainerHigh,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: const Row(
+            children: [
+              Icon(Icons.location_off, color: Colors.orangeAccent),
+              SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'GPS não disponível',
+                  style: TextStyle(color: AppColors.primary, fontFamily: 'Anybody', fontSize: 18),
+                ),
+              ),
+            ],
+          ),
+          content: const Text(
+            'O GPS não está ativo ou a permissão foi negada.\n\n'
+            'Você pode continuar sem GPS, mas o percurso NÃO será gravado e a distância não será calculada.',
+            style: TextStyle(color: AppColors.onSurfaceVariant, height: 1.4),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('CANCELAR TREINO', style: TextStyle(color: Colors.redAccent)),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primaryContainer,
+                foregroundColor: AppColors.onPrimaryFixed,
+              ),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('CONTINUAR MESMO ASSIM', style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
+          ],
+        ),
+      );
+      if (proceed == true && mounted) {
+        _speakInterval(_activeIntervals[0]);
+        _startTimer();
+      } else if (mounted) {
+        WorkoutBackgroundService.stop();
+        Navigator.of(context).pop();
+      }
     }
   }
 
@@ -323,18 +595,29 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
           final currentInterval = _activeIntervals[_currentIntervalIndex];
           bool intervalFinished = false;
 
-          // Check for halfway (only for time/distance intervals)
-          if (!_halfwayAnnounced && currentInterval.repetitions == null) {
-            if (currentInterval.durationSeconds != null) {
-              if (_elapsedIntervalTime >= (currentInterval.durationSeconds! / 2)) {
-                _halfwayAnnounced = true;
-                _tts.speak("Metade do intervalo concluída");
-              }
-            } else if (currentInterval.distanceKm != null) {
-              if (_intervalDistance >= (currentInterval.distanceKm! / 2)) {
-                _halfwayAnnounced = true;
-                _tts.speak("Metade do intervalo concluída");
-              }
+          // Check for halfway of total workout time
+          if (!_halfwayAnnounced && _totalPlannedTime > 0 && _totalTime >= (_totalPlannedTime / 2)) {
+            _halfwayAnnounced = true;
+            _tts.speak("Metade do treino concluída, hora de começar a voltar");
+          }
+
+          // Update notification every 5 seconds
+          _notifUpdateCounter++;
+          if (_notifUpdateCounter >= 5) {
+            _notifUpdateCounter = 0;
+            WorkoutBackgroundService.updateNotification(
+              time: _formatDuration(_totalTime),
+              totalTime: _formatDuration(_totalPlannedTime),
+            );
+          }
+
+          // 3-second beep countdown before interval ends
+          if (currentInterval.durationSeconds != null && currentInterval.repetitions == null) {
+            final remaining = currentInterval.durationSeconds! - _elapsedIntervalTime;
+            if (remaining > 0 && remaining <= 3 && remaining != _lastCountdownSpoken) {
+              _lastCountdownSpoken = remaining;
+              HapticFeedback.lightImpact();
+              Vibration.vibrate(duration: 100);
             }
           }
 
@@ -351,8 +634,8 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
             if (_currentIntervalIndex < _activeIntervals.length - 1) {
               _currentIntervalIndex++;
               _elapsedIntervalTime = 0;
-              _intervalDistance = 0.0; // Reset interval distance
-              _halfwayAnnounced = false; // Reset
+              _intervalDistance = 0.0;
+              _lastCountdownSpoken = 0;
               
               _speakInterval(_activeIntervals[_currentIntervalIndex]);
               Vibration.vibrate(duration: 500); // Trigger robust vibration
@@ -369,6 +652,8 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
   void dispose() {
     _timer?.cancel();
     _positionStream?.cancel();
+    _lockTimer?.cancel();
+    WorkoutBackgroundService.stop();
     _tts.stop();
     super.dispose();
   }
@@ -381,7 +666,7 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
         _currentIntervalIndex++;
         _elapsedIntervalTime = 0;
         _intervalDistance = 0.0;
-        _halfwayAnnounced = false;
+        _lastCountdownSpoken = 0;
         _speakInterval(_activeIntervals[_currentIntervalIndex]);
         Vibration.vibrate(duration: 500);
       } else {
@@ -396,8 +681,8 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
       if (_currentIntervalIndex < _activeIntervals.length - 1) {
         _currentIntervalIndex++;
         _elapsedIntervalTime = 0;
-        _intervalDistance = 0.0; // Reset interval distance
-        _halfwayAnnounced = false; // Reset
+        _intervalDistance = 0.0;
+        _lastCountdownSpoken = 0;
         
         _speakInterval(_activeIntervals[_currentIntervalIndex]);
         Vibration.vibrate(duration: 500); // Trigger vibration on manual skip
@@ -663,6 +948,76 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
     return '$minutes:${seconds.toString().padLeft(2, '0')}';
   }
 
+  void _startLockHold() {
+    _lockHoldMs = 0;
+    _lockTimer = Timer.periodic(const Duration(milliseconds: 50), (t) {
+      _lockHoldMs += 50;
+      if (_lockHoldMs >= 3000) {
+        t.cancel();
+        _lockTimer = null;
+        setState(() {
+          _isLocked = !_isLocked;
+          _lockHoldMs = 0;
+        });
+      } else {
+        setState(() {});
+      }
+    });
+  }
+
+  void _cancelLockHold() {
+    _lockTimer?.cancel();
+    _lockTimer = null;
+    setState(() {
+      _lockHoldMs = 0;
+    });
+  }
+
+  double get _lockProgress => (_lockHoldMs / 3000).clamp(0.0, 1.0);
+
+  Widget _buildLockButton() {
+    final progress = _lockProgress;
+    final isHolding = _lockTimer != null;
+    return Positioned(
+      top: 50,
+      right: 20,
+      child: GestureDetector(
+        onLongPressStart: (_) => _startLockHold(),
+        onLongPressEnd: (_) => _cancelLockHold(),
+        onLongPressCancel: _cancelLockHold,
+        child: Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            color: AppColors.surfaceContainerHigh.withValues(alpha: 0.9),
+            shape: BoxShape.circle,
+          ),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              if (isHolding)
+                SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: CircularProgressIndicator(
+                    value: progress,
+                    strokeWidth: 3,
+                    color: _isLocked ? Colors.orangeAccent : AppColors.primaryContainer,
+                    backgroundColor: AppColors.outlineVariant.withValues(alpha: 0.3),
+                  ),
+                ),
+              Icon(
+                _isLocked ? Icons.lock : Icons.lock_open,
+                color: _isLocked ? Colors.orangeAccent : AppColors.primaryContainer,
+                size: 22,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final currentInterval = _activeIntervals[_currentIntervalIndex];
@@ -736,7 +1091,9 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
         children: [
           if (!isBike && !isPlank && !isJumpRope && !isPushUp && _showMap) LiveMapView(path: _path),
           if (!isBike && !isPlank && !isJumpRope && !isPushUp && _showMap) Container(color: AppColors.background.withValues(alpha: 0.6)), // Overlay
-          Column(
+          AbsorbPointer(
+            absorbing: _isLocked,
+            child: Column(
             children: [
               const SizedBox(height: 50),
               Padding(
@@ -852,6 +1209,56 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
               ),
             ],
           ),
+            ),
+          if (_isLocked)
+            Container(
+              color: Colors.black87,
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.lock, color: Colors.orangeAccent, size: 40),
+                    const SizedBox(height: 16),
+                    Text(
+                      _formatDuration(_totalTime),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 96,
+                        fontWeight: FontWeight.bold,
+                        fontFamily: 'JetBrains Mono',
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      '/ ${_formatDuration(_totalPlannedTime)}',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.6),
+                        fontSize: 32,
+                        fontFamily: 'JetBrains Mono',
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: Colors.orangeAccent.withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: const Text(
+                        'TELA BLOQUEADA',
+                        style: TextStyle(
+                          color: Colors.orangeAccent,
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 2,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          _buildLockButton(),
         ],
       ),
     );

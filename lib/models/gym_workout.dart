@@ -91,12 +91,16 @@ class GymWorkoutSheet {
   final String name;
   final List<GymWorkoutExercise> exercises;
   final DateTime? lastCompleted;
+  final int restBetweenSets;
+  final int restBetweenExercises;
 
   GymWorkoutSheet({
     required this.id,
     required this.name,
     required this.exercises,
     this.lastCompleted,
+    this.restBetweenSets = 60,
+    this.restBetweenExercises = 120,
   });
 
   Map<String, dynamic> toJson() => {
@@ -104,6 +108,8 @@ class GymWorkoutSheet {
         'name': name,
         'exercises': exercises.map((e) => e.toJson()).toList(),
         'lastCompleted': lastCompleted?.toIso8601String(),
+        'restBetweenSets': restBetweenSets,
+        'restBetweenExercises': restBetweenExercises,
       };
 
   factory GymWorkoutSheet.fromJson(Map<String, dynamic> json) => GymWorkoutSheet(
@@ -111,5 +117,7 @@ class GymWorkoutSheet {
         name: json['name'],
         exercises: (json['exercises'] as List).map((e) => GymWorkoutExercise.fromJson(e)).toList(),
         lastCompleted: json['lastCompleted'] != null ? DateTime.parse(json['lastCompleted']) : null,
+        restBetweenSets: json['restBetweenSets'] ?? 60,
+        restBetweenExercises: json['restBetweenExercises'] ?? 120,
       );
 }

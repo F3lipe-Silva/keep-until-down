@@ -929,7 +929,7 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
 
         const SizedBox(height: 48),
         ElevatedButton(
-          onPressed: () {
+          onPressed: () async {
             String workoutTitle = 'Corrida Livre';
             if (_quickModality == ActivityModality.walk) {
               workoutTitle = 'Caminhada Livre';
@@ -937,21 +937,25 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
               workoutTitle = 'Bicicleta Ergométrica';
             }
 
+            final intervals = [
+              _quickIsDistanceMode
+                  ? WorkoutInterval(type: ActivityType.run, distanceKm: _quickValue)
+                  : WorkoutInterval(
+                      type: _quickModality == ActivityModality.run
+                          ? ActivityType.run
+                          : ActivityType.walk,
+                      durationSeconds: (_quickValue * 60).toInt(),
+                    ),
+            ];
+            final stretched = await CorridaAtivaScreen.showPreWorkoutDialog(context, workoutTitle, intervals, _quickModality);
+            if (stretched == null || !context.mounted) return;
             Navigator.of(context).push(
               MaterialPageRoute(
                 builder: (context) => CorridaAtivaScreen(
                   title: workoutTitle,
                   modality: _quickModality,
-                  intervals: [
-                    _quickIsDistanceMode
-                        ? WorkoutInterval(type: ActivityType.run, distanceKm: _quickValue)
-                        : WorkoutInterval(
-                            type: _quickModality == ActivityModality.run
-                                ? ActivityType.run
-                                : ActivityType.walk,
-                            durationSeconds: (_quickValue * 60).toInt(),
-                          ),
-                  ],
+                  intervals: stretched,
+                  askStretching: false,
                 ),
               ),
             );

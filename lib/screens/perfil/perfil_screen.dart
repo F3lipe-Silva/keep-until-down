@@ -11,6 +11,7 @@ import 'widgets/profile_header.dart';
 import 'widgets/stats_bento.dart';
 import 'widgets/progression_level.dart';
 import 'widgets/achievements_gallery.dart';
+import 'athlete_rank_tree_screen.dart';
 
 class PerfilScreen extends StatefulWidget {
   const PerfilScreen({super.key});
@@ -510,6 +511,178 @@ class _PerfilScreenState extends State<PerfilScreen> {
     );
   }
 
+  Widget _buildRankTreeCard(BuildContext context) {
+    final activeTitle = ProfileRepository().selectedTitle ?? ProfileRepository().levelInfo.title;
+
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        gradient: LinearGradient(
+          colors: [
+            AppColors.primaryContainer.withValues(alpha: 0.15),
+            AppColors.surfaceContainerHigh,
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        border: Border.all(
+          color: AppColors.primaryContainer.withValues(alpha: 0.3),
+          width: 1.5,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primaryContainer.withValues(alpha: 0.05),
+            blurRadius: 10,
+            spreadRadius: 1,
+          )
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(builder: (context) => const AthleteRankTreeScreen()),
+            ).then((_) {
+              if (mounted) {
+                setState(() {});
+              }
+            });
+          },
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryContainer.withValues(alpha: 0.2),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.hub_outlined,
+                    color: AppColors.primaryContainer,
+                    size: 24,
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'ÁRVORE DE RANKS',
+                        style: TextStyle(
+                          color: AppColors.primary,
+                          fontFamily: 'Anybody',
+                          fontWeight: FontWeight.w900,
+                          fontSize: 16,
+                          letterSpacing: -0.5,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Classe Ativa: ${activeTitle.toUpperCase()}',
+                        style: const TextStyle(
+                          color: AppColors.primaryContainer,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 11,
+                          letterSpacing: 0.2,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      const Text(
+                        'Toque para visualizar e ramificar suas especializações.',
+                        style: TextStyle(
+                          color: AppColors.onSurfaceVariant,
+                          fontSize: 10,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  Icons.arrow_forward_ios,
+                  color: AppColors.onSurfaceVariant,
+                  size: 16,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showResetProgressDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surfaceContainerHigh,
+        title: const Row(
+          children: [
+            Icon(Icons.warning_amber_rounded, color: Colors.redAccent, size: 28),
+            SizedBox(width: 8),
+            Text(
+              'Resetar Progresso?',
+              style: TextStyle(
+                color: AppColors.primary,
+                fontFamily: 'Anybody',
+                fontWeight: FontWeight.bold,
+                fontSize: 18,
+              ),
+            ),
+          ],
+        ),
+        content: const Text(
+          'Isso apagará permanentemente todo o seu histórico de treinos, XP acumulado, nível e títulos conquistados na árvore de ranks. Esta ação não pode ser desfeita.\n\nDeseja continuar?',
+          style: TextStyle(color: AppColors.onSurface, fontSize: 14, height: 1.4),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('CANCELAR', style: TextStyle(color: AppColors.onSurfaceVariant)),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              
+              // 1. Clear workouts in repository
+              await WorkoutRepository().clearAllWorkouts();
+              
+              // 2. Clear selected title in ProfileRepository
+              await ProfileRepository().setSelectedTitle(null);
+              
+              // 3. Reload everything
+              await _loadShoes();
+              
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    backgroundColor: Colors.redAccent,
+                    content: Text(
+                      'Toda a sua progressão e histórico de treinos foram resetados.',
+                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                );
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.redAccent,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            child: const Text('RESETAR', style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final workouts = WorkoutRepository().workouts;
@@ -519,7 +692,14 @@ class _PerfilScreenState extends State<PerfilScreen> {
         backgroundColor: AppColors.background,
         elevation: 0,
         title: const Text('STRIDE_PRO', style: TextStyle(fontFamily: 'Anybody', fontWeight: FontWeight.w900, fontSize: 24, color: AppColors.primaryContainer, fontStyle: FontStyle.italic)),
-        actions: [IconButton(icon: const Icon(Icons.notifications), onPressed: () {})],
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh, color: Colors.redAccent),
+            tooltip: 'Resetar Progresso',
+            onPressed: () => _showResetProgressDialog(context),
+          ),
+          IconButton(icon: const Icon(Icons.notifications), onPressed: () {}),
+        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
@@ -530,6 +710,8 @@ class _PerfilScreenState extends State<PerfilScreen> {
             const StatsBento(),
             const SizedBox(height: 24),
             const ProgressionLevel(),
+            const SizedBox(height: 24),
+            _buildRankTreeCard(context),
             const SizedBox(height: 24),
             _buildShoesSection(),
             const SizedBox(height: 24),

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:vibration/vibration.dart';
+import 'package:flutter/services.dart';
 import '../../theme/app_theme.dart';
 import '../../models/gym_workout.dart';
 import '../../models/workout.dart';
@@ -38,8 +39,11 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
   // Rest Timer State
   Timer? _restTimer;
   int _restSecondsRemaining = 0;
+  int _restTotalSeconds = 0;
   bool _isRestTimerActive = false;
-  int _defaultRestSeconds = 60;
+  bool _isRestBetweenExercises = false;
+  int _restBetweenSetsSeconds = 60;
+  int _restBetweenExercisesSeconds = 120;
 
   @override
   void initState() {
@@ -56,6 +60,9 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
       final copiedSets = ex.sets.map((s) => GymSet(reps: 0, weight: 0.0, isCompleted: false)).toList();
       _exercises.add(GymWorkoutExercise(exercise: ex.exercise, sets: copiedSets));
     }
+
+    _restBetweenSetsSeconds = widget.sheet.restBetweenSets;
+    _restBetweenExercisesSeconds = widget.sheet.restBetweenExercises;
 
     _currentExerciseIndex = _getActiveExerciseIndex();
     if (_currentExerciseIndex == -1) _currentExerciseIndex = 0;
@@ -96,18 +103,50 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
       setItem.isCompleted = !wasCompleted;
 
       if (setItem.isCompleted) {
-        // Fallback to target template values if the user left them empty (0 / 0.0)
-        final targetSet = widget.sheet.exercises[_currentExerciseIndex].sets[setIndex];
+        // Haptic feedback for completion
+        HapticFeedback.mediumImpact();
+        
+        // Fallback to history first, then to template values if empty
+        final lastComp = _getLastCompletionForExercise(_exercises[_currentExerciseIndex].exercise.name);
+        double fallbackWeight = 0.0;
+        int fallbackReps = 0;
+
+        if (lastComp != null) {
+          final List<dynamic> weights = lastComp['weights'] ?? [];
+          final List<dynamic> reps = lastComp['repsPerSet'] ?? [];
+          if (setIndex < weights.length) {
+            fallbackWeight = (weights[setIndex] as num).toDouble();
+          }
+          if (setIndex < reps.length) {
+            fallbackReps = (reps[setIndex] as num).toInt();
+          }
+        }
+
+        if (fallbackWeight == 0.0) {
+          final targetSet = widget.sheet.exercises[_currentExerciseIndex].sets[setIndex];
+          fallbackWeight = targetSet.weight;
+        }
+        if (fallbackReps == 0) {
+          final targetSet = widget.sheet.exercises[_currentExerciseIndex].sets[setIndex];
+          fallbackReps = targetSet.reps;
+        }
+
         if (setItem.weight == 0.0) {
-          setItem.weight = targetSet.weight;
+          setItem.weight = fallbackWeight;
         }
         if (setItem.reps == 0) {
-          setItem.reps = targetSet.reps;
+          setItem.reps = fallbackReps;
         }
 
         _exercisesWithCompletion.add(_exercises[_currentExerciseIndex].exercise.id);
         Vibration.vibrate(duration: 50);
-        _startRestTimer(_defaultRestSeconds);
+
+        final justCompletedExercise = _isCurrentExerciseComplete;
+        _isRestBetweenExercises = justCompletedExercise && !_isLastExercise;
+        final restSeconds = _isRestBetweenExercises ? _restBetweenExercisesSeconds : _restBetweenSetsSeconds;
+        _startRestTimer(restSeconds);
+      } else {
+        HapticFeedback.lightImpact();
       }
     });
   }
@@ -115,40 +154,49 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
   void _startRestTimer(int seconds) {
     _restTimer?.cancel();
     setState(() {
+      _restTotalSeconds = seconds;
       _restSecondsRemaining = seconds;
       _isRestTimerActive = true;
     });
     _restTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted) return;
+      
+      bool finished = false;
       setState(() {
         if (_restSecondsRemaining > 0) {
           _restSecondsRemaining--;
         } else {
           _isRestTimerActive = false;
           _restTimer?.cancel();
-          _triggerRestCompletedAlert();
+          finished = true;
         }
       });
+
+      if (finished) {
+        _triggerRestCompletedAlert();
+      }
     });
   }
 
   Future<void> _triggerRestCompletedAlert() async {
     Vibration.vibrate(pattern: [0, 300, 100, 300]);
 
-    final isBetweenExercises = _isCurrentExerciseComplete && !_isLastExercise;
-
     try {
-      if (isBetweenExercises) {
-        _tts.speak("Descanso concluído! Próximo exercício.");
+      if (_isRestBetweenExercises) {
+        await _tts.speak("Descanso concluído! Próximo exercício.");
       } else {
-        _tts.speak("Descanso concluído! Prepare-se para a próxima série.");
+        await _tts.speak("Descanso concluído! Prepare-se para a próxima série.");
       }
     } catch (e) {
       debugPrint("TTS error: $e");
     }
 
-    if (isBetweenExercises && mounted) {
-      _goToNextExercise();
+    if (_isRestBetweenExercises && mounted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _goToNextExercise();
+        }
+      });
     }
   }
 
@@ -175,6 +223,7 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
 
   void _goToNextExercise() {
     if (_currentExerciseIndex < _exercises.length - 1) {
+      HapticFeedback.selectionClick();
       setState(() {
         _currentExerciseIndex++;
       });
@@ -183,6 +232,7 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
 
   void _goToPreviousExercise() {
     if (_currentExerciseIndex > 0) {
+      HapticFeedback.selectionClick();
       setState(() {
         _currentExerciseIndex--;
       });
@@ -236,6 +286,8 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
       name: widget.sheet.name,
       exercises: updatedExercises,
       lastCompleted: DateTime.now(),
+      restBetweenSets: _restBetweenSetsSeconds,
+      restBetweenExercises: _restBetweenExercisesSeconds,
     );
     await GymRepository().updateSheet(updatedSheet);
 
@@ -300,6 +352,20 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
       if (hasIncomplete) return i;
     }
     return -1;
+  }
+
+  Map<String, dynamic>? _getLastCompletionForExercise(String exerciseName) {
+    final workouts = WorkoutRepository().workouts;
+    for (var w in workouts) {
+      if (w.modality == ActivityModality.gym && w.gymExerciseDetails != null) {
+        for (var detail in w.gymExerciseDetails!) {
+          if (detail['name'] == exerciseName) {
+            return detail;
+          }
+        }
+      }
+    }
+    return null;
   }
 
   double _calculateTotalVolume() {
@@ -474,16 +540,48 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
                 ),
                 const SizedBox(height: 8),
 
-                // Exercise display (no swipe)
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: _buildExerciseCard(_exercises[_currentExerciseIndex], _currentExerciseIndex),
-                  ),
-                ),
+                // Exercise display (with smooth animated slide and fade switcher)
+                Builder(builder: (context) {
+                  final bool isKeyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
+                  return Expanded(
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 300),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      transitionBuilder: (Widget child, Animation<double> animation) {
+                        return FadeTransition(
+                          opacity: animation,
+                          child: SlideTransition(
+                            position: Tween<Offset>(
+                              begin: const Offset(0.1, 0.0),
+                              end: Offset.zero,
+                            ).animate(animation),
+                            child: child,
+                          ),
+                        );
+                      },
+                      child: SingleChildScrollView(
+                        key: ValueKey<int>(_currentExerciseIndex),
+                        padding: EdgeInsets.only(
+                          left: 16,
+                          right: 16,
+                          top: 16,
+                          bottom: isKeyboardOpen ? 140 : 80, // Extra bottom padding when keyboard is open
+                        ),
+                        child: _buildExerciseCard(_exercises[_currentExerciseIndex], _currentExerciseIndex),
+                      ),
+                    ),
+                  );
+                }),
 
-                // Bottom control panel (only when rest timer is NOT active)
-                if (!_isRestTimerActive) _buildControlPanel(),
+                // Bottom control panel (only when rest timer is NOT active and keyboard is NOT open)
+                Builder(builder: (context) {
+                  final bool isKeyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
+                  if (!_isRestTimerActive && !isKeyboardOpen) {
+                    return _buildControlPanel();
+                  }
+                  return const SizedBox.shrink();
+                }),
               ],
             ),
 
@@ -497,7 +595,6 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
 
   Widget _buildExerciseCard(GymWorkoutExercise ex, int exIdx) {
     final allComplete = ex.sets.every((s) => s.isCompleted);
-    final hasCompletionThisSession = _exercisesWithCompletion.contains(ex.exercise.id);
 
     return Card(
       color: AppColors.surfaceContainer,
@@ -683,7 +780,6 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
               final setItem = entry.value;
               final bool isNextAvailable = setIdx == 0 || ex.sets.take(setIdx).every((s) => s.isCompleted);
               final bool canInteract = !setItem.isCompleted && isNextAvailable;
-              final targetSet = widget.sheet.exercises[exIdx].sets[setIdx];
 
               return Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
@@ -715,8 +811,17 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
                       child: Row(
                         children: [
                           // Edit weight
-                          Expanded(
-                            child: GymActiveInput(
+                          Expanded(child: Builder(builder: (context) {
+                            final lastComp = _getLastCompletionForExercise(ex.exercise.name);
+                            double? lastWeight;
+                            if (lastComp != null) {
+                              final List<dynamic> weights = lastComp['weights'] ?? [];
+                              if (setIdx < weights.length) {
+                                lastWeight = (weights[setIdx] as num).toDouble();
+                              }
+                            }
+
+                            return GymActiveInput(
                               key: ValueKey('${setItem.hashCode}_weight'),
                               value: setItem.weight == 0.0
                                   ? ""
@@ -724,11 +829,15 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
                                       ? setItem.weight.toInt().toString() 
                                       : setItem.weight.toStringAsFixed(1)),
                               label: 'KG',
-                              placeholder: targetSet.weight == targetSet.weight.roundToDouble()
-                                  ? targetSet.weight.toInt().toString()
-                                  : targetSet.weight.toStringAsFixed(1),
-                              lastValue: hasCompletionThisSession
-                                  ? (setItem.weight == setItem.weight.roundToDouble() ? setItem.weight.toInt().toString() : setItem.weight.toStringAsFixed(1))
+                              placeholder: lastWeight != null
+                                  ? (lastWeight == lastWeight.roundToDouble()
+                                      ? lastWeight.toInt().toString()
+                                      : lastWeight.toStringAsFixed(1))
+                                  : "", // se nunca tiver nada deve começar sem nenhum numero
+                              lastValue: lastWeight != null
+                                  ? (lastWeight == lastWeight.roundToDouble()
+                                      ? lastWeight.toInt().toString()
+                                      : lastWeight.toStringAsFixed(1))
                                   : null,
                               isCompleted: setItem.isCompleted || !canInteract,
                               onChanged: (val) {
@@ -738,17 +847,27 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
                                   setItem.weight = double.tryParse(val) ?? setItem.weight;
                                 }
                               },
-                            ),
-                          ),
+                            );
+                          })),
                           const SizedBox(width: 8),
                           // Edit target reps
-                          Expanded(
-                            child: GymActiveInput(
+                          Expanded(child: Builder(builder: (context) {
+                            // Check last completion details for the current exercise
+                            final lastComp = _getLastCompletionForExercise(ex.exercise.name);
+                            int? lastReps;
+                            if (lastComp != null) {
+                              final List<dynamic> reps = lastComp['repsPerSet'] ?? [];
+                              if (setIdx < reps.length) {
+                                lastReps = (reps[setIdx] as num).toInt();
+                              }
+                            }
+
+                            return GymActiveInput(
                               key: ValueKey('${setItem.hashCode}_reps'),
                               value: setItem.reps == 0 ? "" : setItem.reps.toString(),
                               label: 'REPS',
-                              placeholder: targetSet.reps.toString(),
-                              lastValue: hasCompletionThisSession ? setItem.reps.toString() : null,
+                              placeholder: lastReps != null ? lastReps.toString() : "", // se nunca tiver nada deve começar sem nenhum numero
+                              lastValue: lastReps?.toString(),
                               isCompleted: setItem.isCompleted || !canInteract,
                               onChanged: (val) {
                                 if (val.trim().isEmpty) {
@@ -757,8 +876,8 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
                                   setItem.reps = int.tryParse(val) ?? setItem.reps;
                                 }
                               },
-                            ),
-                          ),
+                            );
+                          })),
                         ],
                       ),
                     ),
@@ -828,6 +947,97 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
                 ),
               ),
             ],
+            // Rest time quick controls
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.outlineVariant.withValues(alpha: 0.15)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.timer_outlined, color: AppColors.primaryContainer, size: 14),
+                      const SizedBox(width: 6),
+                      const Text(
+                        'DESCANSO',
+                        style: TextStyle(
+                          color: AppColors.onSurfaceVariant,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                      const Spacer(),
+                      GestureDetector(
+                        onTap: _showRestSettings,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryContainer.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: const Text(
+                            'AJUSTAR',
+                            style: TextStyle(
+                              color: AppColors.primaryContainer,
+                              fontSize: 9,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildMiniRestControl(
+                          label: 'SÉRIES',
+                          value: _restBetweenSetsSeconds,
+                          onDecrement: () {
+                            if (_restBetweenSetsSeconds > 15) {
+                              setState(() => _restBetweenSetsSeconds -= 15);
+                              _saveRestSettings();
+                            }
+                          },
+                          onIncrement: () {
+                            if (_restBetweenSetsSeconds < 300) {
+                              setState(() => _restBetweenSetsSeconds += 15);
+                              _saveRestSettings();
+                            }
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _buildMiniRestControl(
+                          label: 'EXERCÍCIOS',
+                          value: _restBetweenExercisesSeconds,
+                          onDecrement: () {
+                            if (_restBetweenExercisesSeconds > 15) {
+                              setState(() => _restBetweenExercisesSeconds -= 15);
+                              _saveRestSettings();
+                            }
+                          },
+                          onIncrement: () {
+                            if (_restBetweenExercisesSeconds < 300) {
+                              setState(() => _restBetweenExercisesSeconds += 15);
+                              _saveRestSettings();
+                            }
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
       ),
@@ -871,7 +1081,8 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
     showDialog(
       context: context,
       builder: (context) {
-        int tempSeconds = _defaultRestSeconds;
+        int tempSets = _restBetweenSetsSeconds;
+        int tempExercises = _restBetweenExercisesSeconds;
         return StatefulBuilder(
           builder: (context, setDialogState) => AlertDialog(
             backgroundColor: AppColors.surfaceContainerHigh,
@@ -888,60 +1099,20 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 const Text(
-                  'Ajuste o tempo de descanso entre séries e exercícios.',
+                  'Ajuste o tempo de descanso entre séries e entre exercícios.',
                   style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 13),
                 ),
                 const SizedBox(height: 20),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.remove_circle, color: AppColors.primaryContainer, size: 32),
-                      onPressed: () {
-                        setDialogState(() {
-                          if (tempSeconds > 15) tempSeconds -= 15;
-                        });
-                      },
-                    ),
-                    const SizedBox(width: 16),
-                    Text(
-                      '${tempSeconds}s',
-                      style: const TextStyle(
-                        fontFamily: 'JetBrains Mono',
-                        fontSize: 36,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    IconButton(
-                      icon: const Icon(Icons.add_circle, color: AppColors.primaryContainer, size: 32),
-                      onPressed: () {
-                        setDialogState(() {
-                          if (tempSeconds < 300) tempSeconds += 15;
-                        });
-                      },
-                    ),
-                  ],
+                _buildRestRow(
+                  label: 'ENTRE SÉRIES',
+                  value: tempSets,
+                  onChanged: (v) => setDialogState(() => tempSets = v),
                 ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  alignment: WrapAlignment.center,
-                  children: [15, 30, 45, 60, 90, 120, 180].map((sec) {
-                    final isSelected = tempSeconds == sec;
-                    return ChoiceChip(
-                      label: Text('${sec}s', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                      selected: isSelected,
-                      onSelected: (_) => setDialogState(() => tempSeconds = sec),
-                      selectedColor: AppColors.primaryContainer,
-                      backgroundColor: AppColors.surfaceContainerLow,
-                      labelStyle: TextStyle(
-                        color: isSelected ? AppColors.onPrimaryFixed : AppColors.onSurfaceVariant,
-                      ),
-                    );
-                  }).toList(),
+                const SizedBox(height: 20),
+                _buildRestRow(
+                  label: 'ENTRE EXERCÍCIOS',
+                  value: tempExercises,
+                  onChanged: (v) => setDialogState(() => tempExercises = v),
                 ),
               ],
             ),
@@ -953,8 +1124,10 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
               ElevatedButton(
                 onPressed: () {
                   setState(() {
-                    _defaultRestSeconds = tempSeconds;
+                    _restBetweenSetsSeconds = tempSets;
+                    _restBetweenExercisesSeconds = tempExercises;
                   });
+                  _saveRestSettings();
                   Navigator.pop(context);
                 },
                 style: ElevatedButton.styleFrom(
@@ -970,12 +1143,68 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
     );
   }
 
+  void _saveRestSettings() {
+    final updatedSheet = GymWorkoutSheet(
+      id: widget.sheet.id,
+      name: widget.sheet.name,
+      exercises: widget.sheet.exercises,
+      lastCompleted: widget.sheet.lastCompleted,
+      restBetweenSets: _restBetweenSetsSeconds,
+      restBetweenExercises: _restBetweenExercisesSeconds,
+    );
+    GymRepository().updateSheet(updatedSheet);
+  }
+
+  Widget _buildRestRow({
+    required String label,
+    required int value,
+    required ValueChanged<int> onChanged,
+  }) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: const TextStyle(color: AppColors.onSurfaceVariant, fontSize: 13, fontWeight: FontWeight.bold),
+          ),
+        ),
+        IconButton(
+          icon: const Icon(Icons.remove_circle, color: AppColors.primaryContainer, size: 24),
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(),
+          onPressed: value > 15 ? () => onChanged(value - 15) : null,
+        ),
+        const SizedBox(width: 8),
+        SizedBox(
+          width: 48,
+          child: Text(
+            '${value}s',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontFamily: 'JetBrains Mono',
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: AppColors.primary,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        IconButton(
+          icon: const Icon(Icons.add_circle, color: AppColors.primaryContainer, size: 24),
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(),
+          onPressed: value < 300 ? () => onChanged(value + 15) : null,
+        ),
+      ],
+    );
+  }
+
   Widget _buildRestOverlay() {
     final timerMin = _restSecondsRemaining ~/ 60;
     final timerSec = _restSecondsRemaining % 60;
     final timerStr = '${timerMin.toString().padLeft(2, '0')}:${timerSec.toString().padLeft(2, '0')}';
-    final double progress = _defaultRestSeconds > 0 
-        ? (_restSecondsRemaining / _defaultRestSeconds).clamp(0.0, 1.0) 
+    final double progress = _restTotalSeconds > 0 
+        ? (_restSecondsRemaining / _restTotalSeconds).clamp(0.0, 1.0) 
         : 0.0;
 
     return Container(
@@ -986,9 +1215,9 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
           children: [
             const Spacer(),
             // Rest label
-            const Text(
-              'INTERVALO',
-              style: TextStyle(
+            Text(
+              _isRestBetweenExercises ? 'DESCANSO ENTRE EXERCÍCIOS' : 'DESCANSO ENTRE SÉRIES',
+              style: const TextStyle(
                 color: AppColors.primaryContainer,
                 fontSize: 14,
                 fontWeight: FontWeight.bold,
@@ -1085,6 +1314,56 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
     );
   }
 
+  Widget _buildMiniRestControl({
+    required String label,
+    required int value,
+    required VoidCallback onDecrement,
+    required VoidCallback onIncrement,
+  }) {
+    return Row(
+      children: [
+        Text(
+          label,
+          style: const TextStyle(color: AppColors.onSurfaceVariant, fontSize: 9, fontWeight: FontWeight.bold),
+        ),
+        const Spacer(),
+        GestureDetector(
+          onTap: onDecrement,
+          child: Container(
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceContainer,
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: const Icon(Icons.remove, size: 12, color: AppColors.primaryContainer),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          '${value}s',
+          style: const TextStyle(
+            fontFamily: 'JetBrains Mono',
+            fontSize: 13,
+            fontWeight: FontWeight.bold,
+            color: AppColors.primary,
+          ),
+        ),
+        const SizedBox(width: 6),
+        GestureDetector(
+          onTap: onIncrement,
+          child: Container(
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceContainer,
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: const Icon(Icons.add, size: 12, color: AppColors.primaryContainer),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildControlPanel() {
     // Show next exercise or finish button
     if (_isCurrentExerciseComplete && !_isLastExercise) {
@@ -1092,10 +1371,13 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
         padding: const EdgeInsets.all(20),
         color: AppColors.background,
         child: ElevatedButton.icon(
-          onPressed: () => _startRestTimer(_defaultRestSeconds),
+          onPressed: () {
+            _isRestBetweenExercises = true;
+            _startRestTimer(_restBetweenExercisesSeconds);
+          },
           icon: const Icon(Icons.timer, color: AppColors.onPrimaryFixed),
           label: Text(
-            'DESCANSO (${_defaultRestSeconds}s) → PRÓXIMO',
+            'DESCANSO (${_restBetweenExercisesSeconds}s) → PRÓXIMO',
             style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, letterSpacing: 1.0),
           ),
           style: ElevatedButton.styleFrom(
@@ -1154,82 +1436,95 @@ class GymActiveInput extends StatefulWidget {
 
 class _GymActiveInputState extends State<GymActiveInput> {
   late TextEditingController _controller;
+  late FocusNode _focusNode;
 
   @override
   void initState() {
     super.initState();
     _controller = TextEditingController(text: widget.value);
+    _focusNode = FocusNode();
   }
 
   @override
   void didUpdateWidget(covariant GymActiveInput oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.value != oldWidget.value && widget.value != _controller.text) {
-      _controller.text = widget.value;
+      // Prevent resetting the controller text if the user is currently editing it
+      if (!_focusNode.hasFocus) {
+        _controller.text = widget.value;
+      }
     }
   }
 
   @override
   void dispose() {
     _controller.dispose();
+    _focusNode.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 42,
+      height: 56, // Increased from 42 to 56 for standard premium height
       child: TextFormField(
         controller: _controller,
+        focusNode: _focusNode,
         enabled: !widget.isCompleted,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         onChanged: widget.onChanged,
+        scrollPadding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom + 120,
+        ),
         textAlign: TextAlign.center,
         textAlignVertical: TextAlignVertical.center,
         style: TextStyle(
           fontFamily: 'JetBrains Mono',
-          fontSize: 14,
+          fontSize: 16, // Increased from 14 to 16 for better visibility
           fontWeight: FontWeight.bold,
           color: widget.isCompleted 
               ? AppColors.onSurfaceVariant.withValues(alpha: 0.5) 
-              : AppColors.primary,
+              : AppColors.primaryContainer, // Glowing green text when active
         ),
         decoration: InputDecoration(
           isDense: true,
           labelText: widget.lastValue != null ? '${widget.label} (últ: ${widget.lastValue})' : widget.label,
           labelStyle: TextStyle(
-            color: widget.isCompleted ? AppColors.onSurfaceVariant.withValues(alpha: 0.3) : AppColors.onSurfaceVariant,
-            fontSize: 9,
+            color: widget.isCompleted 
+                ? AppColors.onSurfaceVariant.withValues(alpha: 0.3) 
+                : AppColors.primaryContainer,
+            fontSize: 11, // Increased from 9 to 11 for readability
             fontWeight: FontWeight.bold,
+            letterSpacing: 0.5,
           ),
           floatingLabelBehavior: FloatingLabelBehavior.always,
-          contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+          contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
           hintText: widget.placeholder,
           hintStyle: TextStyle(
             color: AppColors.onSurfaceVariant.withValues(alpha: 0.3),
-            fontSize: 14,
+            fontSize: 16, // Increased from 14 to 16
             fontWeight: FontWeight.bold,
             fontFamily: 'JetBrains Mono',
           ),
           focusedBorder: OutlineInputBorder(
-            borderSide: const BorderSide(color: AppColors.primaryContainer, width: 1.5),
-            borderRadius: BorderRadius.circular(8),
+            borderSide: const BorderSide(color: AppColors.primaryContainer, width: 2.0), // Glowing border on focus
+            borderRadius: BorderRadius.circular(10),
           ),
           enabledBorder: OutlineInputBorder(
-            borderSide: const BorderSide(color: AppColors.outlineVariant, width: 1),
-            borderRadius: BorderRadius.circular(8),
+            borderSide: const BorderSide(color: AppColors.outlineVariant, width: 1.5),
+            borderRadius: BorderRadius.circular(10),
           ),
           disabledBorder: OutlineInputBorder(
             borderSide: BorderSide(
               color: AppColors.outlineVariant.withValues(alpha: 0.2), 
-              width: 1,
+              width: 1.2,
             ),
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(10),
           ),
           filled: true,
           fillColor: widget.isCompleted 
-              ? AppColors.surfaceContainerHigh.withValues(alpha: 0.3) 
-              : AppColors.surfaceContainerLow,
+              ? AppColors.surfaceContainerLow.withValues(alpha: 0.4) 
+              : AppColors.background, // Cut-out dark background for high contrast
         ),
       ),
     );
