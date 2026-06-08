@@ -25,6 +25,7 @@ class PlanDetailScreen extends StatefulWidget {
 
 class _PlanDetailScreenState extends State<PlanDetailScreen> {
   bool _autoOpened = false;
+  bool _adminUnlock = false;
 
   @override
   void initState() {
@@ -91,6 +92,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
   }
 
   bool _isWorkoutUnlocked(int weekIdx, int sessionIdx) {
+    if (_adminUnlock) return true;
     if (weekIdx == 0 && sessionIdx == 0) return true;
 
     final week = widget.plan.weeks[weekIdx];
@@ -132,6 +134,14 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
         iconTheme: const IconThemeData(color: AppColors.primary),
         title: Text(widget.plan.title, style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold)),
         actions: [
+          IconButton(
+            icon: Icon(
+              _adminUnlock ? Icons.lock_open : Icons.admin_panel_settings_outlined,
+              color: _adminUnlock ? Colors.amber : AppColors.primaryContainer,
+            ),
+            tooltip: _adminUnlock ? 'Desativar modo admin' : 'Ativar modo admin (desbloquear tudo)',
+            onPressed: () => setState(() => _adminUnlock = !_adminUnlock),
+          ),
           IconButton(
             icon: const Icon(Icons.refresh, color: AppColors.primaryContainer),
             tooltip: 'Resetar Progresso',
