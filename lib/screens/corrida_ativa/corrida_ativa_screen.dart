@@ -1085,7 +1085,39 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
       }
     }
 
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop) return;
+        if (_isLocked) return;
+        final leave = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            backgroundColor: AppColors.surfaceContainerHigh,
+            title: const Text('Abandonar Treino', style: TextStyle(color: AppColors.primary, fontFamily: 'Anybody')),
+            content: const Text('Deseja realmente abandonar o treino atual? Seus dados não serão salvos.', style: TextStyle(color: AppColors.onSurfaceVariant)),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('CANCELAR', style: TextStyle(color: AppColors.onSurfaceVariant)),
+              ),
+              TextButton(
+                onPressed: () {
+                  _timer?.cancel();
+                  _positionStream?.cancel();
+                  WorkoutBackgroundService.stop();
+                  Navigator.pop(ctx, true);
+                },
+                child: const Text('ABANDONAR', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
+              ),
+            ],
+          ),
+        );
+        if (leave == true && context.mounted) {
+          Navigator.of(context).pop();
+        }
+      },
+      child: Scaffold(
       backgroundColor: AppColors.background,
       body: Stack(
         children: [
@@ -1217,27 +1249,80 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.lock, color: Colors.orangeAccent, size: 40),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          _formatDuration(_totalTime),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            fontFamily: 'JetBrains Mono',
+                          ),
+                        ),
+                        Text(
+                          ' / ${_formatDuration(_totalPlannedTime)}',
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.5),
+                            fontSize: 18,
+                            fontFamily: 'JetBrains Mono',
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 40),
+                    if (currentInterval.repetitions != null)
+                      Text(
+                        '${currentInterval.repetitions} reps',
+                        style: const TextStyle(
+                          color: AppColors.primaryContainer,
+                          fontSize: 72,
+                          fontWeight: FontWeight.bold,
+                          fontFamily: 'JetBrains Mono',
+                        ),
+                      )
+                    else if (currentInterval.durationSeconds != null)
+                      Text(
+                        _formatDuration((currentInterval.durationSeconds ?? 0) - _elapsedIntervalTime),
+                        style: const TextStyle(
+                          color: AppColors.primaryContainer,
+                          fontSize: 96,
+                          fontWeight: FontWeight.bold,
+                          fontFamily: 'JetBrains Mono',
+                        ),
+                      )
+                    else
+                      Text(
+                        '${_intervalDistance.toStringAsFixed(2)} / ${currentInterval.distanceKm?.toStringAsFixed(2)} km',
+                        style: const TextStyle(
+                          color: AppColors.primaryContainer,
+                          fontSize: 48,
+                          fontWeight: FontWeight.bold,
+                          fontFamily: 'JetBrains Mono',
+                        ),
+                      ),
                     const SizedBox(height: 16),
                     Text(
-                      _formatDuration(_totalTime),
+                      workoutTypeText,
                       style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 96,
+                        color: Colors.white70,
+                        fontSize: 22,
                         fontWeight: FontWeight.bold,
-                        fontFamily: 'JetBrains Mono',
+                        fontFamily: 'Anybody',
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 4),
                     Text(
-                      '/ ${_formatDuration(_totalPlannedTime)}',
+                      'INTERVALO ${_currentIntervalIndex + 1} / ${_activeIntervals.length}',
                       style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.6),
-                        fontSize: 32,
+                        color: Colors.white.withValues(alpha: 0.4),
+                        fontSize: 14,
                         fontFamily: 'JetBrains Mono',
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 32),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                       decoration: BoxDecoration(
@@ -1261,6 +1346,7 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
           _buildLockButton(),
         ],
       ),
+    ),
     );
   }
 }

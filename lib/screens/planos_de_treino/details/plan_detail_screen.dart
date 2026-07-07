@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../../theme/app_theme.dart';
 import '../../../models/workout_interval.dart';
+import '../../../models/workout.dart';
 import '../../corrida_ativa/corrida_ativa_screen.dart';
 import '../../../repositories/workout_repository.dart';
-
-
 import '../../../models/training_plan.dart';
 
 class PlanDetailScreen extends StatefulWidget {
@@ -234,11 +233,54 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
   }
 
   Future<void> _showSessionDialog(Week week, int sessionIdx, WorkoutSession session, int weekIdx) async {
+    final isLocked = !_isWorkoutUnlocked(weekIdx, sessionIdx) && !_isWorkoutCompleted(week.weekNumber, session.title);
+    if (isLocked && mounted) {
+      final proceed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: AppColors.surfaceContainerHigh,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: const Row(
+            children: [
+              Icon(Icons.lock_outline, color: Colors.orangeAccent, size: 22),
+              SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Treino Trancado',
+                  style: TextStyle(color: AppColors.primary, fontFamily: 'Anybody', fontSize: 18),
+                ),
+              ),
+            ],
+          ),
+          content: const Text(
+            'Este treino ainda não está liberado pois o treino anterior não foi concluído.\n\n'
+            'Ao iniciá-lo agora, os treinos anteriores serão marcados como concluídos automaticamente quando você finalizar este treino por completo.\n\n'
+            'Deseja continuar mesmo assim?',
+            style: TextStyle(color: AppColors.onSurfaceVariant, height: 1.4),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('CANCELAR', style: TextStyle(color: AppColors.onSurfaceVariant)),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.orangeAccent,
+                foregroundColor: Colors.black,
+              ),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('INICIAR MESMO ASSIM', style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
+          ],
+        ),
+      );
+      if (proceed != true || !mounted) return;
+    }
     final title = 'Semana ${week.weekNumber} - ${session.title}';
     final adjusted = await CorridaAtivaScreen.showPreWorkoutDialog(
       context, title, session.intervals, session.modality,
     );
-    if (adjusted == null || !context.mounted) return;
+    if (adjusted == null || !mounted) return;
     await Navigator.of(context).push(MaterialPageRoute(
       builder: (context) => CorridaAtivaScreen(
         title: title,
@@ -248,6 +290,35 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
       ),
     ));
     _refreshHistory();
+    if (_isWorkoutCompleted(week.weekNumber, session.title) && mounted) {
+      await _autoCompletePreviousSessions(weekIdx, sessionIdx);
+    }
+  }
+
+  Future<void> _autoCompletePreviousSessions(int completedWeekIdx, int completedSessionIdx) async {
+    bool madeChanges = false;
+    for (int w = 0; w <= completedWeekIdx; w++) {
+      final week = widget.plan.weeks[w];
+      final limit = (w == completedWeekIdx) ? completedSessionIdx : week.workouts.length;
+      for (int s = 0; s < limit; s++) {
+        final session = week.workouts[s];
+        if (_isWorkoutCompleted(week.weekNumber, session.title)) continue;
+        final title = 'Semana ${week.weekNumber} - ${session.title}';
+        final totalSeconds = _calculateTotalSeconds(session.intervals);
+        final workout = Workout(
+          title: title,
+          date: DateTime.now().subtract(const Duration(days: 1)),
+          totalSeconds: totalSeconds,
+          path: const [],
+          intervalsCompleted: session.intervals.length,
+          totalIntervals: session.intervals.length,
+          modality: session.modality,
+        );
+        await WorkoutRepository().addWorkout(workout);
+        madeChanges = true;
+      }
+    }
+    if (madeChanges) _refreshHistory();
   }
 
   Widget _buildPlanHeader() {
