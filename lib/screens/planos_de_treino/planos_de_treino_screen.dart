@@ -930,6 +930,7 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
         const SizedBox(height: 48),
         ElevatedButton(
           onPressed: () async {
+            final navigatorContext = context;
             String workoutTitle = 'Corrida Livre';
             if (_quickModality == ActivityModality.walk) {
               workoutTitle = 'Caminhada Livre';
@@ -947,9 +948,9 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
                       durationSeconds: (_quickValue * 60).toInt(),
                     ),
             ];
-            final stretched = await CorridaAtivaScreen.showPreWorkoutDialog(context, workoutTitle, intervals, _quickModality);
-            if (stretched == null || !context.mounted) return;
-            Navigator.of(context).push(
+            final stretched = await CorridaAtivaScreen.showPreWorkoutDialog(navigatorContext, workoutTitle, intervals, _quickModality);
+            if (stretched == null || !navigatorContext.mounted) return;
+            Navigator.of(navigatorContext).push(
               MaterialPageRoute(
                 builder: (context) => CorridaAtivaScreen(
                   title: workoutTitle,

@@ -1,7 +1,6 @@
-import 'dart:convert';
-import 'dart:io';
-import 'package:path_provider/path_provider.dart';
+// ignore_for_file: deprecated_member_use
 import '../models/weekly_routine.dart';
+import '../services/appwrite_service.dart';
 
 class WeeklyRoutineRepository {
   static final WeeklyRoutineRepository _instance = WeeklyRoutineRepository._internal();
@@ -10,30 +9,27 @@ class WeeklyRoutineRepository {
 
   final List<WeeklyRoutineDay> _routineDays = [];
 
+  static const String _collection = 'weekly_routine';
+
   List<WeeklyRoutineDay> get routineDays => List.unmodifiable(_routineDays);
 
-  Future<File> _getFile() async {
-    final directory = await getApplicationDocumentsDirectory();
-    return File('${directory.path}/weekly_routine.json');
-  }
+  static String _docIdForDay(int dayIndex) => 'day_$dayIndex';
 
   Future<void> load() async {
-    final file = await _getFile();
     _routineDays.clear();
-    
-    if (await file.exists()) {
-      try {
-        final content = await file.readAsString();
-        final List<dynamic> jsonData = jsonDecode(content);
-        _routineDays.addAll(jsonData.map((item) => WeeklyRoutineDay.fromJson(item)).toList());
-      } catch (_) {
-        _setupDefaultRoutine();
-      }
-    } else {
-      _setupDefaultRoutine();
+    try {
+      final res = await AppwriteService.database.listDocuments(
+        databaseId: AppwriteService.databaseId,
+        collectionId: _collection,
+      );
+      _routineDays.addAll(res.documents.map((doc) {
+        final d = doc.data;
+        return WeeklyRoutineDay.fromJson({...d, 'dayIndex': d['dayIndex']});
+      }));
+    } catch (_) {
+      // Offline: fall through to default setup.
     }
 
-    // Ensure we have exactly 7 days, sorted from 0 (Sunday) to 6 (Saturday)
     if (_routineDays.length < 7) {
       _setupDefaultRoutine();
     }
@@ -41,7 +37,6 @@ class WeeklyRoutineRepository {
   }
 
   void _setupDefaultRoutine() {
-    _routineDays.clear();
     final defaultTitles = [
       'Descanso', // Domingo
       'Foco da Semana', // Segunda
@@ -51,13 +46,17 @@ class WeeklyRoutineRepository {
       'Treino Força', // Sexta
       'Descanso Ativo', // Sábado
     ];
+    final existing = _routineDays.map((d) => d.dayIndex).toSet();
     for (int i = 0; i < 7; i++) {
-      _routineDays.add(WeeklyRoutineDay(
+      if (existing.contains(i)) continue;
+      final day = WeeklyRoutineDay(
         dayIndex: i,
         title: defaultTitles[i],
         type: i == 0 || i == 6 ? 'rest' : 'custom',
         notes: i == 0 || i == 6 ? 'Dia de recuperar as energias.' : 'Defina seu foco para o dia.',
-      ));
+      );
+      _routineDays.add(day);
+      _upsertDoc(day);
     }
   }
 
@@ -69,7 +68,7 @@ class WeeklyRoutineRepository {
       _routineDays.add(updatedDay);
       _routineDays.sort((a, b) => a.dayIndex.compareTo(b.dayIndex));
     }
-    await _save();
+    await _upsertDoc(updatedDay);
   }
 
   WeeklyRoutineDay getDay(int dayIndex) {
@@ -92,9 +91,16 @@ class WeeklyRoutineRepository {
     return getDay(dayOfWeek);
   }
 
-  Future<void> _save() async {
-    final file = await _getFile();
-    final jsonData = jsonEncode(_routineDays.map((d) => d.toJson()).toList());
-    await file.writeAsString(jsonData);
+  Future<void> _upsertDoc(WeeklyRoutineDay day) async {
+    try {
+      await AppwriteService.database.upsertDocument(
+        databaseId: AppwriteService.databaseId,
+        collectionId: _collection,
+        documentId: _docIdForDay(day.dayIndex),
+        data: day.toJson(),
+      );
+    } catch (_) {
+      // Offline: value stays in memory for the session.
+    }
   }
 }

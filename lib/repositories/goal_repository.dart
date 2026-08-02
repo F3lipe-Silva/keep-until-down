@@ -1,6 +1,5 @@
-import 'dart:convert';
-import 'dart:io';
-import 'package:path_provider/path_provider.dart';
+// ignore_for_file: deprecated_member_use
+import '../services/appwrite_service.dart';
 
 class GoalRepository {
   static final GoalRepository _instance = GoalRepository._internal();
@@ -10,47 +9,49 @@ class GoalRepository {
   double _weeklyGoalKm = 20.0;
   String? _selectedPlanTitle;
 
+  static const String _collection = 'goals';
+  static const String _docId = 'default';
+
   double get weeklyGoalKm => _weeklyGoalKm;
   String? get selectedPlanTitle => _selectedPlanTitle;
 
-  Future<File> _getFile() async {
-    final directory = await getApplicationDocumentsDirectory();
-    return File('${directory.path}/goals.json');
-  }
-
   Future<void> loadGoal() async {
-    final file = await _getFile();
-    if (await file.exists()) {
-      try {
-        final content = await file.readAsString();
-        final Map<String, dynamic> jsonData = jsonDecode(content);
-        _weeklyGoalKm = (jsonData['weeklyGoalKm'] as num).toDouble();
-        _selectedPlanTitle = jsonData['selectedPlanTitle'] as String?;
-      } catch (_) {
-        _weeklyGoalKm = 20.0;
-      }
+    try {
+      final doc = await AppwriteService.database.getDocument(
+        databaseId: AppwriteService.databaseId,
+        collectionId: _collection,
+        documentId: _docId,
+      );
+      _weeklyGoalKm = (doc.data['weeklyGoalKm'] as num?)?.toDouble() ?? 20.0;
+      _selectedPlanTitle = doc.data['selectedPlanTitle'];
+    } catch (_) {
+      _weeklyGoalKm = 20.0;
     }
   }
 
   Future<void> setWeeklyGoal(double km) async {
     _weeklyGoalKm = km;
-    await _saveGoal();
+    await _persist();
   }
 
   Future<void> setSelectedPlan(String? title) async {
     _selectedPlanTitle = title;
-    await _saveGoal();
+    await _persist();
   }
 
-  Future<void> _saveGoal() async {
-    final data = <String, dynamic>{
-      'weeklyGoalKm': _weeklyGoalKm,
-    };
-    if (_selectedPlanTitle != null) {
-      data['selectedPlanTitle'] = _selectedPlanTitle;
+  Future<void> _persist() async {
+    try {
+      await AppwriteService.database.upsertDocument(
+        databaseId: AppwriteService.databaseId,
+        collectionId: _collection,
+        documentId: _docId,
+        data: {
+          'weeklyGoalKm': _weeklyGoalKm,
+          'selectedPlanTitle': _selectedPlanTitle,
+        },
+      );
+    } catch (_) {
+      // Offline: value stays in memory for the session.
     }
-    final file = await _getFile();
-    final jsonData = jsonEncode(data);
-    await file.writeAsString(jsonData);
   }
 }

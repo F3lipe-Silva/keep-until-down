@@ -1,7 +1,10 @@
+// ignore_for_file: deprecated_member_use
 import 'dart:convert';
-import 'dart:io';
-import 'package:path_provider/path_provider.dart';
+import 'package:appwrite/appwrite.dart';
+import 'package:appwrite/models.dart';
 import '../models/gym_workout.dart';
+import '../models/training_session.dart';
+import '../services/appwrite_service.dart';
 
 class GymRepository {
   static final GymRepository _instance = GymRepository._internal();
@@ -10,9 +13,11 @@ class GymRepository {
 
   final List<GymWorkoutSheet> _sheets = [];
   final List<GymExercise> _customExercises = [];
+  final List<TrainingSession> _history = [];
 
   List<GymWorkoutSheet> get sheets => List.unmodifiable(_sheets);
   List<GymExercise> get customExercises => List.unmodifiable(_customExercises);
+  List<TrainingSession> get history => List.unmodifiable(_history);
 
   final List<GymExercise> _defaultExercises = [
     // Peito - Academia
@@ -338,15 +343,9 @@ class GymRepository {
     return [..._defaultExercises, ..._customExercises];
   }
 
-  Future<File> _getSheetsFile() async {
-    final directory = await getApplicationDocumentsDirectory();
-    return File('${directory.path}/gym_sheets.json');
-  }
-
-  Future<File> _getExercisesFile() async {
-    final directory = await getApplicationDocumentsDirectory();
-    return File('${directory.path}/gym_custom_exercises.json');
-  }
+  static const String _sheetsCollection = 'gym_sheets';
+  static const String _exercisesCollection = 'gym_custom_exercises';
+  static const String _historyCollection = 'gym_history';
 
   Future<void> loadAll() async {
     await loadCustomExercises();
@@ -354,71 +353,147 @@ class GymRepository {
   }
 
   Future<void> loadSheets() async {
-    final file = await _getSheetsFile();
-    if (await file.exists()) {
-      final content = await file.readAsString();
-      final List<dynamic> jsonData = jsonDecode(content);
+    try {
+      final res = await AppwriteService.database.listDocuments(
+        databaseId: AppwriteService.databaseId,
+        collectionId: _sheetsCollection,
+      );
       _sheets.clear();
-      _sheets.addAll(jsonData.map((item) => GymWorkoutSheet.fromJson(item)).toList());
+      for (final doc in res.documents) {
+        _sheets.add(GymWorkoutSheet.fromJson(_docDataToSheetJson(doc)));
+      }
+    } catch (_) {
+      // Offline: keep current in-memory state.
     }
   }
 
   Future<void> loadCustomExercises() async {
-    final file = await _getExercisesFile();
-    if (await file.exists()) {
-      final content = await file.readAsString();
-      final List<dynamic> jsonData = jsonDecode(content);
+    try {
+      final res = await AppwriteService.database.listDocuments(
+        databaseId: AppwriteService.databaseId,
+        collectionId: _exercisesCollection,
+      );
       _customExercises.clear();
-      _customExercises.addAll(jsonData.map((item) => GymExercise.fromJson(item)).toList());
+      for (final doc in res.documents) {
+        _customExercises.add(GymExercise.fromJson(_docDataToExerciseJson(doc)));
+      }
+    } catch (_) {
+      // Offline: keep current in-memory state.
     }
-  }
-
-  Future<void> saveSheets() async {
-    final file = await _getSheetsFile();
-    final jsonData = jsonEncode(_sheets.map((s) => s.toJson()).toList());
-    await file.writeAsString(jsonData);
-  }
-
-  Future<void> saveCustomExercises() async {
-    final file = await _getExercisesFile();
-    final jsonData = jsonEncode(_customExercises.map((e) => e.toJson()).toList());
-    await file.writeAsString(jsonData);
   }
 
   Future<void> addSheet(GymWorkoutSheet sheet) async {
     _sheets.add(sheet);
-    await saveSheets();
+    try {
+      await AppwriteService.database.createDocument(
+        databaseId: AppwriteService.databaseId,
+        collectionId: _sheetsCollection,
+        documentId: sheet.id,
+        data: _sheetToData(sheet),
+      );
+    } catch (_) {}
   }
 
   Future<void> updateSheet(GymWorkoutSheet updatedSheet) async {
     final idx = _sheets.indexWhere((s) => s.id == updatedSheet.id);
     if (idx != -1) {
       _sheets[idx] = updatedSheet;
-      await saveSheets();
     }
+    try {
+      await AppwriteService.database.upsertDocument(
+        databaseId: AppwriteService.databaseId,
+        collectionId: _sheetsCollection,
+        documentId: updatedSheet.id,
+        data: _sheetToData(updatedSheet),
+      );
+    } catch (_) {}
   }
 
   Future<void> deleteSheet(String id) async {
     _sheets.removeWhere((s) => s.id == id);
-    await saveSheets();
+    try {
+      await AppwriteService.database.deleteDocument(
+        databaseId: AppwriteService.databaseId,
+        collectionId: _sheetsCollection,
+        documentId: id,
+      );
+    } catch (_) {}
   }
 
   Future<void> addCustomExercise(GymExercise exercise) async {
     _customExercises.add(exercise);
-    await saveCustomExercises();
+    try {
+      await AppwriteService.database.createDocument(
+        databaseId: AppwriteService.databaseId,
+        collectionId: _exercisesCollection,
+        documentId: exercise.id,
+        data: _exerciseToData(exercise),
+      );
+    } catch (_) {}
   }
 
   Future<void> updateCustomExercise(GymExercise exercise) async {
     final idx = _customExercises.indexWhere((e) => e.id == exercise.id);
     if (idx != -1) {
       _customExercises[idx] = exercise;
-      await saveCustomExercises();
     }
+    try {
+      await AppwriteService.database.upsertDocument(
+        databaseId: AppwriteService.databaseId,
+        collectionId: _exercisesCollection,
+        documentId: exercise.id,
+        data: _exerciseToData(exercise),
+      );
+    } catch (_) {}
   }
 
   Future<void> deleteCustomExercise(String id) async {
     _customExercises.removeWhere((e) => e.id == id);
-    await saveCustomExercises();
+    try {
+      await AppwriteService.database.deleteDocument(
+        databaseId: AppwriteService.databaseId,
+        collectionId: _exercisesCollection,
+        documentId: id,
+      );
+    } catch (_) {}
+  }
+
+  // ==========================================
+  // TREINOS CONCLUÍDOS - HISTÓRICO
+  // ==========================================
+  Future<void> loadHistory() async {
+    try {
+      final res = await AppwriteService.database.listDocuments(
+        databaseId: AppwriteService.databaseId,
+        collectionId: _historyCollection,
+        queries: [Query.orderDesc('completedAt')],
+      );
+      _history.clear();
+      for (final doc in res.documents) {
+        _history.add(TrainingSession.fromJson(_docDataToSessionJson(doc)));
+      }
+    } catch (_) {
+      // Offline: keep current in-memory state.
+    }
+  }
+
+  Future<void> saveToHistory(TrainingSession session) async {
+    _history.add(session);
+    try {
+      await AppwriteService.database.createDocument(
+        databaseId: AppwriteService.databaseId,
+        collectionId: _historyCollection,
+        documentId: ID.unique(),
+        data: _sessionToData(session),
+      );
+    } catch (_) {}
+  }
+
+  /// Returns all completed sessions that included the given exercise name.
+  List<TrainingSession> getHistoryForExercise(String exerciseName) {
+    return _history.where((sess) {
+      return sess.exercises.any((e) => e.exerciseName == exerciseName);
+    }).toList();
   }
 
   // ==========================================
@@ -561,7 +636,80 @@ class GymRepository {
         }).toList(),
       );
       _sheets.add(imported);
-      await saveSheets();
+      try {
+        await AppwriteService.database.createDocument(
+          databaseId: AppwriteService.databaseId,
+          collectionId: _sheetsCollection,
+          documentId: imported.id,
+          data: _sheetToData(imported),
+        );
+      } catch (_) {}
     }
+  }
+
+  // ==========================================
+  // Serialização para o Appwrite (JSON strings)
+  // ==========================================
+  Map<String, dynamic> _sheetToData(GymWorkoutSheet sheet) => {
+        'name': sheet.name,
+        'exercises': jsonEncode(sheet.exercises.map((e) => e.toJson()).toList()),
+        'lastCompleted': sheet.lastCompleted?.toIso8601String(),
+        'restBetweenSets': sheet.restBetweenSets,
+        'restBetweenExercises': sheet.restBetweenExercises,
+      };
+
+  Map<String, dynamic> _exerciseToData(GymExercise e) => {
+        'name': e.name,
+        'muscleGroup': e.muscleGroup,
+        'isCustom': e.isCustom,
+        'description': e.description,
+        'type': e.type,
+        'difficulty': e.difficulty,
+        'equipment': e.equipment,
+      };
+
+  Map<String, dynamic> _sessionToData(TrainingSession s) => {
+        'sheetId': s.sheetId,
+        'sheetName': s.sheetName,
+        'completedAt': s.completedAt.toIso8601String(),
+        'durationSeconds': s.durationSeconds,
+        'exercises': jsonEncode(s.exercises.map((e) => e.toJson()).toList()),
+      };
+
+  Map<String, dynamic> _docDataToSheetJson(Document doc) {
+    final d = doc.data;
+    return {
+      'id': doc.$id,
+      'name': d['name'],
+      'exercises': jsonDecode(d['exercises']),
+      'lastCompleted': d['lastCompleted'],
+      'restBetweenSets': d['restBetweenSets'] ?? 60,
+      'restBetweenExercises': d['restBetweenExercises'] ?? 120,
+    };
+  }
+
+  Map<String, dynamic> _docDataToExerciseJson(Document doc) {
+    final d = doc.data;
+    return {
+      'id': doc.$id,
+      'name': d['name'],
+      'muscleGroup': d['muscleGroup'],
+      'isCustom': d['isCustom'] ?? false,
+      'description': d['description'],
+      'type': d['type'] ?? 'gym',
+      'difficulty': d['difficulty'] ?? 'Geral',
+      'equipment': d['equipment'] ?? 'Nenhum',
+    };
+  }
+
+  Map<String, dynamic> _docDataToSessionJson(Document doc) {
+    final d = doc.data;
+    return {
+      'sheetId': d['sheetId'],
+      'sheetName': d['sheetName'],
+      'completedAt': d['completedAt'],
+      'durationSeconds': d['durationSeconds'],
+      'exercises': jsonDecode(d['exercises']),
+    };
   }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 import '../../repositories/gym_repository.dart';
 import '../../models/gym_workout.dart';
+import '../../services/ai_program_generator.dart';
 import 'create_ficha_screen.dart';
 import 'active_gym_screen.dart';
 import 'widgets/exercise_library_view.dart';
@@ -79,7 +80,6 @@ class _AcademiaScreenState extends State<AcademiaScreen> with SingleTickerProvid
         return Padding(
           padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Center(
@@ -331,6 +331,210 @@ class _AcademiaScreenState extends State<AcademiaScreen> with SingleTickerProvid
     );
   }
 
+  void _showGenerateProgramDialog(BuildContext context) {
+    String goal = 'hipertrofia';
+    String level = 'Intermediário';
+    final equipment = <String>[];
+    int weeks = 4;
+    int daysPerWeek = 3;
+
+    final goals = ['hipertrofia', 'forca', 'perda de peso', 'resistencia'];
+    final levels = ['Iniciante', 'Intermediário', 'Avançado'];
+    final allEquipment = ['Barra', 'Halteres', 'Máquina', 'Peso Corporal', 'Kettlebell', 'Banco', 'Corda'];
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppColors.surfaceContainerHigh,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          return Padding(
+            padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Form(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const SizedBox(height: 8),
+                    Container(
+                      width: 40, height: 4,
+                      decoration: BoxDecoration(color: AppColors.outlineVariant.withValues(alpha: 0.3), borderRadius: BorderRadius.circular(2)),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text('GERAR PROGRAMA COM IA', style: TextStyle(color: AppColors.primary, fontFamily: 'Anybody', fontWeight: FontWeight.bold, fontSize: 16)),
+                    const SizedBox(height: 20),
+                    _buildDropdown<String>(
+                      label: 'OBJETIVO',
+                      value: goal,
+                      items: goals,
+                      onChanged: (v) => setDialogState(() => goal = v!),
+                    ),
+                    const SizedBox(height: 16),
+                    _buildDropdown<String>(
+                      label: 'NÍVEL',
+                      value: level,
+                      items: levels,
+                      onChanged: (v) => setDialogState(() => level = v!),
+                    ),
+                    const SizedBox(height: 16),
+                    Wrap(
+                      spacing: 8,
+                      children: allEquipment.map((eq) {
+                        final selected = equipment.contains(eq);
+                        return FilterChip(
+                          label: Text(eq, style: TextStyle(color: selected ? AppColors.onPrimaryFixed : AppColors.onSurfaceVariant, fontSize: 12)),
+                          selected: selected,
+                          onSelected: (_) => setDialogState(() {
+                            if (selected) {
+                              equipment.remove(eq);
+                            } else {
+                              equipment.add(eq);
+                            }
+                          }),
+                          selectedColor: AppColors.primaryContainer,
+                          backgroundColor: selected ? AppColors.primaryContainer.withValues(alpha: 0.15) : AppColors.surfaceContainerLow,
+                          side: BorderSide(color: selected ? AppColors.primaryContainer : AppColors.outlineVariant.withValues(alpha: 0.2)),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(child: _buildCounter('SEMANAS', weeks, () => setDialogState(() => weeks--), () => setDialogState(() => weeks++), min: 1, max: 12)),
+                        const SizedBox(width: 20),
+                        Expanded(child: _buildCounter('DIAS/SEMANA', daysPerWeek, () => setDialogState(() => daysPerWeek--), () => setDialogState(() => daysPerWeek++), min: 1, max: 6)),
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+                    Row(children: [
+                      Expanded(child: TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('CANCELAR', style: TextStyle(color: AppColors.onSurfaceVariant, fontWeight: FontWeight.bold)))),
+                      const SizedBox(width: 12),
+                      Expanded(child: ElevatedButton(
+                        onPressed: equipment.isEmpty
+                            ? null
+                            : () async {
+                                final navigator = Navigator.of(ctx);
+                                final generator = AiProgramGenerator();
+                                final program = await generator.generateProgram(
+                                  goal: goal,
+                                  level: level,
+                                  equipment: equipment,
+                                  weeks: weeks,
+                                  daysPerWeek: daysPerWeek,
+                                );
+                                if (program == null && ctx.mounted) {
+                                  ScaffoldMessenger.of(ctx).showSnackBar(
+                                    const SnackBar(content: Text('Falha ao gerar programa. Tente novamente.'), backgroundColor: Colors.redAccent),
+                                  );
+                                  return;
+                                }
+                                if (program != null && ctx.mounted) {
+                                  // Save each week's workouts as sheets
+                                  for (final week in program.weeks) {
+                                    for (final ws in week.workouts) {
+                                      final gymWs = ws as GymWorkoutSession;
+                                      final exerciseList = gymWs.gymIntervals.map((gi) {
+                                        final defaultReps = int.tryParse(gi.sets.first.reps.toString()) ?? 10;
+                                        return GymWorkoutExercise(
+                                          exercise: GymExercise(
+                                            id: gi.exercise.toLowerCase().replaceAll(' ', '_'),
+                                            name: gi.exercise,
+                                            muscleGroup: gi.muscleGroup,
+                                            equipment: gi.equipment,
+                                            difficulty: level,
+                                          ),
+                                          sets: List.generate(gi.sets.length, (_) => GymSet(reps: defaultReps, weight: gi.sets.first.weight, isCompleted: false)),
+                                        );
+                                      }).toList();
+
+                                      final sheet = GymWorkoutSheet(
+                                        id: UniqueKey().toString(),
+                                        name: '${ws.title} - ${week.focus}',
+                                        exercises: exerciseList,
+                                        restBetweenSets: 60,
+                                        restBetweenExercises: 120,
+                                      );
+                                      await GymRepository().addSheet(sheet);
+                                    }
+                                  }
+                                  _loadData();
+                                  navigator.pop();
+                                  if (ctx.mounted) {
+                                    ScaffoldMessenger.of(ctx).showSnackBar(
+                                      SnackBar(content: Text('${program.weeks.length} semana(s) de treino gerados com sucesso!'), backgroundColor: AppColors.primaryContainer),
+                                    );
+                                  }
+                                }
+                              },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primaryContainer,
+                          foregroundColor: AppColors.onPrimaryFixed,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        ),
+                        child: const Text('GERAR', style: TextStyle(fontWeight: FontWeight.bold)),
+                      )),
+                    ]),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildDropdown<T>({
+    required String label,
+    required T value,
+    required List<T> items,
+    required void Function(T?) onChanged,
+  }) {
+    return DropdownButtonFormField<T>(
+      value: value,
+      items: items.map((item) => DropdownMenuItem(value: item, child: Text('$item'))).toList(),
+      onChanged: onChanged,
+      style: const TextStyle(color: AppColors.primary, fontFamily: 'Anybody', fontWeight: FontWeight.bold, fontSize: 14),
+      decoration: InputDecoration(
+        labelText: label,
+        labelStyle: const TextStyle(color: AppColors.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.0),
+        border: OutlineInputBorder(
+          borderSide: const BorderSide(color: AppColors.outlineVariant),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        fillColor: AppColors.surfaceContainerLow,
+        filled: true,
+      ),
+    );
+  }
+
+  Widget _buildCounter(String label, int value, VoidCallback onDecrement, VoidCallback onIncrement, {required int min, required int max}) {
+    return Row(
+      children: [
+        Expanded(child: Text(label, style: const TextStyle(color: AppColors.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.5))),
+        const SizedBox(width: 8),
+        IconButton(
+          icon: const Icon(Icons.remove, color: AppColors.primaryContainer, size: 20),
+          onPressed: value > min ? onDecrement : null,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(),
+        ),
+        SizedBox(width: 28, child: Text('$value', textAlign: TextAlign.center, style: const TextStyle(color: AppColors.primary, fontFamily: 'JetBrains Mono', fontSize: 18, fontWeight: FontWeight.bold))),
+        IconButton(
+          icon: const Icon(Icons.add, color: AppColors.primaryContainer, size: 20),
+          onPressed: value < max ? onIncrement : null,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(),
+        ),
+      ],
+    );
+  }
+
   Widget _buildRestRow({
     required String label,
     required int value,
@@ -453,6 +657,21 @@ class _AcademiaScreenState extends State<AcademiaScreen> with SingleTickerProvid
                     foregroundColor: AppColors.onPrimaryFixed,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    elevation: 0,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: () => _showGenerateProgramDialog(context),
+                  icon: const Icon(Icons.auto_awesome, size: 20),
+                  label: const Text('IA PROGRAMA', style: TextStyle(fontWeight: FontWeight.bold)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.surfaceContainer,
+                    foregroundColor: AppColors.primary,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: AppColors.primaryContainer)),
                     elevation: 0,
                   ),
                 ),

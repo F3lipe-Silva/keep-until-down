@@ -8,6 +8,8 @@ import '../../models/gym_workout.dart';
 import '../../models/workout.dart';
 import '../../models/activity_modality.dart';
 import '../../repositories/gym_repository.dart';
+import '../../models/training_session.dart';
+import '../../services/ai_coach_service.dart';
 import '../../repositories/workout_repository.dart';
 import '../corrida_ativa/workout_completed_screen.dart';
 import 'widgets/exercise_detail_dialog.dart';
@@ -27,8 +29,21 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
   // Exercises state (copy so we don't pollute the sheet template)
   final List<GymWorkoutExercise> _exercises = [];
 
+  // Original exercises snapshot for reverting
+  late final List<GymWorkoutExercise> _originalExercises;
+
+  // Tracks whether the workout structure was modified
+  bool _wasModified = false;
+
   // Tracks which exercises had at least one completed set this session
   final Set<String> _exercisesWithCompletion = {};
+
+  // Workout timer pause state
+  bool _isWorkoutPaused = false;
+
+  // AI coach service for progression advice
+  late final AiCoachService _aiCoach;
+  String? _currentAiHint;
 
   // Current exercise index (one exercise per screen)
   int _currentExerciseIndex = 0;
@@ -55,11 +70,19 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
 
     _initTts();
 
+    _aiCoach = AiCoachService();
+
     // Deep copy exercises/sets (initialize values to 0 / 0.0 so they start empty and show placeholder/hover)
     for (var ex in widget.sheet.exercises) {
       final copiedSets = ex.sets.map((s) => GymSet(reps: 0, weight: 0.0, isCompleted: false)).toList();
       _exercises.add(GymWorkoutExercise(exercise: ex.exercise, sets: copiedSets));
     }
+
+    // Snapshot original exercises for revert capability
+    _originalExercises = widget.sheet.exercises.map((ex) => GymWorkoutExercise(
+      exercise: ex.exercise,
+      sets: ex.sets.map((s) => GymSet(reps: s.reps, weight: s.weight, isCompleted: false)).toList(),
+    )).toList();
 
     _restBetweenSetsSeconds = widget.sheet.restBetweenSets;
     _restBetweenExercisesSeconds = widget.sheet.restBetweenExercises;
@@ -145,6 +168,14 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
         _isRestBetweenExercises = justCompletedExercise && !_isLastExercise;
         final restSeconds = _isRestBetweenExercises ? _restBetweenExercisesSeconds : _restBetweenSetsSeconds;
         _startRestTimer(restSeconds);
+
+        // If the entire exercise is done, kick off an async AI check for
+        // next-session progression advice (non-blocking).
+        if (justCompletedExercise) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            _maybeFetchAndSetAiHint();
+          });
+        }
       } else {
         HapticFeedback.lightImpact();
       }
@@ -265,20 +296,30 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
 
     final durationSeconds = _stopwatch.elapsed.inSeconds;
 
-    // Save only exercises that had at least one completed set
-    final updatedExercises = widget.sheet.exercises.map((original) {
-      final modified = _exercises.firstWhere(
-        (e) => e.exercise.id == original.exercise.id,
-        orElse: () => original,
-      );
-      final hadCompletion = modified.sets.any((s) => s.isCompleted);
+    // If the workout structure was modified (added/removed exercises or sets),
+    // ask the user whether to keep the changes in the sheet or revert.
+    List<GymWorkoutExercise> exercisesToSave = _exercises;
+    if (_wasModified) {
+      final keepChanges = await _showSaveChangesDialog();
+      if (keepChanges != null && !keepChanges) {
+        // Revert to original exercises (but keep the workout session data for stats)
+        exercisesToSave = _originalExercises.map((ex) => GymWorkoutExercise(
+          exercise: ex.exercise,
+          sets: ex.sets.map((s) => GymSet(reps: 0, weight: 0.0, isCompleted: false)).toList(),
+        )).toList();
+      }
+    }
+
+    // Save exercises to sheet (only those with completions)
+    final updatedExercises = exercisesToSave.map((current) {
+      final hadCompletion = current.sets.any((s) => s.isCompleted);
       if (hadCompletion) {
         return GymWorkoutExercise(
-          exercise: original.exercise,
-          sets: modified.sets.map((s) => GymSet(reps: s.reps, weight: s.weight, isCompleted: false)).toList(),
+          exercise: current.exercise,
+          sets: current.sets.map((s) => GymSet(reps: s.reps, weight: s.weight, isCompleted: false)).toList(),
         );
       }
-      return original;
+      return current;
     }).toList();
 
     final updatedSheet = GymWorkoutSheet(
@@ -317,7 +358,25 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
     );
     await WorkoutRepository().addWorkout(workout);
 
+    // Save completed session to training history for AI analysis
+    final session = TrainingSession(
+      sheetId: widget.sheet.id,
+      sheetName: widget.sheet.name,
+      completedAt: DateTime.now(),
+      durationSeconds: durationSeconds,
+      exercises: _exercises.map((e) => SessionExerciseData(
+        exerciseId: e.exercise.id,
+        exerciseName: e.exercise.name,
+        muscleGroup: e.exercise.muscleGroup,
+        equipment: e.exercise.equipment,
+        sets: e.sets.map((s) => GymSet(reps: s.reps, weight: s.weight, isCompleted: s.isCompleted)).toList(),
+      )).toList(),
+    );
+    await GymRepository().saveToHistory(session);
+
     if (mounted) {
+      // Show AI-powered next-workout suggestion
+      _showAiPostWorkoutSummary();
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(builder: (context) => WorkoutCompletedScreen(workout: workout)),
       );
@@ -410,22 +469,58 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
       child: Scaffold(
         backgroundColor: AppColors.background,
         appBar: AppBar(
-          backgroundColor: AppColors.background,
-          elevation: 0,
-          leading: IconButton(
-            icon: const Icon(Icons.close, color: AppColors.primary),
-            onPressed: () async {
-              final navigator = Navigator.of(context);
-              final shouldPop = await _onWillPop();
-              if (shouldPop) {
-                navigator.pop();
-              }
-            },
-          ),
-          title: Text(
-            widget.sheet.name.toUpperCase(),
-            style: const TextStyle(fontFamily: 'Anybody', fontWeight: FontWeight.w900, color: AppColors.primaryContainer, fontSize: 16),
-          ),
+        backgroundColor: AppColors.background,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.close, color: AppColors.primary),
+          onPressed: () async {
+            final navigator = Navigator.of(context);
+            final shouldPop = await _onWillPop();
+            if (shouldPop) {
+              navigator.pop();
+            }
+          },
+        ),
+        title: Text(
+          widget.sheet.name.toUpperCase(),
+          style: const TextStyle(fontFamily: 'Anybody', fontWeight: FontWeight.w900, color: AppColors.primaryContainer, fontSize: 16),
+        ),
+        actions: _isRestTimerActive
+            ? null
+            : [
+                if (_wasModified)
+                  IconButton(
+                    icon: const Icon(Icons.undo, color: AppColors.onSurfaceVariant),
+                    tooltip: 'Desfazer alterações',
+                    onPressed: _revertToOriginal,
+                  ),
+                IconButton(
+                  icon: const Icon(Icons.add, color: AppColors.primaryContainer),
+                  tooltip: 'Adicionar exercício',
+                  onPressed: _addExercise,
+                ),
+                PopupMenuButton<String>(
+                  icon: const Icon(Icons.more_vert, color: AppColors.onSurfaceVariant),
+                  tooltip: 'Mais opções',
+                  onSelected: (value) {
+                    if (value == 'remove_exercise') {
+                      _showRemoveExerciseDialog();
+                    } else if (value == 'replace_exercise') {
+                      _showReplaceExercisePicker();
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    const PopupMenuItem(
+                      value: 'remove_exercise',
+                      child: Text('Remover exercício atual'),
+                    ),
+                    const PopupMenuItem(
+                      value: 'replace_exercise',
+                      child: Text('Substituir exercício'),
+                    ),
+                  ],
+                ),
+              ],
         ),
         body: Stack(
           children: [
@@ -442,9 +537,15 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
                       _buildHeaderStat(
                         'TEMPO',
                         elapsedTimeStr,
-                        Icons.timer_outlined,
+                        _isWorkoutPaused ? Icons.pause_circle_filled : Icons.timer_outlined,
                         valueColor: AppColors.primary,
                       ),
+                      if (!_isRestTimerActive)
+                        IconButton(
+                          icon: Icon(_isWorkoutPaused ? Icons.play_arrow : Icons.pause, color: AppColors.onSurfaceVariant, size: 18),
+                          onPressed: _toggleWorkoutPause,
+                          tooltip: _isWorkoutPaused ? 'Retomar treino' : 'Pausar treino',
+                        ),
                       _buildHeaderStat(
                         'SÉRIES',
                         '$completedSetsCount/$totalSetsCount',
@@ -539,6 +640,7 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
                   }),
                 ),
                 const SizedBox(height: 8),
+                if (_currentExerciseIndex + 1 < _exercises.length) _buildNextExercisePreview(),
 
                 // Exercise display (with smooth animated slide and fade switcher)
                 Builder(builder: (context) {
@@ -587,10 +689,440 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
 
             // Full-screen rest timer overlay
             if (_isRestTimerActive) _buildRestOverlay(),
+
+            // AI progression hint banner (shows in rest overlay)
+            if (_currentAiHint != null && _isRestTimerActive)
+              Positioned(
+                top: 100,
+                left: 20,
+                right: 20,
+                child: _buildAiHintBanner(_currentAiHint!),
+              ),
           ],
         ),
       ),
     );
+  }
+
+  void _toggleWorkoutPause() {
+    setState(() {
+      _isWorkoutPaused = !_isWorkoutPaused;
+      if (_isWorkoutPaused) {
+        _stopwatch.stop();
+      } else {
+        _stopwatch.start();
+      }
+    });
+  }
+
+  void _addSet(int exIdx) {
+    setState(() {
+      _wasModified = true;
+      _exercises[exIdx].sets.add(GymSet(reps: 0, weight: 0.0, isCompleted: false));
+    });
+  }
+
+  void _removeSet(int exIdx) {
+    final sets = _exercises[exIdx].sets;
+    if (sets.length <= 1) return;
+    // Don't allow removing sets after the current incomplete one
+    final completedCount = sets.takeWhile((s) => s.isCompleted).length;
+    if (sets.length - 1 > completedCount) {
+      setState(() {
+        _wasModified = true;
+        sets.removeLast();
+      });
+    }
+  }
+
+  void _addExercise() async {
+    final allExercises = GymRepository().getAllExercises();
+    final usedIds = _exercises.map((e) => e.exercise.id).toSet();
+    final available = allExercises.where((e) => !usedIds.contains(e.id)).toList();
+
+    if (available.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Todos os exercícios já foram adicionados.'), backgroundColor: AppColors.primaryContainer),
+      );
+      return;
+    }
+
+    final result = await showModalBottomSheet<GymExercise>(
+      context: context,
+      backgroundColor: AppColors.surfaceContainerHigh,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 8),
+            Expanded(
+              child: ListView.builder(
+                itemCount: available.length,
+                itemBuilder: (_, i) {
+                  final e = available[i];
+                  return ListTile(
+                    title: Text(e.name, style: const TextStyle(color: AppColors.primary)),
+                    subtitle: Text('${e.muscleGroup} • ${e.equipment}', style: TextStyle(color: AppColors.onSurfaceVariant.withValues(alpha: 0.6), fontSize: 12)),
+                    onTap: () => Navigator.pop(ctx, e),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (result != null) {
+      setState(() {
+        _wasModified = true;
+        final newSets = List<GymSet>.generate(3, (i) => GymSet(reps: 10, weight: 0.0, isCompleted: false));
+        _exercises.add(GymWorkoutExercise(exercise: result, sets: newSets));
+      });
+    }
+  }
+
+  void _removeExercise(int exIdx) {
+    setState(() {
+      _wasModified = true;
+      _exercises.removeAt(exIdx);
+      if (_currentExerciseIndex >= _exercises.length) {
+        _currentExerciseIndex = _exercises.length - 1;
+      }
+    });
+  }
+
+  Future<bool?> _showSaveChangesDialog() {
+    return showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surfaceContainerHigh,
+        title: const Text('Salvar Alterações', style: TextStyle(color: AppColors.primary, fontFamily: 'Anybody', fontWeight: FontWeight.bold)),
+        content: const Text(
+          'Você adicionou, removeu ou modificou exercícios. Deseja salvar estas alterações na ficha?',
+          style: TextStyle(color: AppColors.onSurfaceVariant),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('DESCARTAR', style: TextStyle(color: AppColors.onSurfaceVariant)),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primaryContainer,
+              foregroundColor: AppColors.onPrimaryFixed,
+            ),
+            child: const Text('SALVAR', style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showReplaceExercisePicker() async {
+    final allExercises = GymRepository().getAllExercises();
+    final currentEx = _exercises[_currentExerciseIndex];
+    // Filter by same muscle group to keep the replacement meaningful
+    final sameGroup = allExercises.where((e) =>
+        e.id != currentEx.exercise.id &&
+        e.muscleGroup == currentEx.exercise.muscleGroup).toList();
+    // Fallback to all exercises if none in same group
+    final available = sameGroup.isNotEmpty ? sameGroup : allExercises.where((e) => e.id != currentEx.exercise.id).toList();
+
+    if (available.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Nenhum outro exercício disponível.'), backgroundColor: AppColors.primaryContainer),
+      );
+      return;
+    }
+
+    final result = await showModalBottomSheet<GymExercise>(
+      context: context,
+      backgroundColor: AppColors.surfaceContainerHigh,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 8),
+            // AI Suggestion header
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppColors.primaryContainer.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.primaryContainer.withValues(alpha: 0.3)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.auto_awesome, color: AppColors.primaryContainer, size: 18),
+                  const SizedBox(width: 8),
+                  const Expanded(child: Text('Sugestão da IA (mesmo grupo muscular)', style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 12))),
+                  TextButton(
+                    onPressed: () async {
+                      final aiSuggestion = await _aiCoach.getExerciseSubstitution(
+                        originalExercise: currentEx.exercise.name,
+                        muscleGroup: currentEx.exercise.muscleGroup,
+                        equipment: currentEx.exercise.equipment,
+                        difficulty: currentEx.exercise.difficulty,
+                      );
+                      if (aiSuggestion != null && ctx.mounted) {
+                        // Try to find the suggested exercise in available list
+                        final match = available.firstWhere(
+                          (e) => e.name.toLowerCase().contains(aiSuggestion.split('\n').first.toLowerCase()) ||
+                                 aiSuggestion.toLowerCase().contains(e.name.toLowerCase()),
+                          orElse: () => available.first,
+                        );
+                        Navigator.pop(ctx, match);
+                      } else if (ctx.mounted) {
+                        ScaffoldMessenger.of(ctx).showSnackBar(
+                          const SnackBar(content: Text('Não foi possível obter sugestão da IA.'), backgroundColor: Colors.redAccent),
+                        );
+                      }
+                    },
+                    child: const Text('BUSCAR', style: TextStyle(color: AppColors.primaryContainer, fontWeight: FontWeight.bold, fontSize: 12)),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: ListView.builder(
+                itemCount: available.length,
+                itemBuilder: (_, i) {
+                  final e = available[i];
+                  return ListTile(
+                    title: Text(e.name, style: const TextStyle(color: AppColors.primary)),
+                    subtitle: Text('${e.muscleGroup} • ${e.equipment}', style: TextStyle(color: AppColors.onSurfaceVariant.withValues(alpha: 0.6), fontSize: 12)),
+                    onTap: () => Navigator.pop(ctx, e),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (result != null) {
+      setState(() {
+        _wasModified = true;
+        final current = _exercises[_currentExerciseIndex];
+        final newSets = current.sets.asMap().entries.map((entry) {
+          final idx = entry.key;
+          final s = entry.value;
+          if (s.isCompleted) {
+            return GymSet(reps: s.reps, weight: s.weight, isCompleted: true);
+          }
+          final defaultReps = idx < current.sets.length ? current.sets[idx].reps : 10;
+          return GymSet(reps: defaultReps, weight: 0.0, isCompleted: false);
+        }).toList();
+        _exercises[_currentExerciseIndex] = GymWorkoutExercise(exercise: result, sets: newSets);
+      });
+    }
+  }
+
+  void _showRemoveExerciseDialog() {
+    final currentEx = _exercises[_currentExerciseIndex];
+    final canRemove = _exercises.length > 1;
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surfaceContainerHigh,
+        title: const Text('Remover Exercício', style: TextStyle(color: AppColors.primary, fontFamily: 'Anybody', fontWeight: FontWeight.bold)),
+        content: Text(
+          canRemove
+              ? 'Remover "${currentEx.exercise.name}" do treino?'
+              : 'Você precisa ter pelo menos um exercício no treino.',
+          style: const TextStyle(color: AppColors.onSurfaceVariant),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('CANCELAR', style: TextStyle(color: AppColors.onSurfaceVariant)),
+          ),
+          if (canRemove)
+            TextButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                _removeExercise(_currentExerciseIndex);
+              },
+              child: const Text('REMOVER', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Fetches AI-powered progression tips for completed exercises and
+  /// shows them as a consolidated post-workout summary.
+  /// Uses the 9router proxy with Combo-free model.
+  /// Intelligently decides whether to fetch AI progression advice at the
+  /// end of an exercise. Only triggers when progression signals are strong:
+  ///   - All sets completed with the heaviest weight matching or exceeding the last set
+  ///   - All sets hit or exceeded the target rep range top
+  ///   - User completed all sets with increasing or stable weight (no drop-off)
+  ///
+  /// When triggered, the hint appears in the rest overlay as a floating
+  /// "Dica do coach" banner.
+  Future<void> _maybeFetchAndSetAiHint() async {
+    final ex = _exercises[_currentExerciseIndex];
+    final completedSets = ex.sets.where((s) => s.isCompleted).toList();
+    if (completedSets.length < 2) return;
+
+    final targetSet = widget.sheet.exercises[_currentExerciseIndex].sets.firstWhere(
+      (s) => s.isCompleted || true,
+      orElse: () => ex.sets.first,
+    );
+    final targetReps = targetSet.reps;
+    final targetWeight = targetSet.weight;
+
+    // Detect progression signals
+    final heaviest = completedSets.map((s) => s.weight).reduce((a, b) => a > b ? a : b);
+    final avgReps = completedSets.map((s) => s.reps).reduce((a, b) => a + b) / completedSets.length;
+    final lastSet = completedSets.last;
+
+    final bool hitRepsCeiling = avgReps >= targetReps && lastSet.reps >= targetReps;
+    final bool maintainedWeight = !completedSets.skip(1).any((s) => s.weight < heaviest * 0.9);
+    final bool exceededLastSession = targetWeight > 0 && heaviest >= targetWeight;
+
+    // Skip if no progression signal — no need to ping the API every time.
+    if (!hitRepsCeiling && !maintainedWeight && !exceededLastSession) return;
+
+    // Build a focused prompt for this exercise only
+    final buffer = StringBuffer();
+    for (int i = 0; i < completedSets.length; i++) {
+      final s = completedSets[i];
+      buffer.writeln('Série ${i + 1}: ${s.weight.toStringAsFixed(1)}kg x ${s.reps} reps');
+    }
+
+    final prompt = '''
+Você é um personal trainer experiente. O atleta acabou de completar todas as séries de ${ex.exercise.name}.
+Objetivo de reps: $targetReps. Carga base do plano: ${targetWeight.toStringAsFixed(1)}kg.
+
+Dados da sessão atual:
+$buffer
+
+Histórico: ${_aiCoach.getHistoryForExercise(ex.exercise.name)}'
+
+Com base na análise evolutiva (todas as séries, padrão de carga e reps), qual é a melhor recomendação para a PRÓXIMA SESSÃO de ${ex.exercise.name}?
+Seja específico: aumentar apenas a última série, reduzir carga, aumentar todas as séries, ou diminuir repetições?
+Máximo 1 frase prática. Sem emojis.''';
+
+    final advice = await _aiCoach.getRawAdvice(prompt);
+    if (advice != null && advice.isNotEmpty && mounted) {
+      setState(() {
+        _currentAiHint = advice;
+      });
+    }
+  }
+
+  Widget _buildAiHintBanner(String hint) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainerHigh.withValues(alpha: 0.9),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.primaryContainer.withValues(alpha: 0.5)),
+        boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 8, offset: Offset(0, 2))],
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.psychology, color: AppColors.primaryContainer, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              hint,
+              style: const TextStyle(color: AppColors.onSurfaceVariant, fontSize: 13, height: 1.4),
+            ),
+          ),
+          const SizedBox(width: 8),
+          GestureDetector(
+            onTap: () => setState(() => _currentAiHint = null),
+            child: Icon(Icons.close, color: AppColors.onSurfaceVariant.withValues(alpha: 0.5), size: 16),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showAiPostWorkoutSummary() {
+    final completedExercises = _exercises.where((ex) => ex.sets.any((s) => s.isCompleted)).toList();
+    if (completedExercises.isEmpty) return;
+
+    // Build the prompt context from completed sets
+    final buffer = StringBuffer();
+    for (final ex in completedExercises) {
+      final completedSets = ex.sets.where((s) => s.isCompleted).toList();
+      final heaviest = completedSets.map((s) => s.weight).reduce((a, b) => a > b ? a : b);
+      buffer.writeln(
+        '${ex.exercise.name} (${ex.exercise.muscleGroup}, ${ex.exercise.equipment}): '
+        '${completedSets.length} séries, pico ${heaviest.toStringAsFixed(1)}kg x ${_repsAtWeight(completedSets, heaviest)}, '
+        'última ${completedSets.last.weight.toStringAsFixed(1)}kg x ${completedSets.last.reps} reps.',
+      );
+    }
+
+    final prompt = '''
+Você é um personal trainer experiente de 12 anos. Este usuário acabou de finalizar um treino de academia. Analise os dados abaixo e forneça uma dica específica de progressão para ele aplicar no próximo treino. Seja direto (máximo 2 frases), sem emojis, sem markdown.
+
+Resultados do treino de hoje:
+${buffer.toString()}
+
+Dica de progressão:''';
+
+    // Make the API call asynchronously (won't block the navigation)
+    _aiCoach.getRawAdvice(prompt).then((advice) {
+      if (advice != null && advice.isNotEmpty && mounted) {
+        showDialog(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            backgroundColor: AppColors.surfaceContainerHigh,
+            title: const Row(
+              children: [
+                Icon(Icons.psychology, color: AppColors.primaryContainer, size: 22),
+                SizedBox(width: 8),
+                Text('Dica do seu coach', style: TextStyle(color: AppColors.primary, fontFamily: 'Anybody', fontWeight: FontWeight.bold)),
+              ],
+            ),
+            content: Text(advice, style: const TextStyle(color: AppColors.onSurfaceVariant, fontSize: 14, height: 1.4)),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('OK', style: TextStyle(color: AppColors.primaryContainer, fontWeight: FontWeight.bold)),
+              ),
+            ],
+          ),
+        );
+      }
+    });
+  }
+
+  void _revertToOriginal() {
+    setState(() {
+      _exercises.clear();
+      _exercises.addAll(_originalExercises.map((ex) => GymWorkoutExercise(
+        exercise: ex.exercise,
+        sets: ex.sets.map((s) => GymSet(reps: 0, weight: 0.0, isCompleted: false)).toList(),
+      )));
+      _wasModified = false;
+      _currentExerciseIndex = 0;
+    });
+  }
+
+  int _repsAtWeight(List<GymSet> sets, double weight) {
+    for (final s in sets) {
+      if ((s.weight - weight).abs() < 0.05) return s.reps;
+    }
+    return sets.last.reps;
   }
 
   Widget _buildExerciseCard(GymWorkoutExercise ex, int exIdx) {
@@ -661,6 +1193,23 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
                 ),
+                // Add/remove set buttons (only when not resting and exercise not complete)
+                if (!_isRestTimerActive) ...[
+                  IconButton(
+                    icon: const Icon(Icons.remove_circle_outline, color: AppColors.onSurfaceVariant, size: 20),
+                    onPressed: ex.sets.length > 1 ? () => _removeSet(exIdx) : null,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                    tooltip: 'Remover série',
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.add_circle_outline, color: AppColors.primaryContainer, size: 20),
+                    onPressed: () => _addSet(exIdx),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                    tooltip: 'Adicionar série',
+                  ),
+                ],
               ],
             ),
             const SizedBox(height: 16),
@@ -1199,6 +1748,82 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
     );
   }
 
+  Widget _buildNextExercisePreview() {
+    final next = _exercises[_currentExerciseIndex + 1];
+    final last = _getLastCompletionForExercise(next.exercise.name);
+    String? lastWeight;
+    String? lastReps;
+    if (last != null) {
+      final weights = last['weights'] as List<dynamic>? ?? [];
+      final reps = last['repsPerSet'] as List<dynamic>? ?? [];
+      if (weights.isNotEmpty) lastWeight = weights.first.toString();
+      if (reps.isNotEmpty) lastReps = reps.first.toString();
+    }
+    final setLabel = next.sets.length == 1 ? '1 série' : '${next.sets.length} séries';
+    String? firstSetWeight;
+    if (next.sets.isNotEmpty && next.sets.first.weight > 0) {
+      final w = next.sets.first.weight;
+      firstSetWeight = w == w.roundToDouble() ? w.toInt().toString() : w.toStringAsFixed(1);
+    }
+    final subtitle = <String>[];
+    if (lastWeight != null || lastReps != null) subtitle.add('Último: ${lastWeight ?? '-'} kg • ${lastReps ?? '-'} reps');
+    subtitle.add(setLabel);
+    if (firstSetWeight != null) subtitle.add('$firstSetWeight kg');
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainer.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.outlineVariant.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.fitness_center_outlined, size: 18, color: AppColors.onSurfaceVariant),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Próximo: ${next.exercise.name.toUpperCase()}', style: const TextStyle(color: AppColors.onSurfaceVariant, fontSize: 13, fontWeight: FontWeight.w700, fontFamily: 'Anybody')),
+                if (subtitle.isNotEmpty)
+                  Text(subtitle.join(' • '), style: TextStyle(color: AppColors.onSurfaceVariant.withValues(alpha: 0.7), fontSize: 11, fontWeight: FontWeight.w600)),
+              ],
+            ),
+          ),
+          Container(width: 8, height: 8, decoration: BoxDecoration(color: AppColors.primaryContainer.withValues(alpha: 0.7), shape: BoxShape.circle)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNextExerciseLastSetHint() {
+    final next = _exercises[_currentExerciseIndex + 1];
+    final setLabel = next.sets.length == 1 ? '1 série' : '${next.sets.length} séries';
+    String? firstSetWeight;
+    if (next.sets.isNotEmpty && next.sets.first.weight > 0) {
+      final w = next.sets.first.weight;
+      firstSetWeight = w == w.roundToDouble() ? w.toInt().toString() : w.toStringAsFixed(1);
+    }
+    final lines = <String>[setLabel];
+    if (firstSetWeight != null) lines.add('${firstSetWeight}kg');
+    return Container(
+      margin: const EdgeInsets.only(top: 6, bottom: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: AppColors.primaryContainer.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.outlineVariant.withValues(alpha: 0.2)),
+      ),
+      child: Text(
+        lines.join(' • '),
+        style: TextStyle(color: AppColors.primaryContainer, fontSize: 11, fontWeight: FontWeight.w700),
+        textAlign: TextAlign.center,
+      ),
+    );
+  }
+
   Widget _buildRestOverlay() {
     final timerMin = _restSecondsRemaining ~/ 60;
     final timerSec = _restSecondsRemaining % 60;
@@ -1226,7 +1851,7 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
             ),
             const SizedBox(height: 4),
             Text(
-              _exercises[_currentExerciseIndex].exercise.name.toUpperCase(),
+              _isRestBetweenExercises ? _exercises[_currentExerciseIndex + 1].exercise.name.toUpperCase() : 'PRÓXIMA SÉRIE',
               style: const TextStyle(
                 color: AppColors.onSurfaceVariant,
                 fontSize: 16,
@@ -1234,6 +1859,7 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
               ),
               textAlign: TextAlign.center,
             ),
+            if (_isRestBetweenExercises) _buildNextExerciseLastSetHint(),
             const SizedBox(height: 48),
             // Large circular timer
             SizedBox(

@@ -1,10 +1,9 @@
-import 'dart:convert';
-import 'dart:io';
-import 'package:path_provider/path_provider.dart';
+// ignore_for_file: deprecated_member_use
 import '../models/workout.dart';
 import '../models/activity_modality.dart';
 import 'workout_repository.dart';
 import 'daily_challenge_repository.dart';
+import '../services/appwrite_service.dart';
 
 class LevelInfo {
   final int level;
@@ -30,40 +29,50 @@ class ProfileRepository {
   String _name = 'Alex Rivera';
   String? _selectedTitle;
 
+  static const String _collection = 'profile';
+  static const String _docId = 'default';
+
   String get name => _name;
   String? get selectedTitle => _selectedTitle;
 
-  Future<File> _getFile() async {
-    final directory = await getApplicationDocumentsDirectory();
-    return File('${directory.path}/profile.json');
-  }
-
   Future<void> load() async {
-    final file = await _getFile();
-    if (await file.exists()) {
-      final content = await file.readAsString();
-      final data = jsonDecode(content) as Map<String, dynamic>;
-      _name = data['name'] ?? 'Alex Rivera';
-      _selectedTitle = data['selectedTitle'];
+    try {
+      final doc = await AppwriteService.database.getDocument(
+        databaseId: AppwriteService.databaseId,
+        collectionId: _collection,
+        documentId: _docId,
+      );
+      _name = doc.data['name'] ?? 'Alex Rivera';
+      _selectedTitle = doc.data['selectedTitle'];
+    } catch (_) {
+      // Document doesn't exist yet or offline: keep defaults.
     }
   }
 
   Future<void> setName(String newName) async {
     _name = newName;
-    final file = await _getFile();
-    await file.writeAsString(jsonEncode({
-      'name': _name,
-      'selectedTitle': _selectedTitle,
-    }));
+    await _persist();
   }
 
   Future<void> setSelectedTitle(String? newTitle) async {
     _selectedTitle = newTitle;
-    final file = await _getFile();
-    await file.writeAsString(jsonEncode({
-      'name': _name,
-      'selectedTitle': _selectedTitle,
-    }));
+    await _persist();
+  }
+
+  Future<void> _persist() async {
+    try {
+      await AppwriteService.database.upsertDocument(
+        databaseId: AppwriteService.databaseId,
+        collectionId: _collection,
+        documentId: _docId,
+        data: {
+          'name': _name,
+          'selectedTitle': _selectedTitle,
+        },
+      );
+    } catch (_) {
+      // Offline: value stays in memory for the session.
+    }
   }
 
   // --- XP & Level System ---

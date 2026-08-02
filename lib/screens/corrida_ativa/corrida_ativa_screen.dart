@@ -1018,6 +1018,63 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
     );
   }
 
+  String _formatIntervalLabel(WorkoutInterval interval, ActivityModality modality) {
+    final isRun = interval.type == ActivityType.run;
+    if (modality == ActivityModality.plank) {
+      return isRun ? 'Prancha' : 'Descanso';
+    } else if (modality == ActivityModality.stationaryBike) {
+      return isRun ? 'Pedalada Forte' : 'Pedalada Leve';
+    } else if (modality == ActivityModality.walk) {
+      return isRun ? 'Caminhada Rápida' : 'Caminhada';
+    } else if (modality == ActivityModality.jumpRope) {
+      return isRun ? 'Salto de Corda' : 'Descanso';
+    } else if (modality == ActivityModality.pushUp) {
+      return isRun ? 'Flexões' : 'Descanso';
+    } else {
+      return isRun ? 'Corrida' : 'Caminhada / Trote';
+    }
+  }
+
+  String _formatIntervalValue(WorkoutInterval interval) {
+    if (interval.repetitions != null) return '${interval.repetitions} reps';
+    if (interval.durationSeconds != null) return '${(interval.durationSeconds! ~/ 60)}:${(interval.durationSeconds! % 60).toString().padLeft(2, '0')} min';
+    if (interval.distanceKm != null) return '${interval.distanceKm!.toStringAsFixed(2)} km';
+    return '';
+  }
+
+  Widget _buildNextUpPreview(ActivityModality modality) {
+    if (_currentIntervalIndex + 1 >= _activeIntervals.length) return const SizedBox.shrink();
+    final next = _activeIntervals[_currentIntervalIndex + 1];
+    final label = _formatIntervalLabel(next, modality);
+    final value = _formatIntervalValue(next);
+    return Container(
+      margin: const EdgeInsets.only(top: 18),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainer.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.outlineVariant.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.timer_outlined, size: 18, color: AppColors.onSurfaceVariant),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Próximo: $label • $value',
+              style: const TextStyle(color: AppColors.onSurfaceVariant, fontSize: 14, fontWeight: FontWeight.w600, fontFamily: 'Anybody'),
+            ),
+          ),
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: AppColors.primaryContainer.withValues(alpha: 0.7), shape: BoxShape.circle),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final currentInterval = _activeIntervals[_currentIntervalIndex];
@@ -1199,12 +1256,12 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
                       workoutTypeText,
                       style: TextStyle(
                         color: isRunning ? AppColors.primaryContainer : AppColors.onSurfaceVariant, 
-                        fontSize: 36, 
+                        fontSize: 32, 
                         fontWeight: FontWeight.bold, 
                         fontFamily: 'Anybody'
                       )
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
                     // Display repetitions count, timer, or distance
                     if (currentInterval.repetitions != null) ...[
                       Text('${currentInterval.repetitions} reps', style: const TextStyle(color: AppColors.primaryContainer, fontSize: 64, fontWeight: FontWeight.bold, fontFamily: 'JetBrains Mono')),
@@ -1232,6 +1289,7 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
                     ),
                     ),
 
+              _buildNextUpPreview(widget.modality),
               WorkoutControls(
                 isPaused: _isPaused,
                 onTogglePause: _togglePause,
@@ -1250,14 +1308,14 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisAlignment: MainAxisAlignment.start,
                       children: [
                         Text(
                           _formatDuration(_totalTime),
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
+                            fontSize: 22,
+                            fontWeight: FontWeight.normal,
                             fontFamily: 'JetBrains Mono',
                           ),
                         ),
@@ -1265,7 +1323,7 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
                           ' / ${_formatDuration(_totalPlannedTime)}',
                           style: TextStyle(
                             color: Colors.white.withValues(alpha: 0.5),
-                            fontSize: 18,
+                            fontSize: 22,
                             fontFamily: 'JetBrains Mono',
                           ),
                         ),
@@ -1316,8 +1374,8 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
                     Text(
                       'INTERVALO ${_currentIntervalIndex + 1} / ${_activeIntervals.length}',
                       style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.4),
-                        fontSize: 14,
+                        color: AppColors.onSurfaceVariant,
+                        fontSize: 16,
                         fontFamily: 'JetBrains Mono',
                         fontWeight: FontWeight.bold,
                       ),

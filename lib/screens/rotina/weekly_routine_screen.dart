@@ -178,9 +178,10 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
         intervals = [WorkoutInterval(type: ActivityType.run, durationSeconds: seconds)];
       }
 
-      final stretched = await CorridaAtivaScreen.showPreWorkoutDialog(context, title, intervals, modality);
-      if (stretched == null || !context.mounted) return;
-      Navigator.of(context).push(
+      final navContext = context;
+      final stretched = await CorridaAtivaScreen.showPreWorkoutDialog(navContext, title, intervals, modality);
+      if (stretched == null || !navContext.mounted) return;
+      Navigator.of(navContext).push(
         MaterialPageRoute(
           builder: (context) => CorridaAtivaScreen(
             title: title,
@@ -293,7 +294,7 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
                         ),
                         const SizedBox(height: 8),
                         DropdownButtonFormField<String>(
-                          value: selectedSheetId,
+                          initialValue: selectedSheetId,
                           dropdownColor: AppColors.surfaceContainerHigh,
                           decoration: const InputDecoration(
                             enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppColors.outlineVariant)),
@@ -323,7 +324,7 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
                       ),
                       const SizedBox(height: 8),
                       DropdownButtonFormField<String>(
-                        value: cardioType,
+                        initialValue: cardioType,
                         dropdownColor: AppColors.surfaceContainerHigh,
                         decoration: const InputDecoration(
                           enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppColors.outlineVariant)),
@@ -356,7 +357,7 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
                       ),
                       const SizedBox(height: 8),
                       DropdownButtonFormField<String?>(
-                        value: selectedPlanTitle,
+                        initialValue: selectedPlanTitle,
                         dropdownColor: AppColors.surfaceContainerHigh,
                         decoration: const InputDecoration(
                           hintText: 'Nenhum (configurar manual)',
@@ -398,7 +399,7 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
                               ),
                               const SizedBox(height: 8),
                               DropdownButtonFormField<int>(
-                                value: selectedWeekIndex,
+                                initialValue: selectedWeekIndex,
                                 dropdownColor: AppColors.surfaceContainerHigh,
                                 decoration: const InputDecoration(
                                   enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppColors.outlineVariant)),
@@ -424,7 +425,7 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
                               ),
                               const SizedBox(height: 8),
                               DropdownButtonFormField<int>(
-                                value: selectedSessionIndex,
+                                initialValue: selectedSessionIndex,
                                 dropdownColor: AppColors.surfaceContainerHigh,
                                 decoration: const InputDecoration(
                                   enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppColors.outlineVariant)),
