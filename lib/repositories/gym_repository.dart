@@ -350,6 +350,7 @@ class GymRepository {
   Future<void> loadAll() async {
     await loadCustomExercises();
     await loadSheets();
+    await loadHistory();
   }
 
   Future<void> loadSheets() async {
