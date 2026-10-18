@@ -1,10 +1,8 @@
-// ignore_for_file: deprecated_member_use
-import 'dart:convert';
-import 'package:appwrite/appwrite.dart';
-import 'package:appwrite/models.dart';
 import '../models/workout.dart';
 import '../models/activity_modality.dart';
-import '../services/appwrite_service.dart';
+import '../models/training_plan.dart';
+import '../services/cloud_sync_service.dart';
+import '../services/local_storage_service.dart';
 
 class WorkoutRepository {
   static final WorkoutRepository _instance = WorkoutRepository._internal();
@@ -12,131 +10,147 @@ class WorkoutRepository {
   WorkoutRepository._internal();
 
   final List<Workout> _workouts = [];
-  final Map<String, Workout> _byDocId = {};
-
-  static const String _collection = 'workouts';
 
   List<Workout> get workouts => List.unmodifiable(_workouts);
 
   Future<void> loadWorkouts() async {
-    try {
-      final res = await AppwriteService.database.listDocuments(
-        databaseId: AppwriteService.databaseId,
-        collectionId: _collection,
-        queries: [Query.orderDesc('date')],
-      );
-      _workouts.clear();
-      _byDocId.clear();
-      for (final doc in res.documents) {
-        final workout = _workoutFromDoc(doc);
-        _workouts.add(workout);
-        _byDocId[doc.$id] = workout;
+    final local = LocalStorageService();
+    await local.initialize();
+    final value = local.read('workouts');
+    _workouts.clear();
+    if (value is List) {
+      for (final item in value) {
+        if (item is Map) {
+          _workouts.add(Workout.fromJson(Map<String, dynamic>.from(item)));
+        }
       }
-    } catch (_) {
-      // Offline: keep current in-memory state.
+      _workouts.sort((a, b) => b.date.compareTo(a.date));
+    } else {
+      await _persist(markDirty: false);
     }
   }
 
   Future<void> addWorkout(Workout workout) async {
     _workouts.insert(0, workout);
-    try {
-      final doc = await AppwriteService.database.createDocument(
-        databaseId: AppwriteService.databaseId,
-        collectionId: _collection,
-        documentId: ID.unique(),
-        data: _workoutToData(workout),
-      );
-      _byDocId[doc.$id] = workout;
-    } catch (_) {
-      // Offline: keep in-memory so the session stays usable.
+    await _persist();
+  }
+
+  Workout? findPlanSessionCompletion({
+    required String planTitle,
+    required String title,
+    required ActivityModality modality,
+  }) {
+    for (final workout in _workouts) {
+      if (_matchesPlanSession(
+        workout,
+        planTitle: planTitle,
+        title: title,
+        modality: modality,
+      )) {
+        return workout;
+      }
     }
+    return null;
+  }
+
+  bool isPlanSessionCompleted({
+    required String planTitle,
+    required String title,
+    required ActivityModality modality,
+  }) =>
+      findPlanSessionCompletion(
+        planTitle: planTitle,
+        title: title,
+        modality: modality,
+      ) !=
+      null;
+
+  bool _matchesPlanSession(
+    Workout workout, {
+    required String planTitle,
+    required String title,
+    required ActivityModality modality,
+  }) {
+    if (workout.title != title) return false;
+    if (workout.planTitle != null) return workout.planTitle == planTitle;
+    // O histórico antigo não identificava o plano; o plano de esteira usava
+    // a modalidade corrida nas versões anteriores.
+    return workout.modality == modality ||
+        (modality == ActivityModality.treadmill &&
+            workout.modality == ActivityModality.run);
+  }
+
+  /// Registra apenas a realização informada pelo usuário, sem inventar tempo,
+  /// distância, GPS ou intervalos concluídos. Retorna false se já houver registro.
+  Future<bool> completePlanSessionManually({
+    required String title,
+    required ActivityModality modality,
+    String? planTitle,
+  }) async {
+    if (planTitle == null
+        ? _workouts.any(
+            (workout) => workout.title == title && workout.planTitle == null,
+          )
+        : isPlanSessionCompleted(
+            planTitle: planTitle,
+            title: title,
+            modality: modality,
+          )) {
+      return false;
+    }
+    _workouts.insert(
+      0,
+      Workout(
+        title: title,
+        date: DateTime.now(),
+        totalSeconds: 0,
+        path: const [],
+        modality: modality,
+        planTitle: planTitle,
+        completedManually: true,
+      ),
+    );
+    await _persist();
+    return true;
+  }
+
+  /// Apaga somente as sessões do plano, preservando atividades livres.
+  Future<void> removeWorkoutsForPlan(TrainingPlan plan) async {
+    final sessions = <(String, ActivityModality)>{
+      for (final week in plan.weeks)
+        for (final session in week.workouts)
+          ('Semana ${week.weekNumber} - ${session.title}', session.modality),
+    };
+    _workouts.removeWhere((workout) {
+      if (workout.planTitle != null) return workout.planTitle == plan.title;
+      return sessions.any(
+        (session) => _matchesPlanSession(
+          workout,
+          planTitle: plan.title,
+          title: session.$1,
+          modality: session.$2,
+        ),
+      );
+    });
+    await _persist();
   }
 
   Future<void> removeWorkoutsByTitlePrefix(String prefix) async {
-    final toRemove = _byDocId.entries
-        .where((e) => e.value.title.startsWith(prefix))
-        .toList();
     _workouts.removeWhere((w) => w.title.startsWith(prefix));
-    for (final entry in toRemove) {
-      _byDocId.remove(entry.key);
-      try {
-        await AppwriteService.database.deleteDocument(
-          databaseId: AppwriteService.databaseId,
-          collectionId: _collection,
-          documentId: entry.key,
-        );
-      } catch (_) {}
-    }
+    await _persist();
   }
 
   Future<void> clearAllWorkouts() async {
     _workouts.clear();
-    _byDocId.clear();
-    try {
-      final res = await AppwriteService.database.listDocuments(
-        databaseId: AppwriteService.databaseId,
-        collectionId: _collection,
-        queries: [Query.limit(5000)],
-      );
-      for (final doc in res.documents) {
-        await AppwriteService.database.deleteDocument(
-          databaseId: AppwriteService.databaseId,
-          collectionId: _collection,
-          documentId: doc.$id,
-        );
-      }
-    } catch (_) {}
+    await _persist();
   }
 
-  Map<String, dynamic> _workoutToData(Workout w) => {
-        'title': w.title,
-        'date': w.date.toIso8601String(),
-        'totalSeconds': w.totalSeconds,
-        'intervalsCompleted': w.intervalsCompleted,
-        'totalIntervals': w.totalIntervals,
-        'distance': w.distance,
-        'path': jsonEncode(w.path),
-        'splits': jsonEncode(w.splits),
-        'modality': w.modality.name,
-        'gymExerciseNames':
-            w.gymExerciseNames != null ? jsonEncode(w.gymExerciseNames) : null,
-        'gymExerciseDetails': w.gymExerciseDetails != null
-            ? jsonEncode(w.gymExerciseDetails)
-            : null,
-      };
-
-  Workout _workoutFromDoc(Document doc) {
-    final d = doc.data;
-    final path = d['path'] != null
-        ? (jsonDecode(d['path']) as List)
-            .map((e) => Map<String, double>.from(e as Map))
-            .toList()
-        : const <Map<String, double>>[];
-    final splits = d['splits'] != null
-        ? (jsonDecode(d['splits']) as List).map((e) => (e as num).toDouble()).toList()
-        : const <double>[];
-    return Workout(
-      title: d['title'],
-      date: DateTime.parse(d['date']),
-      totalSeconds: d['totalSeconds'],
-      intervalsCompleted: d['intervalsCompleted'],
-      totalIntervals: d['totalIntervals'],
-      distance: d['distance']?.toDouble(),
-      path: path,
-      splits: splits,
-      modality: d['modality'] != null
-          ? ActivityModality.values.firstWhere(
-              (e) => e.name == d['modality'],
-              orElse: () => ActivityModality.run,
-            )
-          : ActivityModality.run,
-      gymExerciseNames: d['gymExerciseNames'] != null
-          ? (jsonDecode(d['gymExerciseNames']) as List).cast<String>()
-          : null,
-      gymExerciseDetails: d['gymExerciseDetails'] != null
-          ? (jsonDecode(d['gymExerciseDetails']) as List)
-              .cast<Map<String, dynamic>>()
-          : null,
+  Future<void> _persist({bool markDirty = true}) async {
+    await LocalStorageService().write(
+      'workouts',
+      _workouts.map((workout) => workout.toJson()).toList(),
+      markDirty: markDirty,
     );
+    if (markDirty) CloudSyncService().scheduleSync();
   }
 }

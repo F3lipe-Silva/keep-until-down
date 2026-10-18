@@ -27,7 +27,7 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
     'Quarta-feira',
     'Quinta-feira',
     'Sexta-feira',
-    'Sábado'
+    'Sábado',
   ];
 
   final List<String> _weekdayAbbr = [
@@ -37,7 +37,7 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
     'QUA',
     'QUI',
     'SEX',
-    'SAB'
+    'SAB',
   ];
 
   @override
@@ -58,14 +58,18 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
   }
 
   Color _getTypeColor(String type, String? cardioType) {
-    if (type == 'rest') return AppColors.onSurfaceVariant.withValues(alpha: 0.6);
+    if (type == 'rest') {
+      return AppColors.onSurfaceVariant.withValues(alpha: 0.6);
+    }
     if (type == 'gym') return AppColors.primaryContainer; // Neon green
     if (type == 'custom') return const Color(0xFFFFD600); // Yellow/Gold
-    
+
     // Cardio type colors
     switch (cardioType) {
       case 'run':
         return const Color(0xFF00E5FF); // Cyan
+      case 'treadmill':
+        return AppColors.primaryContainer;
       case 'walk':
         return const Color(0xFF00E676); // Lime Green
       case 'bike':
@@ -89,6 +93,8 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
     switch (cardioType) {
       case 'run':
         return Icons.directions_run;
+      case 'treadmill':
+        return Icons.speed;
       case 'walk':
         return Icons.directions_walk;
       case 'bike':
@@ -112,6 +118,8 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
     switch (cardioType) {
       case 'run':
         return 'Corrida';
+      case 'treadmill':
+        return 'Esteira';
       case 'walk':
         return 'Caminhada';
       case 'bike':
@@ -150,11 +158,13 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
         return;
       }
 
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (context) => ActiveGymScreen(sheet: selectedSheet!),
-        ),
-      ).then((_) => _loadData());
+      Navigator.of(context)
+          .push(
+            MaterialPageRoute(
+              builder: (context) => ActiveGymScreen(sheet: selectedSheet!),
+            ),
+          )
+          .then((_) => _loadData());
     } else if (day.type == 'cardio') {
       ActivityModality modality = cardioTypeToModality(day.cardioType);
       String title = day.title;
@@ -164,7 +174,11 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
       // Try to use a linked training plan
       final planInfo = findPlanByTitle(day.planTitle);
       final session = (planInfo != null)
-          ? findSessionInPlan(planInfo.plan, day.planWeekIndex, day.planSessionIndex)
+          ? findSessionInPlan(
+              planInfo.plan,
+              day.planWeekIndex,
+              day.planSessionIndex,
+            )
           : null;
 
       if (session != null) {
@@ -172,31 +186,43 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
         intervals = session.intervals;
         modality = session.modality;
       } else if (day.targetKm != null && day.targetKm! > 0) {
-        intervals = [WorkoutInterval(type: ActivityType.run, distanceKm: day.targetKm)];
+        intervals = [
+          WorkoutInterval(type: ActivityType.run, distanceKm: day.targetKm),
+        ];
       } else {
         int seconds = (day.targetMinutes ?? 30) * 60;
-        intervals = [WorkoutInterval(type: ActivityType.run, durationSeconds: seconds)];
+        intervals = [
+          WorkoutInterval(type: ActivityType.run, durationSeconds: seconds),
+        ];
       }
 
       final navContext = context;
-      final stretched = await CorridaAtivaScreen.showPreWorkoutDialog(navContext, title, intervals, modality);
+      final stretched = await CorridaAtivaScreen.showPreWorkoutDialog(
+        navContext,
+        title,
+        intervals,
+        modality,
+      );
       if (stretched == null || !navContext.mounted) return;
-      Navigator.of(navContext).push(
-        MaterialPageRoute(
-          builder: (context) => CorridaAtivaScreen(
-            title: title,
-            modality: modality,
-            intervals: stretched,
-            askStretching: false,
-          ),
-        ),
-      ).then((_) => _loadData());
+      Navigator.of(navContext)
+          .push(
+            MaterialPageRoute(
+              builder: (context) => CorridaAtivaScreen(
+                title: title,
+                planTitle: session != null ? planInfo?.plan.title : null,
+                modality: modality,
+                intervals: stretched,
+                askStretching: false,
+              ),
+            ),
+          )
+          .then((_) => _loadData());
     }
   }
 
   void _openEditDialog(WeeklyRoutineDay day) {
     final sheets = GymRepository().sheets;
-    
+
     // Form variables
     String type = day.type;
     String? selectedSheetId = day.gymSheetId;
@@ -207,11 +233,15 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
     String? selectedPlanTitle = day.planTitle;
     int? selectedWeekIndex = day.planWeekIndex;
     int? selectedSessionIndex = day.planSessionIndex;
-    final minutesController = TextEditingController(text: (day.targetMinutes ?? 30).toString());
-    final kmController = TextEditingController(text: (day.targetKm ?? 5.0).toString());
+    final minutesController = TextEditingController(
+      text: (day.targetMinutes ?? 30).toString(),
+    );
+    final kmController = TextEditingController(
+      text: (day.targetKm ?? 5.0).toString(),
+    );
     final titleController = TextEditingController(text: day.title);
     final notesController = TextEditingController(text: day.notes ?? '');
-    
+
     bool isDistanceMode = day.targetKm != null && day.targetKm! > 0;
 
     showModalBottomSheet(
@@ -219,13 +249,15 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
       isScrollControlled: true,
       backgroundColor: AppColors.surfaceContainerHigh,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (ctx) {
         return StatefulBuilder(
           builder: (BuildContext context, StateSetter setModalState) {
-            final double keyboardHeight = MediaQuery.of(context).viewInsets.bottom;
-            
+            final double keyboardHeight = MediaQuery.of(
+              context,
+            ).viewInsets.bottom;
+
             return Container(
               padding: EdgeInsets.fromLTRB(24, 16, 24, 24 + keyboardHeight),
               child: SingleChildScrollView(
@@ -239,7 +271,9 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
                         height: 4,
                         margin: const EdgeInsets.only(bottom: 16),
                         decoration: BoxDecoration(
-                          color: AppColors.outlineVariant.withValues(alpha: 0.3),
+                          color: AppColors.outlineVariant.withValues(
+                            alpha: 0.3,
+                          ),
                           borderRadius: BorderRadius.circular(2),
                         ),
                       ),
@@ -254,20 +288,60 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
                       ),
                     ),
                     const SizedBox(height: 20),
-                    
+
                     // Type selector
                     const Text(
                       'TIPO DE ATIVIDADE',
-                      style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        color: AppColors.onSurfaceVariant,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        _buildTypeOption(setModalState, 'Descanso', 'rest', type, Icons.hotel, () { type = 'rest'; }),
-                        _buildTypeOption(setModalState, 'Academia', 'gym', type, Icons.fitness_center, () { type = 'gym'; }),
-                        _buildTypeOption(setModalState, 'Cardio', 'cardio', type, Icons.speed, () { type = 'cardio'; }),
-                        _buildTypeOption(setModalState, 'Outro', 'custom', type, Icons.dashboard_customize, () { type = 'custom'; }),
+                        _buildTypeOption(
+                          setModalState,
+                          'Descanso',
+                          'rest',
+                          type,
+                          Icons.hotel,
+                          () {
+                            type = 'rest';
+                          },
+                        ),
+                        _buildTypeOption(
+                          setModalState,
+                          'Academia',
+                          'gym',
+                          type,
+                          Icons.fitness_center,
+                          () {
+                            type = 'gym';
+                          },
+                        ),
+                        _buildTypeOption(
+                          setModalState,
+                          'Cardio',
+                          'cardio',
+                          type,
+                          Icons.speed,
+                          () {
+                            type = 'cardio';
+                          },
+                        ),
+                        _buildTypeOption(
+                          setModalState,
+                          'Outro',
+                          'custom',
+                          type,
+                          Icons.dashboard_customize,
+                          () {
+                            type = 'custom';
+                          },
+                        ),
                       ],
                     ),
                     const SizedBox(height: 20),
@@ -280,24 +354,42 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
                           decoration: BoxDecoration(
                             color: Colors.redAccent.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: Colors.redAccent.withValues(alpha: 0.3)),
+                            border: Border.all(
+                              color: Colors.redAccent.withValues(alpha: 0.3),
+                            ),
                           ),
                           child: const Text(
                             'Nenhuma ficha de academia encontrada. Crie uma na aba Academia primeiro!',
-                            style: TextStyle(color: Colors.redAccent, fontSize: 12),
+                            style: TextStyle(
+                              color: Colors.redAccent,
+                              fontSize: 12,
+                            ),
                           ),
                         ),
                       ] else ...[
                         const Text(
                           'SELECIONE A FICHA',
-                          style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.bold),
+                          style: TextStyle(
+                            color: AppColors.onSurfaceVariant,
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                         const SizedBox(height: 8),
                         DropdownButtonFormField<String>(
+                          borderRadius: BorderRadius.circular(20),
+                          menuMaxHeight: 340,
                           initialValue: selectedSheetId,
                           dropdownColor: AppColors.surfaceContainerHigh,
                           decoration: const InputDecoration(
-                            enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppColors.outlineVariant)),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.all(
+                                Radius.circular(16),
+                              ),
+                              borderSide: BorderSide(
+                                color: AppColors.outlineVariant,
+                              ),
+                            ),
                           ),
                           style: const TextStyle(color: AppColors.primary),
                           items: sheets.map((sheet) {
@@ -320,27 +412,63 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
                     if (type == 'cardio') ...[
                       const Text(
                         'MODALIDADE DE CARDIO',
-                        style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                          color: AppColors.onSurfaceVariant,
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       const SizedBox(height: 8),
                       DropdownButtonFormField<String>(
+                        borderRadius: BorderRadius.circular(20),
+                        menuMaxHeight: 340,
                         initialValue: cardioType,
                         dropdownColor: AppColors.surfaceContainerHigh,
                         decoration: const InputDecoration(
-                          enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppColors.outlineVariant)),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.all(Radius.circular(16)),
+                            borderSide: BorderSide(
+                              color: AppColors.outlineVariant,
+                            ),
+                          ),
                         ),
                         style: const TextStyle(color: AppColors.primary),
                         items: const [
-                          DropdownMenuItem(value: 'run', child: Text('Corrida')),
-                          DropdownMenuItem(value: 'walk', child: Text('Caminhada')),
-                          DropdownMenuItem(value: 'bike', child: Text('Bicicleta/Ergométrica')),
-                          DropdownMenuItem(value: 'plank', child: Text('Prancha')),
-                          DropdownMenuItem(value: 'jumprope', child: Text('Pular Corda')),
-                          DropdownMenuItem(value: 'pushup', child: Text('Flexões/Calistenia')),
+                          DropdownMenuItem(
+                            value: 'run',
+                            child: Text('Corrida'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'treadmill',
+                            child: Text('Esteira'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'walk',
+                            child: Text('Caminhada'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'bike',
+                            child: Text('Bicicleta/Ergométrica'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'plank',
+                            child: Text('Prancha'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'jumprope',
+                            child: Text('Pular Corda'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'pushup',
+                            child: Text('Flexões/Calistenia'),
+                          ),
                         ],
                         onChanged: (val) {
                           setModalState(() {
                             cardioType = val ?? 'run';
+                            if (cardioType == 'treadmill') {
+                              isDistanceMode = false;
+                            }
                             // Reset plan selection when modality changes
                             selectedPlanTitle = null;
                             selectedWeekIndex = null;
@@ -353,20 +481,36 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
                       // Training Plan selection
                       const Text(
                         'VINCULAR PLANO DE TREINO (OPCIONAL)',
-                        style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                          color: AppColors.onSurfaceVariant,
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       const SizedBox(height: 8),
                       DropdownButtonFormField<String?>(
+                        borderRadius: BorderRadius.circular(20),
+                        menuMaxHeight: 340,
                         initialValue: selectedPlanTitle,
                         dropdownColor: AppColors.surfaceContainerHigh,
                         decoration: const InputDecoration(
                           hintText: 'Nenhum (configurar manual)',
-                          hintStyle: TextStyle(color: AppColors.onSurfaceVariant),
-                          enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppColors.outlineVariant)),
+                          hintStyle: TextStyle(
+                            color: AppColors.onSurfaceVariant,
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.all(Radius.circular(16)),
+                            borderSide: BorderSide(
+                              color: AppColors.outlineVariant,
+                            ),
+                          ),
                         ),
                         style: const TextStyle(color: AppColors.primary),
                         items: [
-                          const DropdownMenuItem(value: null, child: Text('Nenhum (configurar manual)')),
+                          const DropdownMenuItem(
+                            value: null,
+                            child: Text('Nenhum (configurar manual)'),
+                          ),
                           ...getPlansForCardioType(cardioType).map((p) {
                             return DropdownMenuItem(
                               value: p.plan.title,
@@ -386,131 +530,257 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
                       // If a plan is selected, show week and session selectors
                       if (selectedPlanTitle != null) ...[
                         const SizedBox(height: 16),
-                        Builder(builder: (ctx) {
-                          final planInfo = findPlanByTitle(selectedPlanTitle);
-                          if (planInfo == null) return const SizedBox.shrink();
-                          final plan = planInfo.plan;
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'SEMANA DO PLANO',
-                                style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.bold),
-                              ),
-                              const SizedBox(height: 8),
-                              DropdownButtonFormField<int>(
-                                initialValue: selectedWeekIndex,
-                                dropdownColor: AppColors.surfaceContainerHigh,
-                                decoration: const InputDecoration(
-                                  enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppColors.outlineVariant)),
+                        Builder(
+                          builder: (ctx) {
+                            final planInfo = findPlanByTitle(selectedPlanTitle);
+                            if (planInfo == null) {
+                              return const SizedBox.shrink();
+                            }
+                            final plan = planInfo.plan;
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'SEMANA DO PLANO',
+                                  style: TextStyle(
+                                    color: AppColors.onSurfaceVariant,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
-                                style: const TextStyle(color: AppColors.primary),
-                                items: List.generate(plan.weeks.length, (i) {
-                                  return DropdownMenuItem(
-                                    value: i,
-                                    child: Text('Semana ${i + 1} - ${plan.weeks[i].focus}'),
-                                  );
-                                }),
-                                onChanged: (val) {
-                                  setModalState(() {
-                                    selectedWeekIndex = val;
-                                    selectedSessionIndex = 0;
-                                  });
-                                },
-                              ),
-                              const SizedBox(height: 16),
-                              const Text(
-                                'SESSÃO DO PLANO',
-                                style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.bold),
-                              ),
-                              const SizedBox(height: 8),
-                              DropdownButtonFormField<int>(
-                                initialValue: selectedSessionIndex,
-                                dropdownColor: AppColors.surfaceContainerHigh,
-                                decoration: const InputDecoration(
-                                  enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppColors.outlineVariant)),
+                                const SizedBox(height: 8),
+                                DropdownButtonFormField<int>(
+                                  borderRadius: BorderRadius.circular(20),
+                                  menuMaxHeight: 340,
+                                  initialValue: selectedWeekIndex,
+                                  dropdownColor: AppColors.surfaceContainerHigh,
+                                  decoration: const InputDecoration(
+                                    enabledBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.all(
+                                        Radius.circular(16),
+                                      ),
+                                      borderSide: BorderSide(
+                                        color: AppColors.outlineVariant,
+                                      ),
+                                    ),
+                                  ),
+                                  style: const TextStyle(
+                                    color: AppColors.primary,
+                                  ),
+                                  items: List.generate(plan.weeks.length, (i) {
+                                    return DropdownMenuItem(
+                                      value: i,
+                                      child: Text(
+                                        'Semana ${i + 1} - ${plan.weeks[i].focus}',
+                                      ),
+                                    );
+                                  }),
+                                  onChanged: (val) {
+                                    setModalState(() {
+                                      selectedWeekIndex = val;
+                                      selectedSessionIndex = 0;
+                                    });
+                                  },
                                 ),
-                                style: const TextStyle(color: AppColors.primary),
-                                items: (selectedWeekIndex != null && selectedWeekIndex! < plan.weeks.length)
-                                    ? () {
-                                        final currentWeek = plan.weeks[selectedWeekIndex!];
-                                        // Find first uncompleted session across all weeks
-                                        (int, int)? nextSession;
-                                        for (int w = 0; w < plan.weeks.length; w++) {
-                                          final wk = plan.weeks[w];
-                                          for (int s = 0; s < wk.workouts.length; s++) {
-                                            final searchTitle = 'Semana ${wk.weekNumber} - ${wk.workouts[s].title}';
-                                            if (!WorkoutRepository().workouts.any((wo) => wo.title == searchTitle)) {
-                                              nextSession = (w, s);
-                                              break;
+                                const SizedBox(height: 16),
+                                const Text(
+                                  'SESSÃO DO PLANO',
+                                  style: TextStyle(
+                                    color: AppColors.onSurfaceVariant,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                DropdownButtonFormField<int>(
+                                  borderRadius: BorderRadius.circular(20),
+                                  menuMaxHeight: 340,
+                                  initialValue: selectedSessionIndex,
+                                  dropdownColor: AppColors.surfaceContainerHigh,
+                                  decoration: const InputDecoration(
+                                    enabledBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.all(
+                                        Radius.circular(16),
+                                      ),
+                                      borderSide: BorderSide(
+                                        color: AppColors.outlineVariant,
+                                      ),
+                                    ),
+                                  ),
+                                  style: const TextStyle(
+                                    color: AppColors.primary,
+                                  ),
+                                  items:
+                                      (selectedWeekIndex != null &&
+                                          selectedWeekIndex! <
+                                              plan.weeks.length)
+                                      ? () {
+                                          final currentWeek =
+                                              plan.weeks[selectedWeekIndex!];
+                                          // Find first uncompleted session across all weeks
+                                          (int, int)? nextSession;
+                                          for (
+                                            int w = 0;
+                                            w < plan.weeks.length;
+                                            w++
+                                          ) {
+                                            final wk = plan.weeks[w];
+                                            for (
+                                              int s = 0;
+                                              s < wk.workouts.length;
+                                              s++
+                                            ) {
+                                              final searchTitle =
+                                                  'Semana ${wk.weekNumber} - ${wk.workouts[s].title}';
+                                              if (!WorkoutRepository()
+                                                  .isPlanSessionCompleted(
+                                                    planTitle: plan.title,
+                                                    title: searchTitle,
+                                                    modality:
+                                                        wk.workouts[s].modality,
+                                                  )) {
+                                                nextSession = (w, s);
+                                                break;
+                                              }
                                             }
+                                            if (nextSession != null) break;
                                           }
-                                          if (nextSession != null) break;
-                                        }
-                                        return List.generate(currentWeek.workouts.length, (i) {
-                                          final session = currentWeek.workouts[i];
-                                          final searchTitle = 'Semana ${currentWeek.weekNumber} - ${session.title}';
-                                          final isCompleted = WorkoutRepository().workouts.any((wo) => wo.title == searchTitle);
-                                          final isNext = nextSession != null && nextSession.$1 == selectedWeekIndex && nextSession.$2 == i;
+                                          return List.generate(currentWeek.workouts.length, (
+                                            i,
+                                          ) {
+                                            final session =
+                                                currentWeek.workouts[i];
+                                            final searchTitle =
+                                                'Semana ${currentWeek.weekNumber} - ${session.title}';
+                                            final isCompleted =
+                                                WorkoutRepository()
+                                                    .isPlanSessionCompleted(
+                                                      planTitle: plan.title,
+                                                      title: searchTitle,
+                                                      modality:
+                                                          session.modality,
+                                                    );
+                                            final isNext =
+                                                nextSession != null &&
+                                                nextSession.$1 ==
+                                                    selectedWeekIndex &&
+                                                nextSession.$2 == i;
 
-                                          // Compute if session is locked (not completed + previous not completed)
-                                          bool isLocked = false;
-                                          if (!isCompleted) {
-                                            if (selectedWeekIndex == 0 && i == 0) {
-                                              isLocked = false;
-                                            } else if (i > 0) {
-                                              final prevSearchTitle = 'Semana ${currentWeek.weekNumber} - ${currentWeek.workouts[i - 1].title}';
-                                              isLocked = !WorkoutRepository().workouts.any((wo) => wo.title == prevSearchTitle);
-                                            } else {
-                                              final prevWeek = plan.weeks[selectedWeekIndex! - 1];
-                                              final lastTitle = 'Semana ${prevWeek.weekNumber} - ${prevWeek.workouts.last.title}';
-                                              isLocked = !WorkoutRepository().workouts.any((wo) => wo.title == lastTitle);
+                                            // Compute if session is locked (not completed + previous not completed)
+                                            bool isLocked = false;
+                                            if (!isCompleted) {
+                                              if (selectedWeekIndex == 0 &&
+                                                  i == 0) {
+                                                isLocked = false;
+                                              } else if (i > 0) {
+                                                final prevSearchTitle =
+                                                    'Semana ${currentWeek.weekNumber} - ${currentWeek.workouts[i - 1].title}';
+                                                isLocked = !WorkoutRepository()
+                                                    .isPlanSessionCompleted(
+                                                      planTitle: plan.title,
+                                                      title: prevSearchTitle,
+                                                      modality: currentWeek
+                                                          .workouts[i - 1]
+                                                          .modality,
+                                                    );
+                                              } else {
+                                                final prevWeek = plan
+                                                    .weeks[selectedWeekIndex! - 1];
+                                                final lastTitle =
+                                                    'Semana ${prevWeek.weekNumber} - ${prevWeek.workouts.last.title}';
+                                                isLocked = !WorkoutRepository()
+                                                    .isPlanSessionCompleted(
+                                                      planTitle: plan.title,
+                                                      title: lastTitle,
+                                                      modality: prevWeek
+                                                          .workouts
+                                                          .last
+                                                          .modality,
+                                                    );
+                                              }
                                             }
-                                          }
-                                          if (isNext) isLocked = false;
+                                            if (isNext) isLocked = false;
 
-                                          return DropdownMenuItem(
-                                            value: i,
-                                            child: Row(
-                                              children: [
-                                                if (isCompleted)
-                                                  const Icon(Icons.check_circle, size: 16, color: AppColors.primaryContainer),
-                                                if (isNext)
-                                                  const Icon(Icons.play_circle_fill, size: 16, color: AppColors.primaryContainer),
-                                                if (isLocked)
-                                                  const Icon(Icons.lock_outline, size: 14, color: AppColors.onSurfaceVariant),
-                                                const SizedBox(width: 8),
-                                                Text(
-                                                    isNext ? 'PRÓXIMO: ${session.title}' : session.title,
+                                            return DropdownMenuItem(
+                                              value: i,
+                                              child: Row(
+                                                children: [
+                                                  if (isCompleted)
+                                                    const Icon(
+                                                      Icons.check_circle,
+                                                      size: 16,
+                                                      color: AppColors
+                                                          .primaryContainer,
+                                                    ),
+                                                  if (isNext)
+                                                    const Icon(
+                                                      Icons.play_circle_fill,
+                                                      size: 16,
+                                                      color: AppColors
+                                                          .primaryContainer,
+                                                    ),
+                                                  if (isLocked)
+                                                    const Icon(
+                                                      Icons.lock_outline,
+                                                      size: 14,
+                                                      color: AppColors
+                                                          .onSurfaceVariant,
+                                                    ),
+                                                  const SizedBox(width: 8),
+                                                  Text(
+                                                    isNext
+                                                        ? 'PRÓXIMO: ${session.title}'
+                                                        : session.title,
                                                     style: TextStyle(
                                                       color: isCompleted
-                                                          ? AppColors.onSurfaceVariant
-                                                          : (isNext ? AppColors.primaryContainer : (isLocked ? AppColors.onSurfaceVariant : AppColors.primary)),
-                                                      fontWeight: isNext ? FontWeight.w900 : (isCompleted ? FontWeight.normal : FontWeight.bold),
-                                                      decoration: isCompleted ? TextDecoration.lineThrough : null,
+                                                          ? AppColors
+                                                                .onSurfaceVariant
+                                                          : (isNext
+                                                                ? AppColors
+                                                                      .primaryContainer
+                                                                : (isLocked
+                                                                      ? AppColors
+                                                                            .onSurfaceVariant
+                                                                      : AppColors
+                                                                            .primary)),
+                                                      fontWeight: isNext
+                                                          ? FontWeight.w900
+                                                          : (isCompleted
+                                                                ? FontWeight
+                                                                      .normal
+                                                                : FontWeight
+                                                                      .bold),
+                                                      decoration: isCompleted
+                                                          ? TextDecoration
+                                                                .lineThrough
+                                                          : null,
                                                     ),
                                                   ),
-                                              ],
-                                            ),
-                                          );
-                                        });
-                                      }()
-                                    : [],
-                                onChanged: (val) {
-                                  setModalState(() {
-                                    selectedSessionIndex = val;
-                                  });
-                                },
-                              ),
-                            ],
-                          );
-                        }),
+                                                ],
+                                              ),
+                                            );
+                                          });
+                                        }()
+                                      : [],
+                                  onChanged: (val) {
+                                    setModalState(() {
+                                      selectedSessionIndex = val;
+                                    });
+                                  },
+                                ),
+                              ],
+                            );
+                          },
+                        ),
                       ],
 
                       // Duration or Distance settings (only when no plan is selected)
                       if (selectedPlanTitle == null) ...[
                         const SizedBox(height: 16),
-                        if (cardioType == 'run' || cardioType == 'walk' || cardioType == 'bike') ...[
+                        if (cardioType == 'treadmill' ||
+                            cardioType == 'run' ||
+                            cardioType == 'walk' ||
+                            cardioType == 'bike') ...[
                           Row(
                             children: [
                               Expanded(
@@ -519,7 +789,9 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
                                   selected: !isDistanceMode,
                                   selectedColor: AppColors.primaryContainer,
                                   labelStyle: TextStyle(
-                                    color: !isDistanceMode ? AppColors.onPrimaryFixed : AppColors.primary,
+                                    color: !isDistanceMode
+                                        ? AppColors.onPrimaryFixed
+                                        : AppColors.primary,
                                     fontWeight: FontWeight.bold,
                                   ),
                                   onSelected: (selected) {
@@ -536,32 +808,60 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
                                   selected: isDistanceMode,
                                   selectedColor: AppColors.primaryContainer,
                                   labelStyle: TextStyle(
-                                    color: isDistanceMode ? AppColors.onPrimaryFixed : AppColors.primary,
+                                    color: isDistanceMode
+                                        ? AppColors.onPrimaryFixed
+                                        : AppColors.primary,
                                     fontWeight: FontWeight.bold,
                                   ),
-                                  onSelected: (selected) {
-                                    setModalState(() {
-                                      isDistanceMode = true;
-                                    });
-                                  },
+                                  onSelected: cardioType == 'treadmill'
+                                      ? null
+                                      : (selected) {
+                                          setModalState(() {
+                                            isDistanceMode = true;
+                                          });
+                                        },
                                 ),
                               ),
                             ],
                           ),
                           const SizedBox(height: 16),
                         ],
-                        
-                        if (isDistanceMode && (cardioType == 'run' || cardioType == 'walk' || cardioType == 'bike')) ...[
+
+                        if (isDistanceMode &&
+                            (cardioType == 'run' ||
+                                cardioType == 'walk' ||
+                                cardioType == 'bike')) ...[
                           TextField(
                             controller: kmController,
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
                             decoration: const InputDecoration(
                               labelText: 'Meta de Distância (KM)',
-                              labelStyle: TextStyle(color: AppColors.onSurfaceVariant),
-                              enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppColors.outlineVariant)),
-                              focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppColors.primaryContainer)),
+                              labelStyle: TextStyle(
+                                color: AppColors.onSurfaceVariant,
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.all(
+                                  Radius.circular(16),
+                                ),
+                                borderSide: BorderSide(
+                                  color: AppColors.outlineVariant,
+                                ),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.all(
+                                  Radius.circular(16),
+                                ),
+                                borderSide: BorderSide(
+                                  color: AppColors.primaryContainer,
+                                ),
+                              ),
                             ),
-                            style: const TextStyle(color: AppColors.primary, fontFamily: 'JetBrains Mono'),
+                            style: const TextStyle(
+                              color: AppColors.primary,
+                              fontFamily: 'JetBrains Mono',
+                            ),
                           ),
                         ] else ...[
                           TextField(
@@ -569,11 +869,30 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
                             keyboardType: TextInputType.number,
                             decoration: const InputDecoration(
                               labelText: 'Meta de Duração (Minutos)',
-                              labelStyle: TextStyle(color: AppColors.onSurfaceVariant),
-                              enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppColors.outlineVariant)),
-                              focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppColors.primaryContainer)),
+                              labelStyle: TextStyle(
+                                color: AppColors.onSurfaceVariant,
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.all(
+                                  Radius.circular(16),
+                                ),
+                                borderSide: BorderSide(
+                                  color: AppColors.outlineVariant,
+                                ),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.all(
+                                  Radius.circular(16),
+                                ),
+                                borderSide: BorderSide(
+                                  color: AppColors.primaryContainer,
+                                ),
+                              ),
                             ),
-                            style: const TextStyle(color: AppColors.primary, fontFamily: 'JetBrains Mono'),
+                            style: const TextStyle(
+                              color: AppColors.primary,
+                              fontFamily: 'JetBrains Mono',
+                            ),
                           ),
                         ],
                       ],
@@ -586,11 +905,27 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
                         controller: titleController,
                         decoration: const InputDecoration(
                           labelText: 'Título da Atividade',
-                          labelStyle: TextStyle(color: AppColors.onSurfaceVariant),
-                          enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppColors.outlineVariant)),
-                          focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppColors.primaryContainer)),
+                          labelStyle: TextStyle(
+                            color: AppColors.onSurfaceVariant,
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.all(Radius.circular(16)),
+                            borderSide: BorderSide(
+                              color: AppColors.outlineVariant,
+                            ),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.all(Radius.circular(16)),
+                            borderSide: BorderSide(
+                              color: AppColors.primaryContainer,
+                            ),
+                          ),
                         ),
-                        style: const TextStyle(color: AppColors.primary, fontFamily: 'Anybody', fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          color: AppColors.primary,
+                          fontFamily: 'Anybody',
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       const SizedBox(height: 16),
                     ],
@@ -600,9 +935,21 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
                       controller: notesController,
                       decoration: const InputDecoration(
                         labelText: 'Observações / Instruções',
-                        labelStyle: TextStyle(color: AppColors.onSurfaceVariant),
-                        enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppColors.outlineVariant)),
-                        focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppColors.primaryContainer)),
+                        labelStyle: TextStyle(
+                          color: AppColors.onSurfaceVariant,
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.all(Radius.circular(16)),
+                          borderSide: BorderSide(
+                            color: AppColors.outlineVariant,
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.all(Radius.circular(16)),
+                          borderSide: BorderSide(
+                            color: AppColors.primaryContainer,
+                          ),
+                        ),
                       ),
                       style: const TextStyle(color: AppColors.primary),
                       maxLines: 2,
@@ -615,12 +962,19 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
                         Expanded(
                           child: OutlinedButton(
                             style: OutlinedButton.styleFrom(
-                              side: const BorderSide(color: AppColors.outlineVariant),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              side: const BorderSide(
+                                color: AppColors.outlineVariant,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
                               padding: const EdgeInsets.symmetric(vertical: 16),
                             ),
                             onPressed: () => Navigator.of(ctx).pop(),
-                            child: const Text('CANCELAR', style: TextStyle(color: AppColors.primary)),
+                            child: const Text(
+                              'CANCELAR',
+                              style: TextStyle(color: AppColors.primary),
+                            ),
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -629,7 +983,9 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
                             style: ElevatedButton.styleFrom(
                               backgroundColor: AppColors.primaryContainer,
                               foregroundColor: AppColors.onPrimaryFixed,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
                               padding: const EdgeInsets.symmetric(vertical: 16),
                             ),
                             onPressed: () async {
@@ -637,21 +993,33 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
                               String finalTitle = titleController.text.trim();
                               if (type == 'gym') {
                                 if (sheets.isNotEmpty) {
-                                  final s = sheets.firstWhere((sheet) => sheet.id == selectedSheetId);
+                                  final s = sheets.firstWhere(
+                                    (sheet) => sheet.id == selectedSheetId,
+                                  );
                                   finalTitle = s.name;
                                 } else {
                                   finalTitle = 'Treino Academia';
                                 }
                               } else if (type == 'cardio') {
                                 if (selectedPlanTitle != null) {
-                                  final planInfo = findPlanByTitle(selectedPlanTitle);
+                                  final planInfo = findPlanByTitle(
+                                    selectedPlanTitle,
+                                  );
                                   final session = (planInfo != null)
-                                      ? findSessionInPlan(planInfo.plan, selectedWeekIndex, selectedSessionIndex)
+                                      ? findSessionInPlan(
+                                          planInfo.plan,
+                                          selectedWeekIndex,
+                                          selectedSessionIndex,
+                                        )
                                       : null;
                                   if (session != null) {
-                                    finalTitle = 'Semana ${(selectedWeekIndex ?? 0) + 1} - ${session.title}';
+                                    finalTitle =
+                                        'Semana ${(selectedWeekIndex ?? 0) + 1} - ${session.title}';
                                   } else {
-                                    finalTitle = _getTypeLabel(type, cardioType);
+                                    finalTitle = _getTypeLabel(
+                                      type,
+                                      cardioType,
+                                    );
                                   }
                                 } else {
                                   finalTitle = _getTypeLabel(type, cardioType);
@@ -664,21 +1032,52 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
                                 }
                               }
 
-                              final minutes = int.tryParse(minutesController.text);
+                              final minutes = int.tryParse(
+                                minutesController.text,
+                              );
                               final km = double.tryParse(kmController.text);
 
                               final newDay = WeeklyRoutineDay(
                                 dayIndex: day.dayIndex,
                                 title: finalTitle,
                                 type: type,
-                                gymSheetId: type == 'gym' ? selectedSheetId : null,
-                                cardioType: type == 'cardio' ? cardioType : null,
-                                targetMinutes: type == 'cardio' && selectedPlanTitle == null && !isDistanceMode ? minutes : null,
-                                targetKm: type == 'cardio' && selectedPlanTitle == null && isDistanceMode && (cardioType == 'run' || cardioType == 'walk' || cardioType == 'bike') ? km : null,
-                                notes: notesController.text.trim().isEmpty ? null : notesController.text.trim(),
-                                planTitle: type == 'cardio' ? selectedPlanTitle : null,
-                                planWeekIndex: type == 'cardio' && selectedPlanTitle != null ? selectedWeekIndex : null,
-                                planSessionIndex: type == 'cardio' && selectedPlanTitle != null ? selectedSessionIndex : null,
+                                gymSheetId: type == 'gym'
+                                    ? selectedSheetId
+                                    : null,
+                                cardioType: type == 'cardio'
+                                    ? cardioType
+                                    : null,
+                                targetMinutes:
+                                    type == 'cardio' &&
+                                        selectedPlanTitle == null &&
+                                        !isDistanceMode
+                                    ? minutes
+                                    : null,
+                                targetKm:
+                                    type == 'cardio' &&
+                                        selectedPlanTitle == null &&
+                                        isDistanceMode &&
+                                        (cardioType == 'run' ||
+                                            cardioType == 'walk' ||
+                                            cardioType == 'bike')
+                                    ? km
+                                    : null,
+                                notes: notesController.text.trim().isEmpty
+                                    ? null
+                                    : notesController.text.trim(),
+                                planTitle: type == 'cardio'
+                                    ? selectedPlanTitle
+                                    : null,
+                                planWeekIndex:
+                                    type == 'cardio' &&
+                                        selectedPlanTitle != null
+                                    ? selectedWeekIndex
+                                    : null,
+                                planSessionIndex:
+                                    type == 'cardio' &&
+                                        selectedPlanTitle != null
+                                    ? selectedSessionIndex
+                                    : null,
                               );
 
                               await WeeklyRoutineRepository().updateDay(newDay);
@@ -687,7 +1086,10 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
                               }
                               _loadData();
                             },
-                            child: const Text('SALVAR', style: TextStyle(fontWeight: FontWeight.bold)),
+                            child: const Text(
+                              'SALVAR',
+                              style: TextStyle(fontWeight: FontWeight.bold),
+                            ),
                           ),
                         ),
                       ],
@@ -702,7 +1104,14 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
     );
   }
 
-  Widget _buildTypeOption(StateSetter setModalState, String label, String value, String currentType, IconData icon, VoidCallback onTap) {
+  Widget _buildTypeOption(
+    StateSetter setModalState,
+    String label,
+    String value,
+    String currentType,
+    IconData icon,
+    VoidCallback onTap,
+  ) {
     final isSelected = value == currentType;
     return Column(
       children: [
@@ -710,8 +1119,12 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
           style: ElevatedButton.styleFrom(
             shape: const CircleBorder(),
             padding: const EdgeInsets.all(16),
-            backgroundColor: isSelected ? AppColors.primaryContainer : AppColors.surfaceContainer,
-            foregroundColor: isSelected ? AppColors.onPrimaryFixed : AppColors.primary,
+            backgroundColor: isSelected
+                ? AppColors.primaryContainer
+                : AppColors.surfaceContainer,
+            foregroundColor: isSelected
+                ? AppColors.onPrimaryFixed
+                : AppColors.primary,
           ),
           onPressed: () {
             setModalState(onTap);
@@ -719,7 +1132,15 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
           child: Icon(icon, size: 20),
         ),
         const SizedBox(height: 4),
-        Text(label, style: TextStyle(fontSize: 10, color: isSelected ? AppColors.primaryContainer : AppColors.onSurfaceVariant)),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 10,
+            color: isSelected
+                ? AppColors.primaryContainer
+                : AppColors.onSurfaceVariant,
+          ),
+        ),
       ],
     );
   }
@@ -747,7 +1168,11 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
         ),
       ),
       body: routineDays.isEmpty
-          ? const Center(child: CircularProgressIndicator(color: AppColors.primaryContainer))
+          ? const Center(
+              child: CircularProgressIndicator(
+                color: AppColors.primaryContainer,
+              ),
+            )
           : ListView.builder(
               padding: const EdgeInsets.all(16),
               itemCount: 7,
@@ -774,11 +1199,13 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
                     boxShadow: isToday
                         ? [
                             BoxShadow(
-                              color: AppColors.primaryContainer.withValues(alpha: 0.08),
+                              color: AppColors.primaryContainer.withValues(
+                                alpha: 0.08,
+                              ),
                               blurRadius: 8,
                               spreadRadius: 1,
                               offset: const Offset(0, 4),
-                            )
+                            ),
                           ]
                         : null,
                   ),
@@ -797,13 +1224,18 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
                                 fontSize: 24,
                                 fontFamily: 'Anybody',
                                 fontWeight: FontWeight.w900,
-                                color: isToday ? AppColors.primaryContainer : AppColors.primary,
+                                color: isToday
+                                    ? AppColors.primaryContainer
+                                    : AppColors.primary,
                               ),
                             ),
                             if (isToday)
                               Container(
                                 margin: const EdgeInsets.only(top: 4),
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
                                 decoration: BoxDecoration(
                                   color: AppColors.primaryContainer,
                                   borderRadius: BorderRadius.circular(4),
@@ -821,12 +1253,14 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
                           ],
                         ),
                         const SizedBox(width: 16),
-                        
+
                         // Vertical divider
                         Container(
                           width: 1,
                           height: 50,
-                          color: AppColors.outlineVariant.withValues(alpha: 0.3),
+                          color: AppColors.outlineVariant.withValues(
+                            alpha: 0.3,
+                          ),
                         ),
                         const SizedBox(width: 16),
 
@@ -838,11 +1272,7 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
                             children: [
                               Row(
                                 children: [
-                                  Icon(
-                                    typeIcon,
-                                    size: 14,
-                                    color: typeColor,
-                                  ),
+                                  Icon(typeIcon, size: 14, color: typeColor),
                                   const SizedBox(width: 6),
                                   Text(
                                     typeLabel.toUpperCase(),
@@ -869,7 +1299,8 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
                               ),
                               if (day.type == 'cardio') ...[
                                 const SizedBox(height: 2),
-                                if (day.planTitle != null && day.planWeekIndex != null)
+                                if (day.planTitle != null &&
+                                    day.planWeekIndex != null)
                                   Text(
                                     'Plano: ${day.planTitle} • Semana ${day.planWeekIndex! + 1}',
                                     style: const TextStyle(
@@ -890,29 +1321,39 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
                                       fontFamily: 'JetBrains Mono',
                                     ),
                                   ),
-                              ] else if (day.type == 'gym' && day.gymSheetId != null) ...[
+                              ] else if (day.type == 'gym' &&
+                                  day.gymSheetId != null) ...[
                                 const SizedBox(height: 2),
-                                Builder(builder: (ctx) {
-                                  final sheets = GymRepository().sheets;
-                                  final sheetName = sheets.where((s) => s.id == day.gymSheetId).firstOrNull?.name;
-                                  if (sheetName == null) return const SizedBox.shrink();
-                                  return Text(
-                                    sheetName,
-                                    style: const TextStyle(
-                                      color: AppColors.primaryContainer,
-                                      fontSize: 11,
-                                      fontFamily: 'JetBrains Mono',
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  );
-                                }),
+                                Builder(
+                                  builder: (ctx) {
+                                    final sheets = GymRepository().sheets;
+                                    final sheetName = sheets
+                                        .where((s) => s.id == day.gymSheetId)
+                                        .firstOrNull
+                                        ?.name;
+                                    if (sheetName == null) {
+                                      return const SizedBox.shrink();
+                                    }
+                                    return Text(
+                                      sheetName,
+                                      style: const TextStyle(
+                                        color: AppColors.primaryContainer,
+                                        fontSize: 11,
+                                        fontFamily: 'JetBrains Mono',
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    );
+                                  },
+                                ),
                               ],
-                              if (day.notes != null && day.notes!.isNotEmpty) ...[
+                              if (day.notes != null &&
+                                  day.notes!.isNotEmpty) ...[
                                 const SizedBox(height: 4),
                                 Text(
                                   day.notes!,
                                   style: TextStyle(
-                                    color: AppColors.onSurfaceVariant.withValues(alpha: 0.8),
+                                    color: AppColors.onSurfaceVariant
+                                        .withValues(alpha: 0.8),
                                     fontSize: 12,
                                     fontStyle: FontStyle.italic,
                                   ),
@@ -931,20 +1372,29 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
                             IconButton(
-                              icon: const Icon(Icons.edit_note, color: AppColors.onSurfaceVariant),
+                              icon: const Icon(
+                                Icons.edit_note,
+                                color: AppColors.onSurfaceVariant,
+                              ),
                               onPressed: () => _openEditDialog(day),
                               padding: EdgeInsets.zero,
                               constraints: const BoxConstraints(),
                             ),
-                            if (isToday && (day.type == 'gym' || day.type == 'cardio')) ...[
+                            if (isToday &&
+                                (day.type == 'gym' ||
+                                    day.type == 'cardio')) ...[
                               const SizedBox(height: 8),
                               ElevatedButton(
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: AppColors.primaryContainer,
                                   foregroundColor: AppColors.onPrimaryFixed,
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
                                   minimumSize: Size.zero,
-                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(6),
                                   ),

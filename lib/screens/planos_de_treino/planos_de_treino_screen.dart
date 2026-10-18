@@ -9,7 +9,9 @@ import '../../models/workout_interval.dart';
 import '../../models/training_plan.dart';
 import '../../models/activity_modality.dart';
 import '../corrida_ativa/corrida_ativa_screen.dart';
+import '../corrida_ativa/widgets/quick_activity_selector.dart';
 import 'details/data_5km.dart';
+import 'details/data_run_5km.dart';
 import 'details/data_bike.dart';
 import 'details/data_jump_rope.dart';
 import 'details/data_plank.dart';
@@ -22,7 +24,8 @@ class PlanosDeTreinoScreen extends StatefulWidget {
 }
 
 class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
-  int _activeTab = 0; // 0 for Iniciar Atividade, 1 for Planos de Cardio, 2 for Desafios
+  int _activeTab =
+      0; // 0 for Iniciar Atividade, 1 for Planos de Cardio, 2 for Desafios
   ActivityModality? _selectedModalityFilter;
   String? _selectedPlanTitle;
 
@@ -77,18 +80,32 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
   }
 
   int _calculateTotalSeconds(List<WorkoutInterval> intervals) {
-    return intervals.fold(0, (sum, interval) => sum + (interval.durationSeconds ?? 0));
+    return intervals.fold(
+      0,
+      (sum, interval) => sum + interval.plannedDurationSeconds,
+    );
   }
 
-  Widget _buildTimelineItem(int index, int total, WorkoutInterval interval, ActivityModality modality) {
+  Widget _buildTimelineItem(
+    int index,
+    int total,
+    WorkoutInterval interval,
+    ActivityModality modality,
+  ) {
     final isFirst = index == 0;
     final isLast = index == total - 1;
     final isJumpRope = modality == ActivityModality.jumpRope;
     final isPlank = modality == ActivityModality.plank;
     final int stretchTime = isPlank ? 60 : (isJumpRope ? 120 : 300);
-    
-    final isWarmup = isFirst && interval.type == ActivityType.walk && interval.durationSeconds == stretchTime;
-    final isCooldown = isLast && interval.type == ActivityType.walk && interval.durationSeconds == stretchTime;
+
+    final isWarmup =
+        isFirst &&
+        interval.type == ActivityType.walk &&
+        interval.durationSeconds == stretchTime;
+    final isCooldown =
+        isLast &&
+        interval.type == ActivityType.walk &&
+        interval.durationSeconds == stretchTime;
     final isRun = interval.type == ActivityType.run;
 
     final String label;
@@ -102,22 +119,42 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
     } else {
       if (modality == ActivityModality.stationaryBike) {
         label = isRun ? 'Pedalada Forte' : 'Pedalada Leve';
-        dotColor = isRun ? AppColors.primaryContainer : AppColors.onSurfaceVariant.withValues(alpha: 0.5);
+        dotColor = isRun
+            ? AppColors.primaryContainer
+            : AppColors.onSurfaceVariant.withValues(alpha: 0.5);
       } else if (modality == ActivityModality.walk) {
         label = isRun ? 'Caminhada Rápida' : 'Caminhada';
-        dotColor = isRun ? AppColors.primaryContainer : AppColors.onSurfaceVariant.withValues(alpha: 0.5);
+        dotColor = isRun
+            ? AppColors.primaryContainer
+            : AppColors.onSurfaceVariant.withValues(alpha: 0.5);
       } else if (isJumpRope) {
         label = isRun ? 'Salto de Corda' : 'Descanso';
-        dotColor = isRun ? AppColors.primaryContainer : AppColors.onSurfaceVariant.withValues(alpha: 0.5);
+        dotColor = isRun
+            ? AppColors.primaryContainer
+            : AppColors.onSurfaceVariant.withValues(alpha: 0.5);
       } else {
         label = isRun ? 'Corrida' : 'Caminhada / Trote';
-        dotColor = isRun ? const Color(0xFFFC5200) : AppColors.onSurfaceVariant.withValues(alpha: 0.5);
+        dotColor = isRun
+            ? const Color(0xFFFC5200)
+            : AppColors.onSurfaceVariant.withValues(alpha: 0.5);
       }
     }
 
-    final String valStr = interval.durationSeconds != null
+    final String baseValue = interval.durationSeconds != null
         ? '${(interval.durationSeconds! ~/ 60)}:${(interval.durationSeconds! % 60).toString().padLeft(2, '0')} min'
         : '${interval.distanceKm!.toStringAsFixed(2)} km';
+    final targetParts = <String>[];
+    if (interval.targetSpeedKph != null) {
+      targetParts.add('${interval.targetSpeedKph!.toStringAsFixed(1)} km/h');
+    }
+    if (interval.targetInclinePercent != null) {
+      targetParts.add(
+        '${interval.targetInclinePercent!.toStringAsFixed(1)}% incl.',
+      );
+    }
+    final valStr = targetParts.isEmpty
+        ? baseValue
+        : '$baseValue\n${targetParts.join(' • ')}';
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -135,7 +172,7 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
                     color: dotColor.withValues(alpha: 0.4),
                     blurRadius: 4,
                     spreadRadius: 1,
-                  )
+                  ),
                 ],
               ),
             ),
@@ -152,23 +189,34 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
           child: Padding(
             padding: EdgeInsets.only(bottom: isLast ? 0 : 16),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  label,
-                  style: TextStyle(
-                    color: isRun || isWarmup || isCooldown ? AppColors.primary : AppColors.onSurfaceVariant,
-                    fontWeight: isRun || isWarmup || isCooldown ? FontWeight.bold : FontWeight.normal,
-                    fontSize: 14,
+                Expanded(
+                  child: Text(
+                    label,
+                    softWrap: true,
+                    style: TextStyle(
+                      color: isRun || isWarmup || isCooldown
+                          ? AppColors.primary
+                          : AppColors.onSurfaceVariant,
+                      fontWeight: isRun || isWarmup || isCooldown
+                          ? FontWeight.bold
+                          : FontWeight.normal,
+                      fontSize: 14,
+                    ),
                   ),
                 ),
-                Text(
-                  valStr,
-                  style: const TextStyle(
-                    color: AppColors.primary,
-                    fontFamily: 'JetBrains Mono',
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    valStr,
+                    textAlign: TextAlign.right,
+                    softWrap: true,
+                    style: const TextStyle(
+                      color: AppColors.primary,
+                      fontFamily: 'JetBrains Mono',
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                    ),
                   ),
                 ),
               ],
@@ -184,12 +232,21 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: AppColors.surfaceContainerHigh,
-        title: const Text('Excluir Treino', style: TextStyle(color: AppColors.primary, fontFamily: 'Anybody')),
-        content: Text('Tem certeza que deseja excluir o treino "$title"?', style: const TextStyle(color: AppColors.onSurfaceVariant)),
+        title: const Text(
+          'Excluir Treino',
+          style: TextStyle(color: AppColors.primary, fontFamily: 'Anybody'),
+        ),
+        content: Text(
+          'Tem certeza que deseja excluir o treino "$title"?',
+          style: const TextStyle(color: AppColors.onSurfaceVariant),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('CANCELAR', style: TextStyle(color: AppColors.onSurfaceVariant)),
+            child: const Text(
+              'CANCELAR',
+              style: TextStyle(color: AppColors.onSurfaceVariant),
+            ),
           ),
           TextButton(
             onPressed: () async {
@@ -197,38 +254,63 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
               await CustomPlanRepository().removeCustomWorkout(index);
               _loadCustomPlans();
             },
-            child: const Text('EXCLUIR', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
+            child: const Text(
+              'EXCLUIR',
+              style: TextStyle(
+                color: Colors.redAccent,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildCustomWorkoutCard(BuildContext context, int index, WorkoutSession workout) {
-    final totalTime = workout.intervals.fold(0, (sum, i) => sum + (i.durationSeconds ?? 0));
-    final totalDistance = workout.intervals.fold(0.0, (sum, i) => sum + (i.distanceKm ?? 0.0));
-    
+  Widget _buildCustomWorkoutCard(
+    BuildContext context,
+    int index,
+    WorkoutSession workout,
+  ) {
+    final totalTime = workout.intervals.fold(
+      0,
+      (sum, i) => sum + i.plannedDurationSeconds,
+    );
+    final totalDistance = workout.intervals.fold(
+      0.0,
+      (sum, i) => sum + (i.distanceKm ?? 0.0),
+    );
+
     final minutes = totalTime ~/ 60;
     final remainingSeconds = totalTime % 60;
-    final timeString = remainingSeconds > 0 ? '${minutes}m ${remainingSeconds}s' : '${minutes}m';
-    
-    final runIntervals = workout.intervals.where((i) => i.type == ActivityType.run).length;
-    final walkIntervals = workout.intervals.where((i) => i.type == ActivityType.walk).length;
-    
+    final timeString = remainingSeconds > 0
+        ? '${minutes}m ${remainingSeconds}s'
+        : '${minutes}m';
+
+    final runIntervals = workout.intervals
+        .where((i) => i.type == ActivityType.run)
+        .length;
+    final walkIntervals = workout.intervals
+        .where((i) => i.type == ActivityType.walk)
+        .length;
+
     String detailsString = '';
     if (totalDistance > 0) {
       detailsString = '${totalDistance.toStringAsFixed(2)} km • ';
     } else {
       detailsString = '$timeString • ';
     }
-    detailsString += '${workout.intervals.length} int (${runIntervals}C / ${walkIntervals}A)';
+    detailsString +=
+        '${workout.intervals.length} int (${runIntervals}C / ${walkIntervals}A)';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         color: AppColors.surfaceContainer,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.outlineVariant.withValues(alpha: 0.3)),
+        border: Border.all(
+          color: AppColors.outlineVariant.withValues(alpha: 0.3),
+        ),
       ),
       child: InkWell(
         onTap: () {
@@ -238,12 +320,19 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
               StretchingOption selectedOption = StretchingOption.both;
               return StatefulBuilder(
                 builder: (context, setDialogState) {
-                  final adjustedIntervals = _setupIntervalsForOption(workout.intervals, selectedOption, workout.modality);
-                  final totalMin = (_calculateTotalSeconds(adjustedIntervals) / 60).toStringAsFixed(0);
-                  
+                  final adjustedIntervals = _setupIntervalsForOption(
+                    workout.intervals,
+                    selectedOption,
+                    workout.modality,
+                  );
+                  final totalMin =
+                      (_calculateTotalSeconds(adjustedIntervals) / 60)
+                          .toStringAsFixed(0);
+
                   return Dialog(
                     backgroundColor: AppColors.surfaceContainerHigh,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                    clipBehavior: Clip.antiAlias,
+                    shape: Theme.of(context).dialogTheme.shape,
                     child: Padding(
                       padding: const EdgeInsets.all(24),
                       child: Column(
@@ -266,50 +355,92 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
                                 ),
                               ),
                               Icon(
-                                workout.modality == ActivityModality.stationaryBike
+                                workout.modality ==
+                                        ActivityModality.stationaryBike
                                     ? Icons.directions_bike
                                     : (workout.modality == ActivityModality.walk
-                                        ? Icons.directions_walk
-                                        : (workout.modality == ActivityModality.jumpRope
-                                            ? Icons.bolt
-                                            : (workout.modality == ActivityModality.plank
-                                                ? Icons.shield
-                                                : Icons.directions_run))),
+                                          ? Icons.directions_walk
+                                          : (workout.modality ==
+                                                    ActivityModality.jumpRope
+                                                ? Icons.bolt
+                                                : (workout.modality ==
+                                                          ActivityModality.plank
+                                                      ? Icons.shield
+                                                      : Icons.directions_run))),
                                 color: AppColors.primaryContainer,
                                 size: 28,
                               ),
                             ],
                           ),
                           const SizedBox(height: 16),
-                          
+
                           Container(
-                            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 12,
+                              horizontal: 16,
+                            ),
                             decoration: BoxDecoration(
                               color: AppColors.surfaceContainer,
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: AppColors.outlineVariant.withValues(alpha: 0.15)),
+                              border: Border.all(
+                                color: AppColors.outlineVariant.withValues(
+                                  alpha: 0.15,
+                                ),
+                              ),
                             ),
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.spaceAround,
                               children: [
                                 Column(
                                   children: [
-                                    const Text('DURAÇÃO', style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
+                                    const Text(
+                                      'DURAÇÃO',
+                                      style: TextStyle(
+                                        color: AppColors.onSurfaceVariant,
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold,
+                                        letterSpacing: 0.5,
+                                      ),
+                                    ),
                                     const SizedBox(height: 4),
                                     Text(
                                       '$totalMin min',
-                                      style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 16, fontFamily: 'JetBrains Mono'),
+                                      style: const TextStyle(
+                                        color: AppColors.primary,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 16,
+                                        fontFamily: 'JetBrains Mono',
+                                      ),
                                     ),
                                   ],
                                 ),
-                                Container(width: 1, height: 24, color: AppColors.outlineVariant.withValues(alpha: 0.3)),
+                                Container(
+                                  width: 1,
+                                  height: 24,
+                                  color: AppColors.outlineVariant.withValues(
+                                    alpha: 0.3,
+                                  ),
+                                ),
                                 Column(
                                   children: [
-                                    const Text('INTERVALOS', style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
+                                    const Text(
+                                      'INTERVALOS',
+                                      style: TextStyle(
+                                        color: AppColors.onSurfaceVariant,
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold,
+                                        letterSpacing: 0.5,
+                                      ),
+                                    ),
                                     const SizedBox(height: 4),
                                     Text(
                                       '${adjustedIntervals.length}',
-                                      style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 16, fontFamily: 'JetBrains Mono'),
+                                      style: const TextStyle(
+                                        color: AppColors.primary,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 16,
+                                        fontFamily: 'JetBrains Mono',
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -317,64 +448,129 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
                             ),
                           ),
                           const SizedBox(height: 20),
-                          
+
                           const Text(
                             'OPÇÕES DE ALONGAMENTO',
-                            style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.0),
-                          ),
-                          const SizedBox(height: 10),
-                          SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: Row(
-                              children: [
-                                _buildStretchingSegment(context, setDialogState, 'Ambos', StretchingOption.both, selectedOption, () {
-                                  setDialogState(() => selectedOption = StretchingOption.both);
-                                }),
-                                const SizedBox(width: 8),
-                                _buildStretchingSegment(context, setDialogState, 'Inicial', StretchingOption.onlyInitial, selectedOption, () {
-                                  setDialogState(() => selectedOption = StretchingOption.onlyInitial);
-                                }),
-                                const SizedBox(width: 8),
-                                _buildStretchingSegment(context, setDialogState, 'Final', StretchingOption.onlyFinal, selectedOption, () {
-                                  setDialogState(() => selectedOption = StretchingOption.onlyFinal);
-                                }),
-                                const SizedBox(width: 8),
-                                _buildStretchingSegment(context, setDialogState, 'Nenhum', StretchingOption.none, selectedOption, () {
-                                  setDialogState(() => selectedOption = StretchingOption.none);
-                                }),
-                              ],
+                            style: TextStyle(
+                              color: AppColors.onSurfaceVariant,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 1.0,
                             ),
                           ),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              _buildStretchingSegment(
+                                context,
+                                setDialogState,
+                                'Ambos',
+                                StretchingOption.both,
+                                selectedOption,
+                                () {
+                                  setDialogState(
+                                    () =>
+                                        selectedOption = StretchingOption.both,
+                                  );
+                                },
+                              ),
+                              _buildStretchingSegment(
+                                context,
+                                setDialogState,
+                                'Inicial',
+                                StretchingOption.onlyInitial,
+                                selectedOption,
+                                () {
+                                  setDialogState(
+                                    () => selectedOption =
+                                        StretchingOption.onlyInitial,
+                                  );
+                                },
+                              ),
+                              _buildStretchingSegment(
+                                context,
+                                setDialogState,
+                                'Final',
+                                StretchingOption.onlyFinal,
+                                selectedOption,
+                                () {
+                                  setDialogState(
+                                    () => selectedOption =
+                                        StretchingOption.onlyFinal,
+                                  );
+                                },
+                              ),
+                              _buildStretchingSegment(
+                                context,
+                                setDialogState,
+                                'Nenhum',
+                                StretchingOption.none,
+                                selectedOption,
+                                () {
+                                  setDialogState(
+                                    () =>
+                                        selectedOption = StretchingOption.none,
+                                  );
+                                },
+                              ),
+                            ],
+                          ),
                           const SizedBox(height: 20),
-                          
+
                           const Text(
                             'ROTEIRO DE INTERVALOS',
-                            style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.0),
+                            style: TextStyle(
+                              color: AppColors.onSurfaceVariant,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 1.0,
+                            ),
                           ),
                           const SizedBox(height: 12),
-                          
+
                           Flexible(
                             child: SingleChildScrollView(
                               child: Column(
-                                children: adjustedIntervals.asMap().entries.map((entry) {
-                                  return _buildTimelineItem(entry.key, adjustedIntervals.length, entry.value, workout.modality);
-                                }).toList(),
+                                children: adjustedIntervals.asMap().entries.map(
+                                  (entry) {
+                                    return _buildTimelineItem(
+                                      entry.key,
+                                      adjustedIntervals.length,
+                                      entry.value,
+                                      workout.modality,
+                                    );
+                                  },
+                                ).toList(),
                               ),
                             ),
                           ),
                           const SizedBox(height: 24),
-                          
+
                           Row(
                             children: [
                               Expanded(
                                 child: OutlinedButton(
                                   onPressed: () => Navigator.pop(context),
                                   style: OutlinedButton.styleFrom(
-                                    side: const BorderSide(color: AppColors.outlineVariant),
-                                    padding: const EdgeInsets.symmetric(vertical: 16),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                    side: const BorderSide(
+                                      color: AppColors.outlineVariant,
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 16,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
                                   ),
-                                  child: const Text('CANCELAR', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold)),
+                                  child: const Text(
+                                    'CANCELAR',
+                                    style: TextStyle(
+                                      color: AppColors.primary,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 12),
@@ -382,21 +578,35 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
                                 child: ElevatedButton.icon(
                                   onPressed: () async {
                                     Navigator.pop(context);
-                                    await Navigator.of(context).push(MaterialPageRoute(builder: (context) => CorridaAtivaScreen(
-                                      title: workout.title,
-                                      intervals: adjustedIntervals,
-                                      modality: workout.modality,
-                                      askStretching: false,
-                                    )));
+                                    await Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (context) =>
+                                            CorridaAtivaScreen(
+                                              title: workout.title,
+                                              intervals: adjustedIntervals,
+                                              modality: workout.modality,
+                                              askStretching: false,
+                                            ),
+                                      ),
+                                    );
                                     _loadCustomPlans();
                                   },
                                   icon: const Icon(Icons.play_arrow, size: 20),
-                                  label: const Text('INICIAR', style: TextStyle(fontWeight: FontWeight.bold)),
+                                  label: const Text(
+                                    'INICIAR',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: AppColors.primaryContainer,
                                     foregroundColor: AppColors.onPrimaryFixed,
-                                    padding: const EdgeInsets.symmetric(vertical: 16),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 16,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
                                     elevation: 0,
                                   ),
                                 ),
@@ -427,12 +637,12 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
                   workout.modality == ActivityModality.stationaryBike
                       ? Icons.directions_bike
                       : (workout.modality == ActivityModality.walk
-                          ? Icons.directions_walk
-                          : (workout.modality == ActivityModality.jumpRope
-                              ? Icons.bolt
-                              : (workout.modality == ActivityModality.plank
-                                  ? Icons.shield
-                                  : Icons.directions_run))),
+                            ? Icons.directions_walk
+                            : (workout.modality == ActivityModality.jumpRope
+                                  ? Icons.bolt
+                                  : (workout.modality == ActivityModality.plank
+                                        ? Icons.shield
+                                        : Icons.directions_run))),
                   color: AppColors.primaryContainer,
                 ),
               ),
@@ -464,7 +674,11 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
                 ),
               ),
               IconButton(
-                icon: const Icon(Icons.edit_outlined, color: AppColors.primaryContainer, size: 22),
+                icon: const Icon(
+                  Icons.edit_outlined,
+                  color: AppColors.primaryContainer,
+                  size: 22,
+                ),
                 onPressed: () async {
                   await Navigator.of(context).push(
                     MaterialPageRoute(
@@ -478,8 +692,13 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
                 },
               ),
               IconButton(
-                icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 22),
-                onPressed: () => _confirmDeleteWorkout(context, index, workout.title),
+                icon: const Icon(
+                  Icons.delete_outline,
+                  color: Colors.redAccent,
+                  size: 22,
+                ),
+                onPressed: () =>
+                    _confirmDeleteWorkout(context, index, workout.title),
               ),
               const SizedBox(width: 8),
               Container(
@@ -488,7 +707,11 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
                   color: AppColors.primaryContainer,
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Icon(Icons.play_arrow, color: AppColors.onPrimaryFixed, size: 18),
+                child: const Icon(
+                  Icons.play_arrow,
+                  color: AppColors.onPrimaryFixed,
+                  size: 18,
+                ),
               ),
             ],
           ),
@@ -522,14 +745,22 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(
-          color: isActive ? AppColors.primaryContainer : AppColors.surfaceContainer,
+          color: isActive
+              ? AppColors.primaryContainer
+              : AppColors.surfaceContainer,
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: isActive ? AppColors.primaryContainer : AppColors.outlineVariant.withValues(alpha: 0.3)),
+          border: Border.all(
+            color: isActive
+                ? AppColors.primaryContainer
+                : AppColors.outlineVariant.withValues(alpha: 0.3),
+          ),
         ),
         child: Text(
           title,
           style: TextStyle(
-            color: isActive ? AppColors.onPrimaryFixed : AppColors.onSurfaceVariant,
+            color: isActive
+                ? AppColors.onPrimaryFixed
+                : AppColors.onSurfaceVariant,
             fontWeight: FontWeight.bold,
             fontSize: 12,
             letterSpacing: 0.5,
@@ -541,21 +772,43 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
 
   Widget _buildChallengesView() {
     final now = DateTime.now();
-    final currentMonthName = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'][now.month - 1];
-    
+    final currentMonthName = [
+      'Janeiro',
+      'Fevereiro',
+      'Março',
+      'Abril',
+      'Maio',
+      'Junho',
+      'Julho',
+      'Agosto',
+      'Setembro',
+      'Outubro',
+      'Novembro',
+      'Dezembro',
+    ][now.month - 1];
+
     final workouts = WorkoutRepository().workouts;
-    final monthWorkouts = workouts.where((w) => w.date.month == now.month && w.date.year == now.year).toList();
+    final monthWorkouts = workouts
+        .where((w) => w.date.month == now.month && w.date.year == now.year)
+        .toList();
 
     // 10K Challenge
-    final maxSingleRun = monthWorkouts.isEmpty ? 0.0 : monthWorkouts.map((w) => w.distance ?? 0.0).reduce((a, b) => a > b ? a : b);
+    final maxSingleRun = monthWorkouts.isEmpty
+        ? 0.0
+        : monthWorkouts
+              .map((w) => w.distance ?? 0.0)
+              .reduce((a, b) => a > b ? a : b);
     final challenge10kCompleted = maxSingleRun >= 10.0;
-    
+
     // Consistency Challenge
     final runCount = monthWorkouts.length;
     final challengeConsistencyCompleted = runCount >= 3;
 
     // Volume Challenge
-    final totalMonthlyVolume = monthWorkouts.fold(0.0, (sum, w) => sum + (w.distance ?? 0.0));
+    final totalMonthlyVolume = monthWorkouts.fold(
+      0.0,
+      (sum, w) => sum + (w.distance ?? 0.0),
+    );
     final challengeVolumeCompleted = totalMonthlyVolume >= 50.0;
 
     return Column(
@@ -563,7 +816,12 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
       children: [
         Text(
           'DESAFIOS DE $currentMonthName'.toUpperCase(),
-          style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, fontFamily: 'Anybody', color: AppColors.primary),
+          style: const TextStyle(
+            fontSize: 28,
+            fontWeight: FontWeight.w800,
+            fontFamily: 'Anybody',
+            color: AppColors.primary,
+          ),
         ),
         const SizedBox(height: 6),
         const Text(
@@ -574,7 +832,8 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
 
         _buildChallengeCard(
           title: 'Desafio 10K do Mês',
-          description: 'Complete uma corrida individual de no mínimo 10 quilômetros.',
+          description:
+              'Complete uma corrida individual de no mínimo 10 quilômetros.',
           targetText: '${maxSingleRun.toStringAsFixed(1)} / 10.0 km',
           progress: (maxSingleRun / 10.0).clamp(0.0, 1.0),
           isCompleted: challenge10kCompleted,
@@ -594,7 +853,8 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
         const SizedBox(height: 16),
         _buildChallengeCard(
           title: 'Volume Mensal 50K',
-          description: 'Acumule um total de 50 quilômetros rodados ao longo do mês.',
+          description:
+              'Acumule um total de 50 quilômetros rodados ao longo do mês.',
           targetText: '${totalMonthlyVolume.toStringAsFixed(1)} / 50.0 km',
           progress: (totalMonthlyVolume / 50.0).clamp(0.0, 1.0),
           isCompleted: challengeVolumeCompleted,
@@ -620,9 +880,9 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
         color: AppColors.surfaceContainer,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isCompleted 
-              ? badgeColor.withValues(alpha: 0.4) 
-              : AppColors.outlineVariant.withValues(alpha: 0.15)
+          color: isCompleted
+              ? badgeColor.withValues(alpha: 0.4)
+              : AppColors.outlineVariant.withValues(alpha: 0.15),
         ),
       ),
       child: Row(
@@ -632,10 +892,14 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: isCompleted ? badgeColor.withValues(alpha: 0.15) : AppColors.surfaceContainerHigh,
+              color: isCompleted
+                  ? badgeColor.withValues(alpha: 0.15)
+                  : AppColors.surfaceContainerHigh,
               shape: BoxShape.circle,
               border: Border.all(
-                color: isCompleted ? badgeColor : AppColors.outlineVariant.withValues(alpha: 0.3),
+                color: isCompleted
+                    ? badgeColor
+                    : AppColors.outlineVariant.withValues(alpha: 0.3),
                 width: 2,
               ),
             ),
@@ -661,13 +925,18 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
                           fontFamily: 'Anybody',
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
-                          color: isCompleted ? AppColors.primary : AppColors.onSurface,
+                          color: isCompleted
+                              ? AppColors.primary
+                              : AppColors.onSurface,
                         ),
                       ),
                     ),
                     if (isCompleted)
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
                           color: badgeColor.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(8),
@@ -687,7 +956,10 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
                 const SizedBox(height: 4),
                 Text(
                   description,
-                  style: const TextStyle(color: AppColors.onSurfaceVariant, fontSize: 12),
+                  style: const TextStyle(
+                    color: AppColors.onSurfaceVariant,
+                    fontSize: 12,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 Row(
@@ -708,7 +980,9 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
                         fontFamily: 'JetBrains Mono',
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
-                        color: isCompleted ? badgeColor : AppColors.onSurfaceVariant,
+                        color: isCompleted
+                            ? badgeColor
+                            : AppColors.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -719,8 +993,12 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
                   child: LinearProgressIndicator(
                     value: progress,
                     minHeight: 6,
-                    backgroundColor: AppColors.outlineVariant.withValues(alpha: 0.2),
-                    color: isCompleted ? badgeColor : AppColors.primaryContainer,
+                    backgroundColor: AppColors.outlineVariant.withValues(
+                      alpha: 0.2,
+                    ),
+                    color: isCompleted
+                        ? badgeColor
+                        : AppColors.primaryContainer,
                   ),
                 ),
               ],
@@ -733,12 +1011,41 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
 
   Widget _buildModalityFilterBar() {
     final List<_ModalityFilterItem> filters = [
-      _ModalityFilterItem(label: 'Todos', modality: null, icon: Icons.grid_view_rounded),
-      _ModalityFilterItem(label: 'Corrida', modality: ActivityModality.run, icon: Icons.directions_run),
-      _ModalityFilterItem(label: 'Caminhada', modality: ActivityModality.walk, icon: Icons.directions_walk),
-      _ModalityFilterItem(label: 'Ergométrica', modality: ActivityModality.stationaryBike, icon: Icons.directions_bike),
-      _ModalityFilterItem(label: 'Pular Corda', modality: ActivityModality.jumpRope, icon: Icons.bolt),
-      _ModalityFilterItem(label: 'Prancha', modality: ActivityModality.plank, icon: Icons.shield),
+      _ModalityFilterItem(
+        label: 'Todos',
+        modality: null,
+        icon: Icons.grid_view_rounded,
+      ),
+      _ModalityFilterItem(
+        label: 'Corrida',
+        modality: ActivityModality.run,
+        icon: Icons.directions_run,
+      ),
+      _ModalityFilterItem(
+        label: 'Esteira',
+        modality: ActivityModality.treadmill,
+        icon: Icons.speed,
+      ),
+      _ModalityFilterItem(
+        label: 'Caminhada',
+        modality: ActivityModality.walk,
+        icon: Icons.directions_walk,
+      ),
+      _ModalityFilterItem(
+        label: 'Ergométrica',
+        modality: ActivityModality.stationaryBike,
+        icon: Icons.directions_bike,
+      ),
+      _ModalityFilterItem(
+        label: 'Pular Corda',
+        modality: ActivityModality.jumpRope,
+        icon: Icons.bolt,
+      ),
+      _ModalityFilterItem(
+        label: 'Prancha',
+        modality: ActivityModality.plank,
+        icon: Icons.shield,
+      ),
     ];
 
     return SingleChildScrollView(
@@ -753,14 +1060,18 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
               avatar: Icon(
                 item.icon,
                 size: 16,
-                color: isSelected ? AppColors.onPrimaryFixed : AppColors.onSurfaceVariant,
+                color: isSelected
+                    ? AppColors.onPrimaryFixed
+                    : AppColors.onSurfaceVariant,
               ),
               label: Text(item.label),
               labelStyle: TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 12,
                 fontWeight: FontWeight.bold,
-                color: isSelected ? AppColors.onPrimaryFixed : AppColors.onSurfaceVariant,
+                color: isSelected
+                    ? AppColors.onPrimaryFixed
+                    : AppColors.onSurfaceVariant,
               ),
               selected: isSelected,
               onSelected: (selected) {
@@ -773,7 +1084,9 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
                 side: BorderSide(
-                  color: isSelected ? AppColors.primaryContainer : AppColors.outlineVariant.withValues(alpha: 0.3),
+                  color: isSelected
+                      ? AppColors.primaryContainer
+                      : AppColors.outlineVariant.withValues(alpha: 0.3),
                 ),
               ),
             ),
@@ -783,7 +1096,12 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
     );
   }
 
-  Widget _buildSectionHeader(String title, IconData icon, bool isCollapsed, VoidCallback onToggle) {
+  Widget _buildSectionHeader(
+    String title,
+    IconData icon,
+    bool isCollapsed,
+    VoidCallback onToggle,
+  ) {
     return Padding(
       padding: const EdgeInsets.only(top: 20, bottom: 12),
       child: InkWell(
@@ -795,19 +1113,25 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
             children: [
               Icon(icon, color: AppColors.primaryContainer, size: 20),
               const SizedBox(width: 8),
-              Text(
-                title.toUpperCase(),
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.primary,
-                  letterSpacing: 1.0,
-                  fontFamily: 'Anybody',
+              Flexible(
+                child: Text(
+                  title.toUpperCase(),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.primary,
+                    letterSpacing: 1.0,
+                    fontFamily: 'Anybody',
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
               Icon(
-                isCollapsed ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_up,
+                isCollapsed
+                    ? Icons.keyboard_arrow_down
+                    : Icons.keyboard_arrow_up,
                 color: AppColors.onSurfaceVariant,
                 size: 18,
               ),
@@ -827,6 +1151,7 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
 
   Widget _buildQuickSetupView() {
     final isBike = _quickModality == ActivityModality.stationaryBike;
+    final isTreadmill = _quickModality == ActivityModality.treadmill;
     String btnText = 'INICIAR CORRIDA';
     IconData headerIcon = Icons.directions_run;
 
@@ -836,6 +1161,15 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
     } else if (_quickModality == ActivityModality.stationaryBike) {
       btnText = 'INICIAR PEDALADA';
       headerIcon = Icons.directions_bike;
+    } else if (isTreadmill) {
+      btnText = 'INICIAR ESTEIRA';
+      headerIcon = Icons.speed;
+    } else if (_quickModality == ActivityModality.jumpRope) {
+      btnText = 'INICIAR PULAR CORDA';
+      headerIcon = Icons.bolt;
+    } else if (_quickModality == ActivityModality.plank) {
+      btnText = 'INICIAR PRANCHA';
+      headerIcon = Icons.hourglass_bottom;
     }
 
     return Column(
@@ -843,7 +1177,12 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
       children: [
         const Text(
           'INICIAR ATIVIDADE',
-          style: TextStyle(fontSize: 36, fontWeight: FontWeight.w800, fontFamily: 'Anybody', color: AppColors.primary),
+          style: TextStyle(
+            fontSize: 36,
+            fontWeight: FontWeight.w800,
+            fontFamily: 'Anybody',
+            color: AppColors.primary,
+          ),
         ),
         const Text(
           'Configure uma atividade rápida baseada em tempo ou distância e inicie imediatamente.',
@@ -851,16 +1190,16 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
         ),
         const SizedBox(height: 32),
 
-        // Modality Selectors
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            _buildQuickModalityOption(ActivityModality.run, Icons.directions_run, 'Corrida'),
-            const SizedBox(width: 12),
-            _buildQuickModalityOption(ActivityModality.walk, Icons.directions_walk, 'Caminhada'),
-            const SizedBox(width: 12),
-            _buildQuickModalityOption(ActivityModality.stationaryBike, Icons.directions_bike, 'Ergométrica'),
-          ],
+        // Full-width selector centers its three shortcuts even on narrow phones.
+        QuickActivitySelector(
+          selected: _quickModality,
+          onSelected: (modality) => setState(() {
+            _quickModality = modality;
+            if (quickActivityUsesTimeOnly(modality)) {
+              _quickIsDistanceMode = false;
+              _quickValue = 30;
+            }
+          }),
         ),
         const SizedBox(height: 48),
 
@@ -883,17 +1222,26 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
         ),
         const SizedBox(height: 24),
 
-        if (isBike)
+        if (quickActivityUsesTimeOnly(_quickModality))
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
               color: AppColors.surfaceContainer,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.outlineVariant.withValues(alpha: 0.15)),
+              border: Border.all(
+                color: AppColors.outlineVariant.withValues(alpha: 0.15),
+              ),
             ),
-            child: const Text(
-              'Ciclismo indoor é uma atividade estática. O treino é baseado em tempo, e você poderá inserir a distância manualmente ao concluir.',
-              style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 12),
+            child: Text(
+              isTreadmill
+                  ? 'Treino indoor por tempo, sem GPS. Ao finalizar, informe a distância exibida na esteira.'
+                  : isBike
+                  ? 'Ciclismo indoor por tempo. Informe a distância manualmente ao concluir.'
+                  : 'Atividade indoor por tempo, sem necessidade de GPS.',
+              style: const TextStyle(
+                color: AppColors.onSurfaceVariant,
+                fontSize: 12,
+              ),
               textAlign: TextAlign.center,
             ),
           )
@@ -901,7 +1249,10 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
           SwitchListTile(
             title: Text(
               _quickIsDistanceMode ? 'Modo Distância' : 'Modo Tempo',
-              style: const TextStyle(color: AppColors.onSurfaceVariant, fontWeight: FontWeight.bold),
+              style: const TextStyle(
+                color: AppColors.onSurfaceVariant,
+                fontWeight: FontWeight.bold,
+              ),
             ),
             value: _quickIsDistanceMode,
             activeThumbColor: AppColors.primaryContainer,
@@ -936,19 +1287,33 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
               workoutTitle = 'Caminhada Livre';
             } else if (_quickModality == ActivityModality.stationaryBike) {
               workoutTitle = 'Bicicleta Ergométrica';
+            } else if (_quickModality == ActivityModality.treadmill) {
+              workoutTitle = 'Esteira Livre';
+            } else if (_quickModality == ActivityModality.jumpRope) {
+              workoutTitle = 'Pular Corda Livre';
+            } else if (_quickModality == ActivityModality.plank) {
+              workoutTitle = 'Prancha Livre';
             }
 
             final intervals = [
               _quickIsDistanceMode
-                  ? WorkoutInterval(type: ActivityType.run, distanceKm: _quickValue)
+                  ? WorkoutInterval(
+                      type: ActivityType.run,
+                      distanceKm: _quickValue,
+                    )
                   : WorkoutInterval(
-                      type: _quickModality == ActivityModality.run
+                      type: _quickModality != ActivityModality.walk
                           ? ActivityType.run
                           : ActivityType.walk,
                       durationSeconds: (_quickValue * 60).toInt(),
                     ),
             ];
-            final stretched = await CorridaAtivaScreen.showPreWorkoutDialog(navigatorContext, workoutTitle, intervals, _quickModality);
+            final stretched = await CorridaAtivaScreen.showPreWorkoutDialog(
+              navigatorContext,
+              workoutTitle,
+              intervals,
+              _quickModality,
+            );
             if (stretched == null || !navigatorContext.mounted) return;
             Navigator.of(navigatorContext).push(
               MaterialPageRoute(
@@ -965,100 +1330,116 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
             backgroundColor: AppColors.primaryContainer,
             foregroundColor: AppColors.onPrimaryFixed,
             minimumSize: const Size(double.infinity, 64),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
           child: Text(
             btnText,
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, letterSpacing: 1.0),
+            style: const TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 16,
+              letterSpacing: 1.0,
+            ),
           ),
         ),
       ],
     );
   }
 
-  Widget _buildQuickModalityOption(ActivityModality modality, IconData icon, String label) {
-    final isSelected = _quickModality == modality;
-    return GestureDetector(
-      onTap: () {
-        setState(() {
-          _quickModality = modality;
-          if (modality == ActivityModality.stationaryBike) {
-            _quickIsDistanceMode = false;
-            _quickValue = 30.0;
-          }
-        });
-      },
-      child: Container(
-        width: 100,
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.primaryContainer : AppColors.surfaceContainer,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isSelected ? AppColors.primaryContainer : AppColors.outlineVariant.withValues(alpha: 0.3),
-            width: 1.5,
-          ),
-        ),
-        child: Column(
-          children: [
-            Icon(
-              icon,
-              color: isSelected ? AppColors.onPrimaryFixed : AppColors.onSurfaceVariant,
-              size: 24,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              label,
-              style: TextStyle(
-                color: isSelected ? AppColors.onPrimaryFixed : AppColors.onSurfaceVariant,
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final customPlans = CustomPlanRepository().customWorkouts;
-    final runPlans = customPlans.asMap().entries.where((e) => e.value.modality == ActivityModality.run).toList();
-    final walkPlans = customPlans.asMap().entries.where((e) => e.value.modality == ActivityModality.walk).toList();
-    final bikePlans = customPlans.asMap().entries.where((e) => e.value.modality == ActivityModality.stationaryBike).toList();
-    final jumpRopePlans = customPlans.asMap().entries.where((e) => e.value.modality == ActivityModality.jumpRope).toList();
-    final plankPlans = customPlans.asMap().entries.where((e) => e.value.modality == ActivityModality.plank).toList();
+    final runPlans = customPlans
+        .asMap()
+        .entries
+        .where((e) => e.value.modality == ActivityModality.run)
+        .toList();
+    final walkPlans = customPlans
+        .asMap()
+        .entries
+        .where((e) => e.value.modality == ActivityModality.walk)
+        .toList();
+    final treadmillPlans = customPlans
+        .asMap()
+        .entries
+        .where((e) => e.value.modality == ActivityModality.treadmill)
+        .toList();
+    final bikePlans = customPlans
+        .asMap()
+        .entries
+        .where((e) => e.value.modality == ActivityModality.stationaryBike)
+        .toList();
+    final jumpRopePlans = customPlans
+        .asMap()
+        .entries
+        .where((e) => e.value.modality == ActivityModality.jumpRope)
+        .toList();
+    final plankPlans = customPlans
+        .asMap()
+        .entries
+        .where((e) => e.value.modality == ActivityModality.plank)
+        .toList();
 
     final isAerobics = _activeTab == 1;
 
-    final showRun = isAerobics && (_selectedModalityFilter == null || _selectedModalityFilter == ActivityModality.run);
-    final showWalk = isAerobics && (_selectedModalityFilter == null || _selectedModalityFilter == ActivityModality.walk);
-    final showBike = isAerobics && (_selectedModalityFilter == null || _selectedModalityFilter == ActivityModality.stationaryBike);
-    final showJumpRope = isAerobics && (_selectedModalityFilter == null || _selectedModalityFilter == ActivityModality.jumpRope);
-    final showPlank = isAerobics && (_selectedModalityFilter == null || _selectedModalityFilter == ActivityModality.plank);
+    final showRun =
+        isAerobics &&
+        (_selectedModalityFilter == null ||
+            _selectedModalityFilter == ActivityModality.run);
+    final showWalk =
+        isAerobics &&
+        (_selectedModalityFilter == null ||
+            _selectedModalityFilter == ActivityModality.walk);
+    final showTreadmill =
+        isAerobics &&
+        (_selectedModalityFilter == null ||
+            _selectedModalityFilter == ActivityModality.treadmill);
+    final showBike =
+        isAerobics &&
+        (_selectedModalityFilter == null ||
+            _selectedModalityFilter == ActivityModality.stationaryBike);
+    final showJumpRope =
+        isAerobics &&
+        (_selectedModalityFilter == null ||
+            _selectedModalityFilter == ActivityModality.jumpRope);
+    final showPlank =
+        isAerobics &&
+        (_selectedModalityFilter == null ||
+            _selectedModalityFilter == ActivityModality.plank);
 
-    final hasFilteredCustom = (showRun && runPlans.isNotEmpty) ||
+    final hasFilteredCustom =
+        (showRun && runPlans.isNotEmpty) ||
         (showWalk && walkPlans.isNotEmpty) ||
+        (showTreadmill && treadmillPlans.isNotEmpty) ||
         (showBike && bikePlans.isNotEmpty) ||
         (showJumpRope && jumpRopePlans.isNotEmpty) ||
         (showPlank && plankPlans.isNotEmpty);
 
-    final hasAnyCustomForTab = runPlans.isNotEmpty || walkPlans.isNotEmpty || bikePlans.isNotEmpty || jumpRopePlans.isNotEmpty || plankPlans.isNotEmpty;
+    final hasAnyCustomForTab =
+        runPlans.isNotEmpty ||
+        walkPlans.isNotEmpty ||
+        treadmillPlans.isNotEmpty ||
+        bikePlans.isNotEmpty ||
+        jumpRopePlans.isNotEmpty ||
+        plankPlans.isNotEmpty;
 
     final String emptyCustomText;
     if (_selectedModalityFilter == null) {
-      emptyCustomText = 'Nenhum treino cardio/aeróbico personalizado encontrado.';
+      emptyCustomText =
+          'Nenhum treino cardio/aeróbico personalizado encontrado.';
     } else {
-      final modalityName = _selectedModalityFilter == ActivityModality.run 
-          ? "Corrida" 
-          : _selectedModalityFilter == ActivityModality.walk 
-              ? "Caminhada" 
-              : _selectedModalityFilter == ActivityModality.stationaryBike 
-                  ? "Bicicleta" 
-                  : _selectedModalityFilter == ActivityModality.jumpRope
-                      ? "Pular Corda"
-                      : "Prancha";
+      final modalityName = _selectedModalityFilter == ActivityModality.run
+          ? "Corrida"
+          : _selectedModalityFilter == ActivityModality.walk
+          ? "Caminhada"
+          : _selectedModalityFilter == ActivityModality.treadmill
+          ? "Esteira"
+          : _selectedModalityFilter == ActivityModality.stationaryBike
+          ? "Bicicleta"
+          : _selectedModalityFilter == ActivityModality.jumpRope
+          ? "Pular Corda"
+          : "Prancha";
       emptyCustomText = 'Nenhum treino de $modalityName encontrado.';
     }
 
@@ -1068,12 +1449,32 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
         elevation: 0,
         title: const Row(
           children: [
-            CircleAvatar(radius: 20, backgroundColor: AppColors.surfaceContainer),
+            CircleAvatar(
+              radius: 20,
+              backgroundColor: AppColors.surfaceContainer,
+            ),
             SizedBox(width: 16),
-            Text('STRIDE_PRO', style: TextStyle(fontFamily: 'Anybody', fontWeight: FontWeight.w900, fontSize: 24, color: AppColors.primaryContainer, fontStyle: FontStyle.italic)),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'STRIDE_PRO',
+                  style: TextStyle(
+                    fontFamily: 'Anybody',
+                    fontWeight: FontWeight.w900,
+                    fontSize: 24,
+                    color: AppColors.primaryContainer,
+                    fontStyle: FontStyle.italic,
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
-        actions: [IconButton(icon: const Icon(Icons.notifications), onPressed: () {})],
+        actions: [
+          IconButton(icon: const Icon(Icons.notifications), onPressed: () {}),
+        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
@@ -1087,32 +1488,69 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
               const SizedBox(height: 24),
             ] else
               const SizedBox(height: 8),
-            
+
             if (_activeTab == 0) ...[
               _buildQuickSetupView(),
             ] else if (_activeTab == 1) ...[
               const Text(
                 'PLANOS DE CARDIO',
-                style: TextStyle(fontSize: 36, fontWeight: FontWeight.w800, fontFamily: 'Anybody', color: AppColors.primary),
+                style: TextStyle(
+                  fontSize: 36,
+                  fontWeight: FontWeight.w800,
+                  fontFamily: 'Anybody',
+                  color: AppColors.primary,
+                ),
               ),
               const Text(
                 'Selecione seu próximo marco. Rotinas de alta intensidade projetadas para progressão cinética.',
-                style: TextStyle(fontSize: 18, color: AppColors.onSurfaceVariant),
+                style: TextStyle(
+                  fontSize: 18,
+                  color: AppColors.onSurfaceVariant,
+                ),
               ),
               const SizedBox(height: 16),
-              
+
               if (showRun) ...[
                 _buildSectionHeader(
                   'Corrida',
                   Icons.directions_run,
                   _collapsedSections['plan_corrida'] ?? false,
-                  () => setState(() => _collapsedSections['plan_corrida'] = !(_collapsedSections['plan_corrida'] ?? false)),
+                  () => setState(
+                    () => _collapsedSections['plan_corrida'] =
+                        !(_collapsedSections['plan_corrida'] ?? false),
+                  ),
                 ),
                 if (!(_collapsedSections['plan_corrida'] ?? false))
                   TrainingPlanCard(
-                    title: 'Fundação 5km',
-                    level: 'INTERMEDIÁRIO',
-                    description: 'O núcleo da corrida de distância. Domine o limiar aeróbico e construa um motor cardiovascular implacável ao longo de 6 semanas intensivas.',
+                    title: 'Fundação 5 km • Corrida',
+                    level: 'INICIANTE → INTERMEDIÁRIO',
+                    description:
+                        'Oito semanas de corrida na rua ou pista: progressão de tempo e distância com GPS e três sessões diferentes a cada semana.',
+                    duration: '8 SEM',
+                    isActive: true,
+                    plan: plan5kmCorrida,
+                    isFollowed: _selectedPlanTitle == plan5kmCorrida.title,
+                    onToggleFollow: () =>
+                        _toggleFollowPlan(plan5kmCorrida.title),
+                  ),
+              ],
+
+              if (showTreadmill) ...[
+                _buildSectionHeader(
+                  'Esteira',
+                  Icons.speed,
+                  _collapsedSections['plan_esteira'] ?? false,
+                  () => setState(
+                    () => _collapsedSections['plan_esteira'] =
+                        !(_collapsedSections['plan_esteira'] ?? false),
+                  ),
+                ),
+                if (!(_collapsedSections['plan_esteira'] ?? false))
+                  TrainingPlanCard(
+                    title: '5 km na Esteira',
+                    level: 'INICIANTE → INTERMEDIÁRIO',
+                    description:
+                        'Plano progressivo de 8 semanas. O app informa velocidade em km/h, inclinação, próximo ajuste e permite confirmar a distância real mostrada no painel da esteira.',
                     duration: '8 SEM',
                     isActive: true,
                     plan: plan5km,
@@ -1120,19 +1558,23 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
                     onToggleFollow: () => _toggleFollowPlan(plan5km.title),
                   ),
               ],
-              
+
               if (showBike) ...[
                 _buildSectionHeader(
                   'Bicicleta Ergométrica',
                   Icons.directions_bike,
                   _collapsedSections['plan_ergometrica'] ?? false,
-                  () => setState(() => _collapsedSections['plan_ergometrica'] = !(_collapsedSections['plan_ergometrica'] ?? false)),
+                  () => setState(
+                    () => _collapsedSections['plan_ergometrica'] =
+                        !(_collapsedSections['plan_ergometrica'] ?? false),
+                  ),
                 ),
                 if (!(_collapsedSections['plan_ergometrica'] ?? false)) ...[
                   TrainingPlanCard(
                     title: 'Cardio HIIT Ergométrica',
                     level: 'INICIANTE',
-                    description: 'Acelere seu metabolismo e queime calorias com sessões intervaladas de alta intensidade desenhadas especificamente para ciclismo indoor.',
+                    description:
+                        'Acelere seu metabolismo e queime calorias com sessões intervaladas de alta intensidade desenhadas especificamente para ciclismo indoor.',
                     duration: '4 SEM',
                     isActive: false,
                     plan: planBike,
@@ -1143,140 +1585,193 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
                   TrainingPlanCard(
                     title: 'HIIT Intermediário Ergométrica',
                     level: 'INTERMEDIÁRIO',
-                    description: 'Desafie seu limiar de lactato com intervalos de potência estendida e tempo de recuperação reduzido na bicicleta ergométrica.',
+                    description:
+                        'Desafie seu limiar de lactato com intervalos de potência estendida e tempo de recuperação reduzido na bicicleta ergométrica.',
                     duration: '6 SEM',
                     isActive: false,
                     plan: planBikeIntermediate,
-                    isFollowed: _selectedPlanTitle == planBikeIntermediate.title,
-                    onToggleFollow: () => _toggleFollowPlan(planBikeIntermediate.title),
+                    isFollowed:
+                        _selectedPlanTitle == planBikeIntermediate.title,
+                    onToggleFollow: () =>
+                        _toggleFollowPlan(planBikeIntermediate.title),
                   ),
                   const SizedBox(height: 16),
                   TrainingPlanCard(
                     title: 'Power Endurance Ergométrica',
                     level: 'AVANÇADO',
-                    description: 'Rotina implacável de potência e resistência extrema com intervalos longos e mínima recuperação para atletas avançados.',
+                    description:
+                        'Rotina implacável de potência e resistência extrema com intervalos longos e mínima recuperação para atletas avançados.',
                     duration: '8 SEM',
                     isActive: false,
                     plan: planBikeAdvanced,
                     isFollowed: _selectedPlanTitle == planBikeAdvanced.title,
-                    onToggleFollow: () => _toggleFollowPlan(planBikeAdvanced.title),
+                    onToggleFollow: () =>
+                        _toggleFollowPlan(planBikeAdvanced.title),
                   ),
                 ],
               ],
-              
+
               if (showJumpRope) ...[
                 if (showBike) const SizedBox(height: 16),
                 _buildSectionHeader(
                   'Pular Corda',
                   Icons.bolt,
                   _collapsedSections['plan_pular_corda'] ?? false,
-                  () => setState(() => _collapsedSections['plan_pular_corda'] = !(_collapsedSections['plan_pular_corda'] ?? false)),
+                  () => setState(
+                    () => _collapsedSections['plan_pular_corda'] =
+                        !(_collapsedSections['plan_pular_corda'] ?? false),
+                  ),
                 ),
                 if (!(_collapsedSections['plan_pular_corda'] ?? false)) ...[
                   TrainingPlanCard(
                     title: 'Pular Corda Iniciante',
                     level: 'INICIANTE',
-                    description: 'Construa sua coordenação, ritmo e resistência cardiovascular básica com este programa de 4 semanas. Perfeito para quem está começando.',
+                    description:
+                        'Construa sua coordenação, ritmo e resistência cardiovascular básica com este programa de 4 semanas. Perfeito para quem está começando.',
                     duration: '4 SEM',
                     isActive: false,
                     plan: planJumpRopeBeginner,
-                    isFollowed: _selectedPlanTitle == planJumpRopeBeginner.title,
-                    onToggleFollow: () => _toggleFollowPlan(planJumpRopeBeginner.title),
+                    isFollowed:
+                        _selectedPlanTitle == planJumpRopeBeginner.title,
+                    onToggleFollow: () =>
+                        _toggleFollowPlan(planJumpRopeBeginner.title),
                   ),
                   const SizedBox(height: 16),
                   TrainingPlanCard(
                     title: 'Pular Corda Intermediário',
                     level: 'INTERMEDIÁRIO',
-                    description: 'Aumente a intensidade e o ritmo dos seus saltos com este programa de 6 semanas, reduzindo o tempo de descanso e adicionando variações de ritmo.',
+                    description:
+                        'Aumente a intensidade e o ritmo dos seus saltos com este programa de 6 semanas, reduzindo o tempo de descanso e adicionando variações de ritmo.',
                     duration: '6 SEM',
                     isActive: false,
                     plan: planJumpRopeIntermediate,
-                    isFollowed: _selectedPlanTitle == planJumpRopeIntermediate.title,
-                    onToggleFollow: () => _toggleFollowPlan(planJumpRopeIntermediate.title),
+                    isFollowed:
+                        _selectedPlanTitle == planJumpRopeIntermediate.title,
+                    onToggleFollow: () =>
+                        _toggleFollowPlan(planJumpRopeIntermediate.title),
                   ),
                   const SizedBox(height: 16),
                   TrainingPlanCard(
                     title: 'Pular Corda Avançado',
                     level: 'AVANÇADO',
-                    description: 'Programa implacável de 8 semanas com foco em alta intensidade (HIIT), resistência extrema e velocidade para atletas experientes.',
+                    description:
+                        'Programa implacável de 8 semanas com foco em alta intensidade (HIIT), resistência extrema e velocidade para atletas experientes.',
                     duration: '8 SEM',
                     isActive: false,
                     plan: planJumpRopeAdvanced,
-                    isFollowed: _selectedPlanTitle == planJumpRopeAdvanced.title,
-                    onToggleFollow: () => _toggleFollowPlan(planJumpRopeAdvanced.title),
+                    isFollowed:
+                        _selectedPlanTitle == planJumpRopeAdvanced.title,
+                    onToggleFollow: () =>
+                        _toggleFollowPlan(planJumpRopeAdvanced.title),
                   ),
                 ],
               ],
 
               if (showPlank) ...[
-                if (showJumpRope || showBike || showRun || showWalk) const SizedBox(height: 16),
+                if (showJumpRope || showBike || showRun || showWalk)
+                  const SizedBox(height: 16),
                 _buildSectionHeader(
                   'Prancha',
                   Icons.shield,
                   _collapsedSections['plan_prancha'] ?? false,
-                  () => setState(() => _collapsedSections['plan_prancha'] = !(_collapsedSections['plan_prancha'] ?? false)),
+                  () => setState(
+                    () => _collapsedSections['plan_prancha'] =
+                        !(_collapsedSections['plan_prancha'] ?? false),
+                  ),
                 ),
                 if (!(_collapsedSections['plan_prancha'] ?? false)) ...[
                   TrainingPlanCard(
                     title: 'Prancha Iniciante',
                     level: 'INICIANTE',
-                    description: 'Fortaleça seu core com este programa de 4 semanas. Focado na base estrutural da prancha com intervalos acessíveis.',
+                    description:
+                        'Fortaleça seu core com este programa de 4 semanas. Focado na base estrutural da prancha com intervalos acessíveis.',
                     duration: '4 SEM',
                     isActive: false,
                     plan: planPlankBeginner,
                     isFollowed: _selectedPlanTitle == planPlankBeginner.title,
-                    onToggleFollow: () => _toggleFollowPlan(planPlankBeginner.title),
+                    onToggleFollow: () =>
+                        _toggleFollowPlan(planPlankBeginner.title),
                   ),
                   const SizedBox(height: 16),
                   TrainingPlanCard(
                     title: 'Prancha Intermediário',
                     level: 'INTERMEDIÁRIO',
-                    description: 'Desafie sua estabilidade abdominal com este programa de 6 semanas, aumentando o tempo de prancha e reduzindo a recuperação.',
+                    description:
+                        'Desafie sua estabilidade abdominal com este programa de 6 semanas, aumentando o tempo de prancha e reduzindo a recuperação.',
                     duration: '6 SEM',
                     isActive: false,
                     plan: planPlankIntermediate,
-                    isFollowed: _selectedPlanTitle == planPlankIntermediate.title,
-                    onToggleFollow: () => _toggleFollowPlan(planPlankIntermediate.title),
+                    isFollowed:
+                        _selectedPlanTitle == planPlankIntermediate.title,
+                    onToggleFollow: () =>
+                        _toggleFollowPlan(planPlankIntermediate.title),
                   ),
                   const SizedBox(height: 16),
                   TrainingPlanCard(
                     title: 'Prancha Avançado',
                     level: 'AVANÇADO',
-                    description: 'Programa implacável de 8 semanas para atletas. Tiros longos de prancha com tempo de recuperação extremamente curto.',
+                    description:
+                        'Programa implacável de 8 semanas para atletas. Tiros longos de prancha com tempo de recuperação extremamente curto.',
                     duration: '8 SEM',
                     isActive: false,
                     plan: planPlankAdvanced,
                     isFollowed: _selectedPlanTitle == planPlankAdvanced.title,
-                    onToggleFollow: () => _toggleFollowPlan(planPlankAdvanced.title),
+                    onToggleFollow: () =>
+                        _toggleFollowPlan(planPlankAdvanced.title),
                   ),
                 ],
               ],
-              
+
               const SizedBox(height: 32),
-              const Text('MEUS TREINOS', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.primary, fontFamily: 'Anybody')),
+              const Text(
+                'MEUS TREINOS',
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary,
+                  fontFamily: 'Anybody',
+                ),
+              ),
               const SizedBox(height: 16),
-              
+
               if (!hasAnyCustomForTab)
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 16),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 32,
+                    horizontal: 16,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.surfaceContainerLow,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.outlineVariant.withValues(alpha: 0.1)),
+                    border: Border.all(
+                      color: AppColors.outlineVariant.withValues(alpha: 0.1),
+                    ),
                   ),
                   child: Column(
                     children: [
-                      const Icon(Icons.directions_run, color: AppColors.outlineVariant, size: 48),
+                      const Icon(
+                        Icons.directions_run,
+                        color: AppColors.outlineVariant,
+                        size: 48,
+                      ),
                       const SizedBox(height: 16),
                       const Text(
                         'Nenhum treino de Cardio personalizado',
-                        style: TextStyle(color: AppColors.primary, fontSize: 16, fontWeight: FontWeight.bold, fontFamily: 'Anybody'),
+                        style: TextStyle(
+                          color: AppColors.primary,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          fontFamily: 'Anybody',
+                        ),
                       ),
                       const SizedBox(height: 4),
                       const Text(
                         'Toque no "+" abaixo para criar seu primeiro treino!',
-                        style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 13),
+                        style: TextStyle(
+                          color: AppColors.onSurfaceVariant,
+                          fontSize: 13,
+                        ),
                         textAlign: TextAlign.center,
                       ),
                     ],
@@ -1288,20 +1783,54 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
                   child: Center(
                     child: Text(
                       emptyCustomText,
-                      style: const TextStyle(color: AppColors.onSurfaceVariant, fontSize: 14, fontFamily: 'Inter'),
+                      style: const TextStyle(
+                        color: AppColors.onSurfaceVariant,
+                        fontSize: 14,
+                        fontFamily: 'Inter',
+                      ),
                     ),
                   ),
                 )
               else ...[
+                if (showTreadmill && treadmillPlans.isNotEmpty) ...[
+                  _buildSectionHeader(
+                    'Esteira',
+                    Icons.speed,
+                    _collapsedSections['my_esteira'] ?? false,
+                    () => setState(
+                      () => _collapsedSections['my_esteira'] =
+                          !(_collapsedSections['my_esteira'] ?? false),
+                    ),
+                  ),
+                  if (!(_collapsedSections['my_esteira'] ?? false)) ...[
+                    ...treadmillPlans.map(
+                      (entry) => _buildCustomWorkoutCard(
+                        context,
+                        entry.key,
+                        entry.value,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                ],
                 if (showRun && runPlans.isNotEmpty) ...[
                   _buildSectionHeader(
                     'Corrida',
                     Icons.directions_run,
                     _collapsedSections['my_corrida'] ?? false,
-                    () => setState(() => _collapsedSections['my_corrida'] = !(_collapsedSections['my_corrida'] ?? false)),
+                    () => setState(
+                      () => _collapsedSections['my_corrida'] =
+                          !(_collapsedSections['my_corrida'] ?? false),
+                    ),
                   ),
                   if (!(_collapsedSections['my_corrida'] ?? false)) ...[
-                    ...runPlans.map((entry) => _buildCustomWorkoutCard(context, entry.key, entry.value)),
+                    ...runPlans.map(
+                      (entry) => _buildCustomWorkoutCard(
+                        context,
+                        entry.key,
+                        entry.value,
+                      ),
+                    ),
                     const SizedBox(height: 16),
                   ],
                 ],
@@ -1310,10 +1839,19 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
                     'Caminhada',
                     Icons.directions_walk,
                     _collapsedSections['my_caminhada'] ?? false,
-                    () => setState(() => _collapsedSections['my_caminhada'] = !(_collapsedSections['my_caminhada'] ?? false)),
+                    () => setState(
+                      () => _collapsedSections['my_caminhada'] =
+                          !(_collapsedSections['my_caminhada'] ?? false),
+                    ),
                   ),
                   if (!(_collapsedSections['my_caminhada'] ?? false)) ...[
-                    ...walkPlans.map((entry) => _buildCustomWorkoutCard(context, entry.key, entry.value)),
+                    ...walkPlans.map(
+                      (entry) => _buildCustomWorkoutCard(
+                        context,
+                        entry.key,
+                        entry.value,
+                      ),
+                    ),
                     const SizedBox(height: 16),
                   ],
                 ],
@@ -1322,10 +1860,19 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
                     'Bicicleta Ergométrica',
                     Icons.directions_bike,
                     _collapsedSections['my_ergometrica'] ?? false,
-                    () => setState(() => _collapsedSections['my_ergometrica'] = !(_collapsedSections['my_ergometrica'] ?? false)),
+                    () => setState(
+                      () => _collapsedSections['my_ergometrica'] =
+                          !(_collapsedSections['my_ergometrica'] ?? false),
+                    ),
                   ),
                   if (!(_collapsedSections['my_ergometrica'] ?? false)) ...[
-                    ...bikePlans.map((entry) => _buildCustomWorkoutCard(context, entry.key, entry.value)),
+                    ...bikePlans.map(
+                      (entry) => _buildCustomWorkoutCard(
+                        context,
+                        entry.key,
+                        entry.value,
+                      ),
+                    ),
                     const SizedBox(height: 16),
                   ],
                 ],
@@ -1334,10 +1881,19 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
                     'Pular Corda',
                     Icons.bolt,
                     _collapsedSections['my_pular_corda'] ?? false,
-                    () => setState(() => _collapsedSections['my_pular_corda'] = !(_collapsedSections['my_pular_corda'] ?? false)),
+                    () => setState(
+                      () => _collapsedSections['my_pular_corda'] =
+                          !(_collapsedSections['my_pular_corda'] ?? false),
+                    ),
                   ),
                   if (!(_collapsedSections['my_pular_corda'] ?? false)) ...[
-                    ...jumpRopePlans.map((entry) => _buildCustomWorkoutCard(context, entry.key, entry.value)),
+                    ...jumpRopePlans.map(
+                      (entry) => _buildCustomWorkoutCard(
+                        context,
+                        entry.key,
+                        entry.value,
+                      ),
+                    ),
                   ],
                 ],
                 if (showPlank && plankPlans.isNotEmpty) ...[
@@ -1345,10 +1901,19 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
                     'Prancha',
                     Icons.shield,
                     _collapsedSections['my_prancha'] ?? false,
-                    () => setState(() => _collapsedSections['my_prancha'] = !(_collapsedSections['my_prancha'] ?? false)),
+                    () => setState(
+                      () => _collapsedSections['my_prancha'] =
+                          !(_collapsedSections['my_prancha'] ?? false),
+                    ),
                   ),
                   if (!(_collapsedSections['my_prancha'] ?? false)) ...[
-                    ...plankPlans.map((entry) => _buildCustomWorkoutCard(context, entry.key, entry.value)),
+                    ...plankPlans.map(
+                      (entry) => _buildCustomWorkoutCard(
+                        context,
+                        entry.key,
+                        entry.value,
+                      ),
+                    ),
                   ],
                 ],
               ],
@@ -1360,7 +1925,11 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
       floatingActionButton: _activeTab == 1
           ? FloatingActionButton(
               onPressed: () async {
-                await Navigator.of(context).push(MaterialPageRoute(builder: (context) => const CreatePlanScreen()));
+                await Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (context) => const CreatePlanScreen(),
+                  ),
+                );
                 _loadCustomPlans();
               },
               backgroundColor: AppColors.primaryContainer,
@@ -1373,36 +1942,67 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
   bool _hasInitialStretching(List<WorkoutInterval> intervals) {
     if (intervals.isEmpty) return false;
     final first = intervals.first;
-    return first.type == ActivityType.walk && (first.durationSeconds == 300 || first.durationSeconds == 60 || first.durationSeconds == 120);
+    return first.type == ActivityType.walk &&
+        (first.durationSeconds == 300 ||
+            first.durationSeconds == 60 ||
+            first.durationSeconds == 120);
   }
 
   bool _hasFinalStretching(List<WorkoutInterval> intervals) {
     if (intervals.length < 2) return false;
     final last = intervals.last;
-    return last.type == ActivityType.walk && (last.durationSeconds == 300 || last.durationSeconds == 60 || last.durationSeconds == 120);
+    return last.type == ActivityType.walk &&
+        (last.durationSeconds == 300 ||
+            last.durationSeconds == 60 ||
+            last.durationSeconds == 120);
   }
 
-  List<WorkoutInterval> _setupIntervalsForOption(List<WorkoutInterval> originalIntervals, StretchingOption option, ActivityModality modality) {
+  List<WorkoutInterval> _setupIntervalsForOption(
+    List<WorkoutInterval> originalIntervals,
+    StretchingOption option,
+    ActivityModality modality,
+  ) {
     List<WorkoutInterval> list = List.from(originalIntervals);
     final bool hasInitial = _hasInitialStretching(list);
     final bool hasFinal = _hasFinalStretching(list);
 
-    if (hasInitial && (option == StretchingOption.onlyFinal || option == StretchingOption.none)) {
+    if (hasInitial &&
+        (option == StretchingOption.onlyFinal ||
+            option == StretchingOption.none)) {
       list.removeAt(0);
     }
-    if (hasFinal && (option == StretchingOption.onlyInitial || option == StretchingOption.none)) {
+    if (hasFinal &&
+        (option == StretchingOption.onlyInitial ||
+            option == StretchingOption.none)) {
       list.removeLast();
     }
 
-    final stretchDuration = modality == ActivityModality.plank ? 60 : (modality == ActivityModality.jumpRope ? 120 : 300);
+    final stretchDuration = modality == ActivityModality.plank
+        ? 60
+        : (modality == ActivityModality.jumpRope ? 120 : 300);
     final bool nowHasInitial = _hasInitialStretching(list);
     final bool nowHasFinal = _hasFinalStretching(list);
 
-    if (!nowHasInitial && (option == StretchingOption.both || option == StretchingOption.onlyInitial)) {
-      list.insert(0, WorkoutInterval(type: ActivityType.walk, durationSeconds: stretchDuration));
+    if (!nowHasInitial &&
+        (option == StretchingOption.both ||
+            option == StretchingOption.onlyInitial)) {
+      list.insert(
+        0,
+        WorkoutInterval(
+          type: ActivityType.walk,
+          durationSeconds: stretchDuration,
+        ),
+      );
     }
-    if (!nowHasFinal && (option == StretchingOption.both || option == StretchingOption.onlyFinal)) {
-      list.add(WorkoutInterval(type: ActivityType.walk, durationSeconds: stretchDuration));
+    if (!nowHasFinal &&
+        (option == StretchingOption.both ||
+            option == StretchingOption.onlyFinal)) {
+      list.add(
+        WorkoutInterval(
+          type: ActivityType.walk,
+          durationSeconds: stretchDuration,
+        ),
+      );
     }
 
     return list;
@@ -1417,26 +2017,16 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
     VoidCallback onTap,
   ) {
     final isSelected = option == selectedOption;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.primaryContainer : AppColors.surfaceContainer,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: isSelected ? AppColors.primaryContainer : AppColors.outlineVariant.withValues(alpha: 0.3),
-            width: 1,
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: isSelected ? AppColors.onPrimaryFixed : AppColors.onSurfaceVariant,
-            fontSize: 11,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
+    return ChoiceChip(
+      label: Text(label),
+      selected: isSelected,
+      onSelected: (_) => onTap(),
+      labelStyle: TextStyle(
+        color: isSelected
+            ? AppColors.onPrimaryFixed
+            : AppColors.onSurfaceVariant,
+        fontSize: 12,
+        fontWeight: FontWeight.bold,
       ),
     );
   }

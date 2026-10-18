@@ -6,11 +6,14 @@
 // tree, read text, and verify that the values of widget properties are correct.
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/material.dart';
 
 import 'package:keepuntildown/main.dart';
 
 void main() {
-  testWidgets('App loads and navigation bar is displayed', (WidgetTester tester) async {
+  testWidgets('App loads and navigation bar is displayed', (
+    WidgetTester tester,
+  ) async {
     // Build our app and trigger a frame.
     await tester.pumpWidget(const MyApp());
 
@@ -19,5 +22,34 @@ void main() {
     expect(find.text('Cardio'), findsOneWidget);
     expect(find.text('Academia'), findsOneWidget);
     expect(find.text('Perfil'), findsOneWidget);
+    expect(find.text('Cardápio'), findsOneWidget);
+  });
+
+  testWidgets('cardápio opens without overflow on a narrow phone', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MyApp());
+    await tester.tap(find.byIcon(Icons.restaurant_menu_outlined));
+    await tester.pumpAndSettle();
+    expect(find.text('Metas e biometria'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Cardápio'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('0 de 28 refeições planejadas'), findsOneWidget);
+    expect(find.textContaining('Segunda ·'), findsOneWidget);
+    expect(find.textContaining('Domingo ·'), findsOneWidget);
+    await tester.tap(find.text('Dia'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('0 de 4 refeições planejadas'), findsOneWidget);
+    expect(find.text('Escolher receita'), findsNWidgets(4));
+
+    await tester.tap(find.text('Receitas').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Nova receita'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

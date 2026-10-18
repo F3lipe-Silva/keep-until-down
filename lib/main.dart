@@ -8,34 +8,128 @@ import 'repositories/goal_repository.dart';
 import 'repositories/shoe_repository.dart';
 import 'repositories/gym_repository.dart';
 import 'repositories/custom_plan_repository.dart';
+import 'repositories/nutrition_repository.dart';
 import 'services/workout_background_service.dart';
 import 'services/notification_service.dart';
+import 'services/auth_service.dart';
+import 'services/app_data_service.dart';
+import 'services/cloud_sync_service.dart';
+import 'services/local_storage_service.dart';
 
-void main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  await NotificationService.initialize();
-  await WorkoutBackgroundService.initialize();
+  runApp(MyApp(initialization: _initializeApp()));
+}
+
+Future<void> _initializeApp() async {
+  await LocalStorageService().initialize();
+  await AuthService().initialize();
+
   await Future.wait([
-    ProfileRepository().load(),
-    WorkoutRepository().loadWorkouts(),
-    WeeklyRoutineRepository().load(),
-    GoalRepository().loadGoal(),
-    ShoeRepository().loadShoes(),
-    GymRepository().loadAll(),
-    CustomPlanRepository().loadCustomWorkouts(),
+    _safeInitialize('notificações', NotificationService.initialize),
+    _safeInitialize('serviço de treino', WorkoutBackgroundService.initialize),
+    _safeInitialize('perfil', ProfileRepository().load),
+    _safeInitialize('histórico de treinos', WorkoutRepository().loadWorkouts),
+    _safeInitialize('rotina semanal', WeeklyRoutineRepository().load),
+    _safeInitialize('metas', GoalRepository().loadGoal),
+    _safeInitialize('tênis', ShoeRepository().loadShoes),
+    _safeInitialize('academia', GymRepository().loadAll),
+    _safeInitialize(
+      'planos personalizados',
+      CustomPlanRepository().loadCustomWorkouts,
+    ),
+    _safeInitialize('alimentação', NutritionRepository().load),
   ]);
-  runApp(const MyApp());
+
+  if (AuthService().isAuthenticated && !AuthService().isOfflineSession) {
+    try {
+      await CloudSyncService().syncNow().timeout(const Duration(seconds: 5));
+      await AppDataService.reloadAll();
+    } catch (error) {
+      debugPrint('Sincronização inicial indisponível: $error');
+    }
+  }
+}
+
+Future<void> _safeInitialize(
+  String label,
+  Future<void> Function() operation,
+) async {
+  try {
+    await operation();
+  } catch (error) {
+    debugPrint('Falha ao inicializar $label: $error');
+  }
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  final Future<void>? initialization;
+
+  const MyApp({super.key, this.initialization});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Keep Until Down',
       theme: AppTheme.darkTheme,
-      home: const MainNavigation(),
+      debugShowCheckedModeBanner: false,
+      home: initialization == null
+          ? const MainNavigation()
+          : _AppBootstrap(initialization: initialization!),
+    );
+  }
+}
+
+class _AppBootstrap extends StatelessWidget {
+  final Future<void> initialization;
+
+  const _AppBootstrap({required this.initialization});
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<void>(
+      future: initialization,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.done) {
+          return const MainNavigation();
+        }
+
+        return const Scaffold(
+          body: SafeArea(
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.fitness_center,
+                    size: 48,
+                    color: AppColors.primaryContainer,
+                  ),
+                  SizedBox(height: 18),
+                  Text(
+                    'KEEP UNTIL DOWN',
+                    style: TextStyle(
+                      color: AppColors.primary,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 1.2,
+                    ),
+                  ),
+                  SizedBox(height: 20),
+                  SizedBox(
+                    width: 26,
+                    height: 26,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 3,
+                      color: AppColors.primaryContainer,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

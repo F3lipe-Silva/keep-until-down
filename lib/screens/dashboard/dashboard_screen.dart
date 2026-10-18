@@ -35,16 +35,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void initState() {
     super.initState();
-    _loadData();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _checkSundayAlert();
+    });
   }
 
   Future<void> _loadData() async {
-    await ProfileRepository().load();
-    await WorkoutRepository().loadWorkouts();
-    await GoalRepository().loadGoal();
-    await WeeklyRoutineRepository().load();
+    await Future.wait([
+      ProfileRepository().load(),
+      WorkoutRepository().loadWorkouts(),
+      GoalRepository().loadGoal(),
+      WeeklyRoutineRepository().load(),
+    ]);
+    if (!mounted) return;
     setState(() {});
-    if (mounted) _checkSundayAlert();
+    _checkSundayAlert();
   }
 
   void _checkSundayAlert() {
@@ -57,7 +62,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surfaceContainerHigh,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Row(
           children: [
             Icon(Icons.event_note, color: AppColors.primaryContainer),
@@ -65,7 +69,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
             Expanded(
               child: Text(
                 'PLANEJAR A SEMANA',
-                style: TextStyle(color: AppColors.primary, fontFamily: 'Anybody', fontSize: 18),
+                style: TextStyle(
+                  color: AppColors.primary,
+                  fontFamily: 'Anybody',
+                  fontSize: 18,
+                ),
               ),
             ),
           ],
@@ -78,21 +86,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('DEPOIS', style: TextStyle(color: AppColors.onSurfaceVariant)),
+            child: const Text(
+              'DEPOIS',
+              style: TextStyle(color: AppColors.onSurfaceVariant),
+            ),
           ),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primaryContainer,
-                  foregroundColor: AppColors.onPrimaryFixed,
-                ),
-                onPressed: () {
-                  Navigator.pop(ctx);
-                  Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const WeeklyRoutineScreen()),
-                  );
-                },
-                child: const Text('VER ROTINA', style: TextStyle(fontWeight: FontWeight.bold)),
-              ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primaryContainer,
+              foregroundColor: AppColors.onPrimaryFixed,
+            ),
+            onPressed: () {
+              Navigator.pop(ctx);
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const WeeklyRoutineScreen()),
+              );
+            },
+            child: const Text(
+              'VER ROTINA',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ),
         ],
       ),
     );
@@ -101,9 +115,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final workouts = WorkoutRepository().workouts;
-    final totalDistance = workouts.fold(0.0, (sum, w) => sum + (w.distance ?? 0.0));
+    final totalDistance = workouts.fold(
+      0.0,
+      (sum, w) => sum + (w.distance ?? 0.0),
+    );
     final totalTime = workouts.fold(0, (sum, w) => sum + w.totalSeconds);
-    
+
     // Convert seconds to H and M
     final hours = totalTime ~/ 3600;
     final minutes = (totalTime % 3600) ~/ 60;
@@ -153,7 +170,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 const SizedBox(height: 24),
                 const ProgressionMap(),
                 const SizedBox(height: 24),
-                const Text('ESTATÍSTICAS GERAIS', style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 14, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
+                const Text(
+                  'ESTATÍSTICAS GERAIS',
+                  style: TextStyle(
+                    color: AppColors.onSurfaceVariant,
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1.2,
+                  ),
+                ),
                 const SizedBox(height: 16),
                 _buildStatsRow(context, totalDistance, timeString),
                 const SizedBox(height: 40),
@@ -168,8 +193,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
   double _calculateWeeklyMileage() {
     final now = DateTime.now();
     // Start of the week (Monday)
-    final startOfWeek = DateTime(now.year, now.month, now.day).subtract(Duration(days: now.weekday - 1));
-    
+    final startOfWeek = DateTime(
+      now.year,
+      now.month,
+      now.day,
+    ).subtract(Duration(days: now.weekday - 1));
+
     double weeklyMileage = 0.0;
     for (var w in WorkoutRepository().workouts) {
       if (w.date.isAfter(startOfWeek)) {
@@ -179,7 +208,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return weeklyMileage;
   }
 
-  Future<void> _startWorkoutForModality(BuildContext context, ActivityModality modality) async {
+  Future<void> _startWorkoutForModality(
+    BuildContext context,
+    ActivityModality modality,
+  ) async {
     HapticFeedback.mediumImpact();
     if (modality == ActivityModality.gym) {
       final sheets = GymRepository().sheets;
@@ -188,76 +220,113 @@ class _DashboardScreenState extends State<DashboardScreen> {
           context: context,
           builder: (ctx) => AlertDialog(
             backgroundColor: AppColors.surfaceContainerHigh,
-            title: const Text('Ficha de Treino Necessária', style: TextStyle(color: AppColors.primary, fontFamily: 'Anybody')),
-            content: const Text('Você precisa criar pelo menos uma Ficha de Treino na aba Academia antes de iniciar um treino de academia!', style: TextStyle(color: AppColors.onSurfaceVariant)),
+            title: const Text(
+              'Ficha de Treino Necessária',
+              style: TextStyle(color: AppColors.primary, fontFamily: 'Anybody'),
+            ),
+            content: const Text(
+              'Você precisa criar pelo menos uma Ficha de Treino na aba Academia antes de iniciar um treino de academia!',
+              style: TextStyle(color: AppColors.onSurfaceVariant),
+            ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('OK', style: TextStyle(color: AppColors.primaryContainer)),
+                child: const Text(
+                  'OK',
+                  style: TextStyle(color: AppColors.primaryContainer),
+                ),
               ),
             ],
           ),
         );
       } else {
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (context) => ActiveGymScreen(sheet: sheets.first),
-          ),
-        ).then((_) => _loadData());
+        Navigator.of(context)
+            .push(
+              MaterialPageRoute(
+                builder: (context) => ActiveGymScreen(sheet: sheets.first),
+              ),
+            )
+            .then((_) => _loadData());
       }
     } else {
       String title = 'Treino';
       List<WorkoutInterval> intervals = [];
-      
+
       switch (modality) {
         case ActivityModality.run:
           title = 'Corrida Livre';
-          intervals = [WorkoutInterval(type: ActivityType.run, durationSeconds: 1800)];
+          intervals = [
+            WorkoutInterval(type: ActivityType.run, durationSeconds: 1800),
+          ];
           break;
         case ActivityModality.walk:
           title = 'Caminhada Livre';
-          intervals = [WorkoutInterval(type: ActivityType.walk, durationSeconds: 1800)];
+          intervals = [
+            WorkoutInterval(type: ActivityType.walk, durationSeconds: 1800),
+          ];
           break;
         case ActivityModality.stationaryBike:
           title = 'Pedal Estacionário';
-          intervals = [WorkoutInterval(type: ActivityType.walk, durationSeconds: 1800)];
+          intervals = [
+            WorkoutInterval(type: ActivityType.run, durationSeconds: 1800),
+          ];
           break;
         case ActivityModality.plank:
           title = 'Prancha de Sobrevivência';
-          intervals = [WorkoutInterval(type: ActivityType.walk, durationSeconds: 300)];
+          intervals = [
+            WorkoutInterval(type: ActivityType.run, durationSeconds: 300),
+          ];
           break;
         case ActivityModality.jumpRope:
           title = 'Sessão de Corda';
-          intervals = [WorkoutInterval(type: ActivityType.walk, durationSeconds: 600)];
+          intervals = [
+            WorkoutInterval(type: ActivityType.run, durationSeconds: 600),
+          ];
           break;
         case ActivityModality.pushUp:
           title = 'Sessão de Calistenia';
-          intervals = [WorkoutInterval(type: ActivityType.walk, durationSeconds: 600)];
+          intervals = [
+            WorkoutInterval(type: ActivityType.run, durationSeconds: 600),
+          ];
           break;
         default:
           title = 'Treino Ativo';
-          intervals = [WorkoutInterval(type: ActivityType.walk, durationSeconds: 1800)];
+          intervals = [
+            WorkoutInterval(type: ActivityType.walk, durationSeconds: 1800),
+          ];
       }
 
-      final stretched = await CorridaAtivaScreen.showPreWorkoutDialog(context, title, intervals, modality);
+      final stretched = await CorridaAtivaScreen.showPreWorkoutDialog(
+        context,
+        title,
+        intervals,
+        modality,
+      );
       if (stretched == null || !context.mounted) return;
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (context) => CorridaAtivaScreen(
-            title: title,
-            modality: modality,
-            intervals: stretched,
-            askStretching: false,
-          ),
-        ),
-      ).then((_) => _loadData());
+      Navigator.of(context)
+          .push(
+            MaterialPageRoute(
+              builder: (context) => CorridaAtivaScreen(
+                title: title,
+                modality: modality,
+                intervals: stretched,
+                askStretching: false,
+              ),
+            ),
+          )
+          .then((_) => _loadData());
     }
   }
 
   Widget _buildDailyChallengeCard(BuildContext context) {
-    final challenge = DailyChallengeRepository().getChallengeForDate(DateTime.now());
+    final challenge = DailyChallengeRepository().getChallengeForDate(
+      DateTime.now(),
+    );
     final workouts = WorkoutRepository().workouts;
-    final isCompleted = DailyChallengeRepository().isChallengeCompletedForDate(DateTime.now(), workouts);
+    final isCompleted = DailyChallengeRepository().isChallengeCompletedForDate(
+      DateTime.now(),
+      workouts,
+    );
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -265,17 +334,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
         color: AppColors.surfaceContainer,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isCompleted 
+          color: isCompleted
               ? AppColors.primaryContainer.withValues(alpha: 0.3)
               : const Color(0xFFFFD600).withValues(alpha: 0.3),
           width: 1.5,
         ),
         boxShadow: [
           BoxShadow(
-            color: (isCompleted ? AppColors.primaryContainer : const Color(0xFFFFD600)).withValues(alpha: 0.05),
+            color:
+                (isCompleted
+                        ? AppColors.primaryContainer
+                        : const Color(0xFFFFD600))
+                    .withValues(alpha: 0.05),
             blurRadius: 10,
             spreadRadius: 1,
-          )
+          ),
         ],
       ),
       child: Column(
@@ -284,35 +357,44 @@ class _DashboardScreenState extends State<DashboardScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Icon(
-                    Icons.emoji_events,
-                    color: isCompleted ? AppColors.primaryContainer : const Color(0xFFFFD600),
-                    size: 20,
-                  ),
-                  const SizedBox(width: 8),
-                  const Text(
-                    'DESAFIO DIÁRIO',
-                    style: TextStyle(
-                      color: AppColors.primary,
-                      fontFamily: 'Anybody',
-                      fontWeight: FontWeight.w900,
-                      fontSize: 14,
-                      letterSpacing: -0.5,
+              Expanded(
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.emoji_events,
+                      color: isCompleted
+                          ? AppColors.primaryContainer
+                          : const Color(0xFFFFD600),
+                      size: 20,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 8),
+                    const Flexible(
+                      child: Text(
+                        'DESAFIO DIÁRIO',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: AppColors.primary,
+                          fontFamily: 'Anybody',
+                          fontWeight: FontWeight.w900,
+                          fontSize: 14,
+                          letterSpacing: -0.5,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
+              const SizedBox(width: 6),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: isCompleted 
+                  color: isCompleted
                       ? AppColors.primaryContainer.withValues(alpha: 0.1)
                       : const Color(0xFFFFD600).withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
-                    color: isCompleted 
+                    color: isCompleted
                         ? AppColors.primaryContainer.withValues(alpha: 0.3)
                         : const Color(0xFFFFD600).withValues(alpha: 0.3),
                   ),
@@ -323,13 +405,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     Icon(
                       isCompleted ? Icons.check : Icons.star_border,
                       size: 12,
-                      color: isCompleted ? AppColors.primaryContainer : const Color(0xFFFFD600),
+                      color: isCompleted
+                          ? AppColors.primaryContainer
+                          : const Color(0xFFFFD600),
                     ),
                     const SizedBox(width: 4),
                     Text(
                       isCompleted ? 'CONCLUÍDO' : 'RECOMPENSA',
                       style: TextStyle(
-                        color: isCompleted ? AppColors.primaryContainer : const Color(0xFFFFD600),
+                        color: isCompleted
+                            ? AppColors.primaryContainer
+                            : const Color(0xFFFFD600),
                         fontSize: 9,
                         fontWeight: FontWeight.bold,
                       ),
@@ -364,7 +450,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
               Text(
                 '+${challenge.bonusXP} XP BÔNUS',
                 style: TextStyle(
-                  color: isCompleted ? AppColors.primaryContainer : const Color(0xFFFFD600),
+                  color: isCompleted
+                      ? AppColors.primaryContainer
+                      : const Color(0xFFFFD600),
                   fontWeight: FontWeight.w900,
                   fontFamily: 'Anybody',
                   fontSize: 12,
@@ -372,12 +460,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
               if (!isCompleted)
                 ElevatedButton(
-                  onPressed: () => _startWorkoutForModality(context, challenge.modality),
+                  onPressed: () =>
+                      _startWorkoutForModality(context, challenge.modality),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFFFFD600),
                     foregroundColor: Colors.black,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
                     minimumSize: Size.zero,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
@@ -421,14 +515,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 size: 18,
               ),
               const SizedBox(width: 8),
-              const Text(
-                'CAMINHO DA CONSTELAÇÃO',
-                style: TextStyle(
-                  color: AppColors.onSurfaceVariant,
-                  fontFamily: 'Anybody',
-                  fontWeight: FontWeight.bold,
-                  fontSize: 12,
-                  letterSpacing: 0.5,
+              const Flexible(
+                child: Text(
+                  'CAMINHO DA CONSTELAÇÃO',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: AppColors.onSurfaceVariant,
+                    fontFamily: 'Anybody',
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                    letterSpacing: 0.5,
+                  ),
                 ),
               ),
             ],
@@ -471,12 +569,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
               style: OutlinedButton.styleFrom(
                 side: const BorderSide(color: AppColors.primaryContainer),
                 foregroundColor: AppColors.primaryContainer,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
                 padding: const EdgeInsets.symmetric(vertical: 10),
               ),
               child: Text(
                 'TREINAR ${_getModalityName(modality).toUpperCase()}',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11, letterSpacing: 0.5),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 11,
+                  letterSpacing: 0.5,
+                ),
               ),
             ),
           ),
@@ -489,6 +593,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     switch (modality) {
       case ActivityModality.run:
         return 'Corrida';
+      case ActivityModality.treadmill:
+        return 'Esteira';
       case ActivityModality.walk:
         return 'Caminhada';
       case ActivityModality.stationaryBike:
@@ -505,27 +611,44 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   void _showEditGoalDialog() {
-    final controller = TextEditingController(text: GoalRepository().weeklyGoalKm.toStringAsFixed(0));
+    final controller = TextEditingController(
+      text: GoalRepository().weeklyGoalKm.toStringAsFixed(0),
+    );
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: AppColors.surfaceContainerHigh,
-        title: const Text('Ajustar Meta Semanal', style: TextStyle(color: AppColors.primary)),
+        title: const Text(
+          'Ajustar Meta Semanal',
+          style: TextStyle(color: AppColors.primary),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Defina sua meta de distância para esta semana (km):', style: TextStyle(color: AppColors.onSurfaceVariant)),
+            const Text(
+              'Defina sua meta de distância para esta semana (km):',
+              style: TextStyle(color: AppColors.onSurfaceVariant),
+            ),
             const SizedBox(height: 16),
             TextField(
               controller: controller,
               keyboardType: TextInputType.number,
-              style: const TextStyle(color: AppColors.primary, fontFamily: 'JetBrains Mono'),
+              style: const TextStyle(
+                color: AppColors.primary,
+                fontFamily: 'JetBrains Mono',
+              ),
               decoration: const InputDecoration(
                 suffixText: 'km',
                 suffixStyle: TextStyle(color: AppColors.onSurfaceVariant),
-                enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppColors.outlineVariant)),
-                focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppColors.primaryContainer)),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(16)),
+                  borderSide: BorderSide(color: AppColors.outlineVariant),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(16)),
+                  borderSide: BorderSide(color: AppColors.primaryContainer),
+                ),
               ),
             ),
           ],
@@ -533,7 +656,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('CANCELAR', style: TextStyle(color: AppColors.onSurfaceVariant)),
+            child: const Text(
+              'CANCELAR',
+              style: TextStyle(color: AppColors.onSurfaceVariant),
+            ),
           ),
           TextButton(
             onPressed: () async {
@@ -546,7 +672,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 }
               }
             },
-            child: const Text('SALVAR', style: TextStyle(color: AppColors.primaryContainer)),
+            child: const Text(
+              'SALVAR',
+              style: TextStyle(color: AppColors.primaryContainer),
+            ),
           ),
         ],
       ),
@@ -556,7 +685,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _buildWeeklyGoalCard(BuildContext context) {
     final weeklyGoal = GoalRepository().weeklyGoalKm;
     final weeklyMileage = _calculateWeeklyMileage();
-    final progress = weeklyGoal > 0 ? (weeklyMileage / weeklyGoal).clamp(0.0, 1.0) : 0.0;
+    final progress = weeklyGoal > 0
+        ? (weeklyMileage / weeklyGoal).clamp(0.0, 1.0)
+        : 0.0;
     final progressPercent = (progress * 100).toStringAsFixed(0);
 
     return Container(
@@ -564,7 +695,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       decoration: BoxDecoration(
         color: AppColors.surfaceContainer,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.outlineVariant.withValues(alpha: 0.2)),
+        border: Border.all(
+          color: AppColors.outlineVariant.withValues(alpha: 0.2),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -582,7 +715,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
               ),
               IconButton(
-                icon: const Icon(Icons.edit_outlined, color: AppColors.primaryContainer, size: 18),
+                icon: const Icon(
+                  Icons.edit_outlined,
+                  color: AppColors.primaryContainer,
+                  size: 18,
+                ),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
                 onPressed: _showEditGoalDialog,
@@ -609,7 +746,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                     const TextSpan(
                       text: ' de ',
-                      style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 14),
+                      style: TextStyle(
+                        color: AppColors.onSurfaceVariant,
+                        fontSize: 14,
+                      ),
                     ),
                     TextSpan(
                       text: '${weeklyGoal.toStringAsFixed(0)} km',
@@ -656,10 +796,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
       children: [
         Text(
           'Olá, $name!',
-          style: const TextStyle(color: AppColors.onSurface, fontSize: 32, fontWeight: FontWeight.bold, fontFamily: 'Anybody'),
+          style: const TextStyle(
+            color: AppColors.onSurface,
+            fontSize: 32,
+            fontWeight: FontWeight.bold,
+            fontFamily: 'Anybody',
+          ),
         ),
         const SizedBox(height: 4),
-        const Text('Pronto para superar seus limites hoje?', style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 16)),
+        const Text(
+          'Pronto para superar seus limites hoje?',
+          style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 16),
+        ),
       ],
     );
   }
@@ -673,7 +821,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
       child: Column(
         children: [
-          const Text('INICIAR NOVA SESSÃO', style: TextStyle(color: AppColors.primaryContainer, fontWeight: FontWeight.bold, letterSpacing: 1.0)),
+          const Text(
+            'INICIAR NOVA SESSÃO',
+            style: TextStyle(
+              color: AppColors.primaryContainer,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 1.0,
+            ),
+          ),
           const SizedBox(height: 24),
           Row(
             children: [
@@ -681,9 +836,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 child: ElevatedButton(
                   onPressed: () async {
                     final intervals = [
-                      WorkoutInterval(type: ActivityType.run, durationSeconds: 1800),
+                      WorkoutInterval(
+                        type: ActivityType.run,
+                        durationSeconds: 1800,
+                      ),
                     ];
-                    final stretched = await CorridaAtivaScreen.showPreWorkoutDialog(context, 'Corrida Livre', intervals, ActivityModality.run);
+                    final stretched =
+                        await CorridaAtivaScreen.showPreWorkoutDialog(
+                          context,
+                          'Corrida Livre',
+                          intervals,
+                          ActivityModality.run,
+                        );
                     if (stretched == null || !context.mounted) return;
                     Navigator.of(context).push(
                       MaterialPageRoute(
@@ -696,8 +860,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ),
                     );
                   },
-                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.primaryContainer, foregroundColor: AppColors.onPrimaryFixed, padding: const EdgeInsets.symmetric(vertical: 20)),
-                  child: const Text('CORRIDA LIVRE', style: TextStyle(fontWeight: FontWeight.bold)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primaryContainer,
+                    foregroundColor: AppColors.onPrimaryFixed,
+                    padding: const EdgeInsets.symmetric(vertical: 20),
+                  ),
+                  child: const Text(
+                    'CORRIDA LIVRE',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
                 ),
               ),
             ],
@@ -707,14 +878,30 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _buildStatsRow(BuildContext context, double totalDistance, String timeString) {
+  Widget _buildStatsRow(
+    BuildContext context,
+    double totalDistance,
+    String timeString,
+  ) {
     return Column(
       children: [
         Row(
           children: [
-            Expanded(child: _buildStatCard(context, 'DISTÂNCIA TOTAL', '${totalDistance.toStringAsFixed(1)} KM')),
+            Expanded(
+              child: _buildStatCard(
+                context,
+                'DISTÂNCIA TOTAL',
+                '${totalDistance.toStringAsFixed(1)} KM',
+              ),
+            ),
             const SizedBox(width: 16),
-            Expanded(child: _buildStatCard(context, 'TREINOS', '${WorkoutRepository().workouts.length}')),
+            Expanded(
+              child: _buildStatCard(
+                context,
+                'TREINOS',
+                '${WorkoutRepository().workouts.length}',
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 16),
@@ -723,21 +910,42 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _buildStatCard(BuildContext context, String label, String value, {bool fullWidth = false}) {
+  Widget _buildStatCard(
+    BuildContext context,
+    String label,
+    String value, {
+    bool fullWidth = false,
+  }) {
     return Container(
       width: fullWidth ? double.infinity : null,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.surfaceContainer,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.outlineVariant.withValues(alpha: 0.2)),
+        border: Border.all(
+          color: AppColors.outlineVariant.withValues(alpha: 0.2),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: const TextStyle(color: AppColors.onSurfaceVariant, fontSize: 12)),
+          Text(
+            label,
+            style: const TextStyle(
+              color: AppColors.onSurfaceVariant,
+              fontSize: 12,
+            ),
+          ),
           const SizedBox(height: 8),
-          Text(value, style: const TextStyle(color: AppColors.primary, fontSize: 22, fontWeight: FontWeight.bold, fontFamily: 'JetBrains Mono')),
+          Text(
+            value,
+            style: const TextStyle(
+              color: AppColors.primary,
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+              fontFamily: 'JetBrains Mono',
+            ),
+          ),
         ],
       ),
     );
@@ -745,9 +953,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget _buildTodayRoutineCard(BuildContext context) {
     final todayRoutine = WeeklyRoutineRepository().getTodayRoutine();
-    final typeColor = _getTodayRoutineColor(todayRoutine.type, todayRoutine.cardioType);
-    final typeIcon = _getTodayRoutineIcon(todayRoutine.type, todayRoutine.cardioType);
-    final isActionable = todayRoutine.type == 'gym' || todayRoutine.type == 'cardio';
+    final typeColor = _getTodayRoutineColor(
+      todayRoutine.type,
+      todayRoutine.cardioType,
+    );
+    final typeIcon = _getTodayRoutineIcon(
+      todayRoutine.type,
+      todayRoutine.cardioType,
+    );
+    final isActionable =
+        todayRoutine.type == 'gym' || todayRoutine.type == 'cardio';
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -755,7 +970,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         color: AppColors.surfaceContainer,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isActionable 
+          color: isActionable
               ? AppColors.primaryContainer.withValues(alpha: 0.3)
               : AppColors.outlineVariant.withValues(alpha: 0.15),
           width: isActionable ? 1.5 : 1.0,
@@ -767,25 +982,35 @@ class _DashboardScreenState extends State<DashboardScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Icon(typeIcon, color: typeColor, size: 16),
-                  const SizedBox(width: 8),
-                  Text(
-                    'ROTINA DE HOJE',
-                    style: TextStyle(
-                      color: typeColor,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1.0,
-                      fontFamily: 'JetBrains Mono',
+              Expanded(
+                child: Row(
+                  children: [
+                    Icon(typeIcon, color: typeColor, size: 16),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'ROTINA DE HOJE',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: typeColor,
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 1.0,
+                          fontFamily: 'JetBrains Mono',
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
+              const SizedBox(width: 6),
               if (todayRoutine.type == 'rest')
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.onSurfaceVariant.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(6),
@@ -799,7 +1024,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       fontFamily: 'JetBrains Mono',
                     ),
                   ),
-                )
+                ),
             ],
           ),
           const SizedBox(height: 12),
@@ -814,7 +1039,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
           if (todayRoutine.type == 'cardio') ...[
             const SizedBox(height: 6),
-            if (todayRoutine.planTitle != null && todayRoutine.planWeekIndex != null)
+            if (todayRoutine.planTitle != null &&
+                todayRoutine.planWeekIndex != null)
               Text(
                 '${todayRoutine.planTitle} • Semana ${todayRoutine.planWeekIndex! + 1}',
                 style: const TextStyle(
@@ -824,7 +1050,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   fontWeight: FontWeight.bold,
                 ),
               )
-            else if (todayRoutine.targetKm != null && todayRoutine.targetKm! > 0)
+            else if (todayRoutine.targetKm != null &&
+                todayRoutine.targetKm! > 0)
               Text(
                 'Meta: ${todayRoutine.targetKm} KM',
                 style: const TextStyle(
@@ -876,7 +1103,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     icon: const Icon(Icons.play_arrow, size: 16),
                     label: const Text(
                       'INICIAR',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                      ),
                     ),
                   ),
                 ),
@@ -893,7 +1123,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 12),
                   ),
                   onPressed: () {
-                    context.findAncestorStateOfType<MainNavigationState>()?.setIndex(1);
+                    context
+                        .findAncestorStateOfType<MainNavigationState>()
+                        ?.setIndex(1);
                   },
                   icon: const Icon(Icons.calendar_month, size: 16),
                   label: const Text(
@@ -910,7 +1142,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Color _getTodayRoutineColor(String type, String? cardioType) {
-    if (type == 'rest') return AppColors.onSurfaceVariant.withValues(alpha: 0.6);
+    if (type == 'rest') {
+      return AppColors.onSurfaceVariant.withValues(alpha: 0.6);
+    }
     if (type == 'gym') return AppColors.primaryContainer;
     if (type == 'custom') return const Color(0xFFFFD600);
 
@@ -955,7 +1189,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
-  Future<void> _startRoutineWorkout(BuildContext context, WeeklyRoutineDay day) async {
+  Future<void> _startRoutineWorkout(
+    BuildContext context,
+    WeeklyRoutineDay day,
+  ) async {
     HapticFeedback.mediumImpact();
     if (day.type == 'gym') {
       final sheets = GymRepository().sheets;
@@ -973,12 +1210,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
           context: context,
           builder: (ctx) => AlertDialog(
             backgroundColor: AppColors.surfaceContainerHigh,
-            title: const Text('Ficha Necessária', style: TextStyle(color: AppColors.primary, fontFamily: 'Anybody')),
-            content: const Text('Você precisa criar uma Ficha de Treino na aba Academia antes de iniciar!', style: TextStyle(color: AppColors.onSurfaceVariant)),
+            title: const Text(
+              'Ficha Necessária',
+              style: TextStyle(color: AppColors.primary, fontFamily: 'Anybody'),
+            ),
+            content: const Text(
+              'Você precisa criar uma Ficha de Treino na aba Academia antes de iniciar!',
+              style: TextStyle(color: AppColors.onSurfaceVariant),
+            ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('OK', style: TextStyle(color: AppColors.primaryContainer)),
+                child: const Text(
+                  'OK',
+                  style: TextStyle(color: AppColors.primaryContainer),
+                ),
               ),
             ],
           ),
@@ -986,11 +1232,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
         return;
       }
 
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (context) => ActiveGymScreen(sheet: selectedSheet!),
-        ),
-      ).then((_) => _loadData());
+      Navigator.of(context)
+          .push(
+            MaterialPageRoute(
+              builder: (context) => ActiveGymScreen(sheet: selectedSheet!),
+            ),
+          )
+          .then((_) => _loadData());
     } else if (day.type == 'cardio') {
       ActivityModality modality = ActivityModality.run;
 
@@ -1017,7 +1265,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
       // Try plan-based workout
       final planInfo = findPlanByTitle(day.planTitle);
       final session = (planInfo != null)
-          ? findSessionInPlan(planInfo.plan, day.planWeekIndex, day.planSessionIndex)
+          ? findSessionInPlan(
+              planInfo.plan,
+              day.planWeekIndex,
+              day.planSessionIndex,
+            )
           : null;
 
       List<WorkoutInterval> intervals = [];
@@ -1028,24 +1280,35 @@ class _DashboardScreenState extends State<DashboardScreen> {
         intervals = session.intervals;
         modality = session.modality;
       } else if (day.targetKm != null && day.targetKm! > 0) {
-        intervals = [WorkoutInterval(type: ActivityType.run, distanceKm: day.targetKm)];
+        intervals = [
+          WorkoutInterval(type: ActivityType.run, distanceKm: day.targetKm),
+        ];
       } else {
         int seconds = (day.targetMinutes ?? 30) * 60;
-        intervals = [WorkoutInterval(type: ActivityType.run, durationSeconds: seconds)];
+        intervals = [
+          WorkoutInterval(type: ActivityType.run, durationSeconds: seconds),
+        ];
       }
 
-      final stretched = await CorridaAtivaScreen.showPreWorkoutDialog(context, title, intervals, modality);
+      final stretched = await CorridaAtivaScreen.showPreWorkoutDialog(
+        context,
+        title,
+        intervals,
+        modality,
+      );
       if (stretched == null || !context.mounted) return;
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (context) => CorridaAtivaScreen(
-            title: title,
-            modality: modality,
-            intervals: stretched,
-            askStretching: false,
-          ),
-        ),
-      ).then((_) => _loadData());
+      Navigator.of(context)
+          .push(
+            MaterialPageRoute(
+              builder: (context) => CorridaAtivaScreen(
+                title: title,
+                modality: modality,
+                intervals: stretched,
+                askStretching: false,
+              ),
+            ),
+          )
+          .then((_) => _loadData());
     }
   }
 }

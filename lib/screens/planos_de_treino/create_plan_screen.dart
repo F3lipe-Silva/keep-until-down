@@ -32,7 +32,9 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
     if (widget.workoutToEdit != null) {
       _titleController.text = widget.workoutToEdit!.title;
       _selectedModality = widget.workoutToEdit!.modality;
-      _intervals.addAll(widget.workoutToEdit!.intervals.map((i) => IntervalWrapper(i)));
+      _intervals.addAll(
+        widget.workoutToEdit!.intervals.map((i) => IntervalWrapper(i)),
+      );
     }
   }
 
@@ -46,28 +48,100 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
     setState(() {
       _intervals.clear();
       if (type == 'simple') {
-        _intervals.add(IntervalWrapper(WorkoutInterval(type: ActivityType.walk, durationSeconds: 300)));
+        _intervals.add(
+          IntervalWrapper(
+            WorkoutInterval(type: ActivityType.walk, durationSeconds: 300),
+          ),
+        );
         for (int i = 0; i < 5; i++) {
-          _intervals.add(IntervalWrapper(WorkoutInterval(type: ActivityType.run, durationSeconds: 60)));
-          _intervals.add(IntervalWrapper(WorkoutInterval(type: ActivityType.walk, durationSeconds: 60)));
+          _intervals.add(
+            IntervalWrapper(
+              WorkoutInterval(type: ActivityType.run, durationSeconds: 60),
+            ),
+          );
+          _intervals.add(
+            IntervalWrapper(
+              WorkoutInterval(type: ActivityType.walk, durationSeconds: 60),
+            ),
+          );
         }
-        _intervals.add(IntervalWrapper(WorkoutInterval(type: ActivityType.walk, durationSeconds: 300)));
+        _intervals.add(
+          IntervalWrapper(
+            WorkoutInterval(type: ActivityType.walk, durationSeconds: 300),
+          ),
+        );
       } else if (type == 'pyramid') {
-        _intervals.add(IntervalWrapper(WorkoutInterval(type: ActivityType.walk, durationSeconds: 300)));
-        _intervals.add(IntervalWrapper(WorkoutInterval(type: ActivityType.run, durationSeconds: 60)));
-        _intervals.add(IntervalWrapper(WorkoutInterval(type: ActivityType.walk, durationSeconds: 60)));
-        _intervals.add(IntervalWrapper(WorkoutInterval(type: ActivityType.run, durationSeconds: 120)));
-        _intervals.add(IntervalWrapper(WorkoutInterval(type: ActivityType.walk, durationSeconds: 60)));
-        _intervals.add(IntervalWrapper(WorkoutInterval(type: ActivityType.run, durationSeconds: 180)));
-        _intervals.add(IntervalWrapper(WorkoutInterval(type: ActivityType.walk, durationSeconds: 60)));
-        _intervals.add(IntervalWrapper(WorkoutInterval(type: ActivityType.run, durationSeconds: 120)));
-        _intervals.add(IntervalWrapper(WorkoutInterval(type: ActivityType.walk, durationSeconds: 60)));
-        _intervals.add(IntervalWrapper(WorkoutInterval(type: ActivityType.run, durationSeconds: 60)));
-        _intervals.add(IntervalWrapper(WorkoutInterval(type: ActivityType.walk, durationSeconds: 300)));
+        _intervals.add(
+          IntervalWrapper(
+            WorkoutInterval(type: ActivityType.walk, durationSeconds: 300),
+          ),
+        );
+        _intervals.add(
+          IntervalWrapper(
+            WorkoutInterval(type: ActivityType.run, durationSeconds: 60),
+          ),
+        );
+        _intervals.add(
+          IntervalWrapper(
+            WorkoutInterval(type: ActivityType.walk, durationSeconds: 60),
+          ),
+        );
+        _intervals.add(
+          IntervalWrapper(
+            WorkoutInterval(type: ActivityType.run, durationSeconds: 120),
+          ),
+        );
+        _intervals.add(
+          IntervalWrapper(
+            WorkoutInterval(type: ActivityType.walk, durationSeconds: 60),
+          ),
+        );
+        _intervals.add(
+          IntervalWrapper(
+            WorkoutInterval(type: ActivityType.run, durationSeconds: 180),
+          ),
+        );
+        _intervals.add(
+          IntervalWrapper(
+            WorkoutInterval(type: ActivityType.walk, durationSeconds: 60),
+          ),
+        );
+        _intervals.add(
+          IntervalWrapper(
+            WorkoutInterval(type: ActivityType.run, durationSeconds: 120),
+          ),
+        );
+        _intervals.add(
+          IntervalWrapper(
+            WorkoutInterval(type: ActivityType.walk, durationSeconds: 60),
+          ),
+        );
+        _intervals.add(
+          IntervalWrapper(
+            WorkoutInterval(type: ActivityType.run, durationSeconds: 60),
+          ),
+        );
+        _intervals.add(
+          IntervalWrapper(
+            WorkoutInterval(type: ActivityType.walk, durationSeconds: 300),
+          ),
+        );
       } else if (type == 'easy') {
-        _intervals.add(IntervalWrapper(WorkoutInterval(type: ActivityType.walk, durationSeconds: 600)));
-        _intervals.add(IntervalWrapper(WorkoutInterval(type: ActivityType.run, durationSeconds: 900)));
-        _intervals.add(IntervalWrapper(WorkoutInterval(type: ActivityType.walk, durationSeconds: 300)));
+        _intervals.add(
+          IntervalWrapper(
+            WorkoutInterval(type: ActivityType.walk, durationSeconds: 600),
+          ),
+        );
+        _intervals.add(
+          IntervalWrapper(
+            WorkoutInterval(type: ActivityType.run, durationSeconds: 900),
+          ),
+        );
+        _intervals.add(
+          IntervalWrapper(
+            WorkoutInterval(type: ActivityType.walk, durationSeconds: 300),
+          ),
+        );
       }
     });
   }
@@ -90,17 +164,23 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
     double totalDistance = 0.0;
     int totalReps = 0;
     for (var i in _intervals) {
-      if (i.interval.durationSeconds != null) totalSeconds += i.interval.durationSeconds!;
-      if (i.interval.distanceKm != null) totalDistance += i.interval.distanceKm!;
+      if (i.interval.durationSeconds != null) {
+        totalSeconds += i.interval.durationSeconds!;
+      }
+      if (i.interval.distanceKm != null) {
+        totalDistance += i.interval.distanceKm!;
+      }
       if (i.interval.repetitions != null) totalReps += i.interval.repetitions!;
     }
-    
+
     final minutes = totalSeconds ~/ 60;
     final seconds = totalSeconds % 60;
-    
+
     List<String> parts = [];
     if (totalSeconds > 0) {
-      parts.add('${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')} min');
+      parts.add(
+        '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')} min',
+      );
     }
     if (totalDistance > 0) {
       parts.add('${totalDistance.toStringAsFixed(2)} km');
@@ -108,7 +188,7 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
     if (totalReps > 0) {
       parts.add('$totalReps reps');
     }
-    
+
     if (parts.isEmpty) return '00:00';
     return parts.join(' + ');
   }
@@ -118,13 +198,15 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
       context: context,
       backgroundColor: AppColors.background,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       isScrollControlled: true,
       builder: (context) {
         return _IntervalFormSheet(
           modality: _selectedModality,
-          intervalToEdit: editIndex != null ? _intervals[editIndex].interval : null,
+          intervalToEdit: editIndex != null
+              ? _intervals[editIndex].interval
+              : null,
           onSave: (newInterval) {
             setState(() {
               if (editIndex != null) {
@@ -144,40 +226,81 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
       context: context,
       backgroundColor: AppColors.background,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       isScrollControlled: true,
       builder: (context) {
         return _QuickGeneratorSheet(
           modality: _selectedModality,
-          onGenerate: ({
-            required int runSeconds,
-            required int walkSeconds,
-            required int repetitions,
-            required bool includeWarmup,
-            required bool includeCooldown,
-          }) {
-            setState(() {
-              final isPushUpModality = _selectedModality == ActivityModality.pushUp;
-              final warmupSeconds = _selectedModality == ActivityModality.plank
-                  ? 60
-                  : ((_selectedModality == ActivityModality.jumpRope || isPushUpModality) ? 120 : 300);
-              if (includeWarmup) {
-                _intervals.add(IntervalWrapper(WorkoutInterval(type: ActivityType.walk, durationSeconds: warmupSeconds)));
-              }
-              for (int i = 0; i < repetitions; i++) {
-                if (isPushUpModality) {
-                  _intervals.add(IntervalWrapper(WorkoutInterval(type: ActivityType.run, repetitions: runSeconds)));
-                } else {
-                  _intervals.add(IntervalWrapper(WorkoutInterval(type: ActivityType.run, durationSeconds: runSeconds)));
-                }
-                _intervals.add(IntervalWrapper(WorkoutInterval(type: ActivityType.walk, durationSeconds: walkSeconds)));
-              }
-              if (includeCooldown) {
-                _intervals.add(IntervalWrapper(WorkoutInterval(type: ActivityType.walk, durationSeconds: warmupSeconds)));
-              }
-            });
-          },
+          onGenerate:
+              ({
+                required int runSeconds,
+                required int walkSeconds,
+                required int repetitions,
+                required bool includeWarmup,
+                required bool includeCooldown,
+              }) {
+                setState(() {
+                  final isPushUpModality =
+                      _selectedModality == ActivityModality.pushUp;
+                  final warmupSeconds =
+                      _selectedModality == ActivityModality.plank
+                      ? 60
+                      : ((_selectedModality == ActivityModality.jumpRope ||
+                                isPushUpModality)
+                            ? 120
+                            : 300);
+                  if (includeWarmup) {
+                    _intervals.add(
+                      IntervalWrapper(
+                        WorkoutInterval(
+                          type: ActivityType.walk,
+                          durationSeconds: warmupSeconds,
+                        ),
+                      ),
+                    );
+                  }
+                  for (int i = 0; i < repetitions; i++) {
+                    if (isPushUpModality) {
+                      _intervals.add(
+                        IntervalWrapper(
+                          WorkoutInterval(
+                            type: ActivityType.run,
+                            repetitions: runSeconds,
+                          ),
+                        ),
+                      );
+                    } else {
+                      _intervals.add(
+                        IntervalWrapper(
+                          WorkoutInterval(
+                            type: ActivityType.run,
+                            durationSeconds: runSeconds,
+                          ),
+                        ),
+                      );
+                    }
+                    _intervals.add(
+                      IntervalWrapper(
+                        WorkoutInterval(
+                          type: ActivityType.walk,
+                          durationSeconds: walkSeconds,
+                        ),
+                      ),
+                    );
+                  }
+                  if (includeCooldown) {
+                    _intervals.add(
+                      IntervalWrapper(
+                        WorkoutInterval(
+                          type: ActivityType.walk,
+                          durationSeconds: warmupSeconds,
+                        ),
+                      ),
+                    );
+                  }
+                });
+              },
         );
       },
     );
@@ -187,14 +310,18 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
     return ActionChip(
       backgroundColor: AppColors.surfaceContainerHigh,
       side: const BorderSide(color: AppColors.outlineVariant),
-      label: Text(label, style: const TextStyle(color: AppColors.primary, fontSize: 11)),
+      label: Text(
+        label,
+        style: const TextStyle(color: AppColors.primary, fontSize: 11),
+      ),
       onPressed: () => _applyTemplate(templateType),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final bool isFormValid = _titleController.text.trim().isNotEmpty && _intervals.isNotEmpty;
+    final bool isFormValid =
+        _titleController.text.trim().isNotEmpty && _intervals.isNotEmpty;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -204,7 +331,11 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
         iconTheme: const IconThemeData(color: AppColors.primary),
         title: Text(
           widget.editIndex != null ? 'EDITAR TREINO' : 'CRIAR TREINO',
-          style: const TextStyle(fontFamily: 'Anybody', fontWeight: FontWeight.bold, color: AppColors.primary),
+          style: const TextStyle(
+            fontFamily: 'Anybody',
+            fontWeight: FontWeight.bold,
+            color: AppColors.primary,
+          ),
         ),
       ),
       body: Column(
@@ -218,16 +349,31 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
                   TextField(
                     controller: _titleController,
                     onChanged: (_) => setState(() {}),
-                    style: const TextStyle(color: AppColors.primary, fontFamily: 'Anybody', fontSize: 18),
+                    style: const TextStyle(
+                      color: AppColors.primary,
+                      fontFamily: 'Anybody',
+                      fontSize: 18,
+                    ),
                     decoration: InputDecoration(
                       labelText: 'NOME DO TREINO',
-                      labelStyle: const TextStyle(color: AppColors.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.0),
+                      labelStyle: const TextStyle(
+                        color: AppColors.onSurfaceVariant,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 1.0,
+                      ),
                       focusedBorder: OutlineInputBorder(
-                        borderSide: const BorderSide(color: AppColors.primaryContainer, width: 2),
+                        borderSide: const BorderSide(
+                          color: AppColors.primaryContainer,
+                          width: 2,
+                        ),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       enabledBorder: OutlineInputBorder(
-                        borderSide: const BorderSide(color: AppColors.outlineVariant, width: 1),
+                        borderSide: const BorderSide(
+                          color: AppColors.outlineVariant,
+                          width: 1,
+                        ),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       filled: true,
@@ -237,7 +383,12 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
                   const SizedBox(height: 20),
                   const Text(
                     'MODALIDADE',
-                    style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.0),
+                    style: TextStyle(
+                      color: AppColors.onSurfaceVariant,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 1.0,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   SingleChildScrollView(
@@ -245,17 +396,47 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.start,
                       children: [
-                        _buildModalityOption(ActivityModality.run, Icons.directions_run, 'Corrida'),
+                        _buildModalityOption(
+                          ActivityModality.run,
+                          Icons.directions_run,
+                          'Corrida',
+                        ),
                         const SizedBox(width: 8),
-                        _buildModalityOption(ActivityModality.walk, Icons.directions_walk, 'Caminhada'),
+                        _buildModalityOption(
+                          ActivityModality.walk,
+                          Icons.directions_walk,
+                          'Caminhada',
+                        ),
                         const SizedBox(width: 8),
-                        _buildModalityOption(ActivityModality.stationaryBike, Icons.directions_bike, 'Ergométrica'),
+                        _buildModalityOption(
+                          ActivityModality.treadmill,
+                          Icons.speed,
+                          'Esteira',
+                        ),
                         const SizedBox(width: 8),
-                        _buildModalityOption(ActivityModality.plank, Icons.fitness_center, 'Prancha'),
+                        _buildModalityOption(
+                          ActivityModality.stationaryBike,
+                          Icons.directions_bike,
+                          'Ergométrica',
+                        ),
                         const SizedBox(width: 8),
-                        _buildModalityOption(ActivityModality.jumpRope, Icons.bolt, 'Pular Corda'),
+                        _buildModalityOption(
+                          ActivityModality.plank,
+                          Icons.fitness_center,
+                          'Prancha',
+                        ),
                         const SizedBox(width: 8),
-                        _buildModalityOption(ActivityModality.pushUp, Icons.accessibility_new, 'Flexão'),
+                        _buildModalityOption(
+                          ActivityModality.jumpRope,
+                          Icons.bolt,
+                          'Pular Corda',
+                        ),
+                        const SizedBox(width: 8),
+                        _buildModalityOption(
+                          ActivityModality.pushUp,
+                          Icons.accessibility_new,
+                          'Flexão',
+                        ),
                       ],
                     ),
                   ),
@@ -263,7 +444,15 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
 
                   Row(
                     children: [
-                      const Text('TEMPLATES:', style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.0)),
+                      const Text(
+                        'TEMPLATES:',
+                        style: TextStyle(
+                          color: AppColors.onSurfaceVariant,
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 1.0,
+                        ),
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: SingleChildScrollView(
@@ -288,29 +477,63 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
                     decoration: BoxDecoration(
                       color: AppColors.surfaceContainer,
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppColors.outlineVariant.withValues(alpha: 0.2)),
+                      border: Border.all(
+                        color: AppColors.outlineVariant.withValues(alpha: 0.2),
+                      ),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
                       children: [
                         Column(
                           children: [
-                            const Text('INTERVALOS', style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
+                            const Text(
+                              'INTERVALOS',
+                              style: TextStyle(
+                                color: AppColors.onSurfaceVariant,
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
                             const SizedBox(height: 4),
                             Text(
                               '${_intervals.length}',
-                              style: const TextStyle(fontFamily: 'JetBrains Mono', fontSize: 22, fontWeight: FontWeight.bold, color: AppColors.primaryContainer),
+                              style: const TextStyle(
+                                fontFamily: 'JetBrains Mono',
+                                fontSize: 22,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.primaryContainer,
+                              ),
                             ),
                           ],
                         ),
-                        Container(width: 1, height: 32, color: AppColors.outlineVariant.withValues(alpha: 0.5)),
+                        Container(
+                          width: 1,
+                          height: 32,
+                          color: AppColors.outlineVariant.withValues(
+                            alpha: 0.5,
+                          ),
+                        ),
                         Column(
                           children: [
-                            const Text('DURAÇÃO ESTIMADA', style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
+                            const Text(
+                              'DURAÇÃO ESTIMADA',
+                              style: TextStyle(
+                                color: AppColors.onSurfaceVariant,
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
                             const SizedBox(height: 4),
                             Text(
                               _calculateTotalSummary(),
-                              style: const TextStyle(fontFamily: 'JetBrains Mono', fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary),
+                              style: const TextStyle(
+                                fontFamily: 'JetBrains Mono',
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.primary,
+                              ),
                             ),
                           ],
                         ),
@@ -322,9 +545,23 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('INTERVALOS DO TREINO', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, fontFamily: 'Anybody', color: AppColors.primary)),
+                      const Text(
+                        'INTERVALOS DO TREINO',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          fontFamily: 'Anybody',
+                          color: AppColors.primary,
+                        ),
+                      ),
                       if (_intervals.isNotEmpty)
-                        const Text('(Arraste para reordenar)', style: TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant)),
+                        const Text(
+                          '(Arraste para reordenar)',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: AppColors.onSurfaceVariant,
+                          ),
+                        ),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -336,13 +573,27 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
                       decoration: BoxDecoration(
                         color: AppColors.surfaceContainerLow,
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppColors.outlineVariant.withValues(alpha: 0.1)),
+                        border: Border.all(
+                          color: AppColors.outlineVariant.withValues(
+                            alpha: 0.1,
+                          ),
+                        ),
                       ),
                       child: const Column(
                         children: [
-                          Icon(Icons.format_list_bulleted, color: AppColors.outlineVariant, size: 40),
+                          Icon(
+                            Icons.format_list_bulleted,
+                            color: AppColors.outlineVariant,
+                            size: 40,
+                          ),
                           SizedBox(height: 12),
-                          Text('Nenhum intervalo adicionado.', style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 13)),
+                          Text(
+                            'Nenhum intervalo adicionado.',
+                            style: TextStyle(
+                              color: AppColors.onSurfaceVariant,
+                              fontSize: 13,
+                            ),
+                          ),
                         ],
                       ),
                     )
@@ -360,17 +611,25 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
                       itemBuilder: (context, index) {
                         final i = _intervals[index].interval;
                         final isRun = i.type == ActivityType.run;
-                        final isBike = _selectedModality == ActivityModality.stationaryBike;
-                        final isPlank = _selectedModality == ActivityModality.plank;
-                        final isJumpRope = _selectedModality == ActivityModality.jumpRope;
-                        final isPushUp = _selectedModality == ActivityModality.pushUp;
-                        final isWalkModality = _selectedModality == ActivityModality.walk;
- 
+                        final isBike =
+                            _selectedModality ==
+                            ActivityModality.stationaryBike;
+                        final isPlank =
+                            _selectedModality == ActivityModality.plank;
+                        final isJumpRope =
+                            _selectedModality == ActivityModality.jumpRope;
+                        final isPushUp =
+                            _selectedModality == ActivityModality.pushUp;
+                        final isWalkModality =
+                            _selectedModality == ActivityModality.walk;
+
                         final IconData intervalIcon;
                         final String intervalTitle;
                         if (isBike) {
                           intervalIcon = Icons.directions_bike;
-                          intervalTitle = isRun ? 'PEDALADA FORTE' : 'PEDALADA LEVE';
+                          intervalTitle = isRun
+                              ? 'PEDALADA FORTE'
+                              : 'PEDALADA LEVE';
                         } else if (isPlank) {
                           intervalIcon = Icons.fitness_center;
                           intervalTitle = isRun ? 'PRANCHA' : 'DESCANSO';
@@ -382,9 +641,13 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
                           intervalTitle = isRun ? 'FLEXÕES' : 'DESCANSO';
                         } else if (isWalkModality) {
                           intervalIcon = Icons.directions_walk;
-                          intervalTitle = isRun ? 'CAMINHADA RÁPIDA' : 'CAMINHADA';
+                          intervalTitle = isRun
+                              ? 'CAMINHADA RÁPIDA'
+                              : 'CAMINHADA';
                         } else {
-                          intervalIcon = isRun ? Icons.directions_run : Icons.directions_walk;
+                          intervalIcon = isRun
+                              ? Icons.directions_run
+                              : Icons.directions_walk;
                           intervalTitle = isRun ? 'CORRIDA' : 'CAMINHADA';
                         }
 
@@ -394,19 +657,32 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
                           color: AppColors.surfaceContainer,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
-                            side: BorderSide(color: AppColors.outlineVariant.withValues(alpha: 0.15)),
+                            side: BorderSide(
+                              color: AppColors.outlineVariant.withValues(
+                                alpha: 0.15,
+                              ),
+                            ),
                           ),
                           child: ListTile(
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 4,
+                            ),
                             leading: Container(
                               padding: const EdgeInsets.all(8),
                               decoration: BoxDecoration(
-                                color: isRun ? AppColors.primaryContainer.withValues(alpha: 0.1) : AppColors.surfaceContainerHigh,
+                                color: isRun
+                                    ? AppColors.primaryContainer.withValues(
+                                        alpha: 0.1,
+                                      )
+                                    : AppColors.surfaceContainerHigh,
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Icon(
                                 intervalIcon,
-                                color: isRun ? AppColors.primaryContainer : AppColors.onSurfaceVariant,
+                                color: isRun
+                                    ? AppColors.primaryContainer
+                                    : AppColors.onSurfaceVariant,
                               ),
                             ),
                             title: Text(
@@ -430,11 +706,21 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 IconButton(
-                                  icon: const Icon(Icons.edit_outlined, color: AppColors.primaryContainer, size: 20),
-                                  onPressed: () => _showIntervalBottomSheet(editIndex: index),
+                                  icon: const Icon(
+                                    Icons.edit_outlined,
+                                    color: AppColors.primaryContainer,
+                                    size: 20,
+                                  ),
+                                  onPressed: () => _showIntervalBottomSheet(
+                                    editIndex: index,
+                                  ),
                                 ),
                                 IconButton(
-                                  icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 20),
+                                  icon: const Icon(
+                                    Icons.delete_outline,
+                                    color: Colors.redAccent,
+                                    size: 20,
+                                  ),
                                   onPressed: () {
                                     setState(() {
                                       _intervals.removeAt(index);
@@ -442,7 +728,11 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
                                   },
                                 ),
                                 const SizedBox(width: 8),
-                                const Icon(Icons.drag_handle, color: AppColors.outlineVariant, size: 20),
+                                const Icon(
+                                  Icons.drag_handle,
+                                  color: AppColors.outlineVariant,
+                                  size: 20,
+                                ),
                               ],
                             ),
                           ),
@@ -453,7 +743,7 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
               ),
             ),
           ),
-          
+
           Padding(
             padding: const EdgeInsets.all(20),
             child: Column(
@@ -465,11 +755,21 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
                       child: OutlinedButton(
                         onPressed: _showQuickGeneratorBottomSheet,
                         style: OutlinedButton.styleFrom(
-                          side: const BorderSide(color: AppColors.primaryContainer),
+                          side: const BorderSide(
+                            color: AppColors.primaryContainer,
+                          ),
                           padding: const EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
                         ),
-                        child: const Text('GERAR SÉRIES', style: TextStyle(color: AppColors.primaryContainer, fontWeight: FontWeight.bold)),
+                        child: const Text(
+                          'GERAR SÉRIES',
+                          style: TextStyle(
+                            color: AppColors.primaryContainer,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -479,9 +779,17 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
                         style: OutlinedButton.styleFrom(
                           side: const BorderSide(color: AppColors.primary),
                           padding: const EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
                         ),
-                        child: const Text('ADD INTERVALO', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold)),
+                        child: const Text(
+                          'ADD INTERVALO',
+                          style: TextStyle(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -493,13 +801,20 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
                           final workoutSession = WorkoutSession(
                             title: _titleController.text,
                             modality: _selectedModality,
-                            intervals: _intervals.map((wrapper) => wrapper.interval).toList(),
+                            intervals: _intervals
+                                .map((wrapper) => wrapper.interval)
+                                .toList(),
                           );
                           final navigator = Navigator.of(context);
                           if (widget.editIndex != null) {
-                            await CustomPlanRepository().updateCustomWorkout(widget.editIndex!, workoutSession);
+                            await CustomPlanRepository().updateCustomWorkout(
+                              widget.editIndex!,
+                              workoutSession,
+                            );
                           } else {
-                            await CustomPlanRepository().addCustomWorkout(workoutSession);
+                            await CustomPlanRepository().addCustomWorkout(
+                              workoutSession,
+                            );
                           }
                           navigator.pop();
                         }
@@ -508,12 +823,17 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
                     backgroundColor: AppColors.primaryContainer,
                     foregroundColor: AppColors.onPrimaryFixed,
                     disabledBackgroundColor: AppColors.surfaceContainerHigh,
-                    disabledForegroundColor: AppColors.onSurfaceVariant.withValues(alpha: 0.5),
+                    disabledForegroundColor: AppColors.onSurfaceVariant
+                        .withValues(alpha: 0.5),
                     minimumSize: const Size(double.infinity, 52),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                   ),
                   child: Text(
-                    widget.editIndex != null ? 'SALVAR ALTERAÇÕES' : 'SALVAR TREINO',
+                    widget.editIndex != null
+                        ? 'SALVAR ALTERAÇÕES'
+                        : 'SALVAR TREINO',
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                 ),
@@ -525,14 +845,22 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
     );
   }
 
-  Widget _buildModalityOption(ActivityModality modality, IconData icon, String label) {
+  Widget _buildModalityOption(
+    ActivityModality modality,
+    IconData icon,
+    String label,
+  ) {
     final isSelected = _selectedModality == modality;
     return GestureDetector(
       onTap: () {
         setState(() {
           _selectedModality = modality;
           // Clean up intervals that are distance-based if moving to stationaryBike or plank
-          if (modality == ActivityModality.stationaryBike || modality == ActivityModality.plank || modality == ActivityModality.jumpRope || modality == ActivityModality.pushUp) {
+          if (modality == ActivityModality.stationaryBike ||
+              modality == ActivityModality.treadmill ||
+              modality == ActivityModality.plank ||
+              modality == ActivityModality.jumpRope ||
+              modality == ActivityModality.pushUp) {
             for (var item in _intervals) {
               if (item.interval.distanceKm != null) {
                 item.interval = WorkoutInterval(
@@ -548,10 +876,14 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
         width: 100,
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primaryContainer : AppColors.surfaceContainer,
+          color: isSelected
+              ? AppColors.primaryContainer
+              : AppColors.surfaceContainer,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isSelected ? AppColors.primaryContainer : AppColors.outlineVariant.withValues(alpha: 0.3),
+            color: isSelected
+                ? AppColors.primaryContainer
+                : AppColors.outlineVariant.withValues(alpha: 0.3),
             width: 1.5,
           ),
         ),
@@ -559,14 +891,18 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
           children: [
             Icon(
               icon,
-              color: isSelected ? AppColors.onPrimaryFixed : AppColors.onSurfaceVariant,
+              color: isSelected
+                  ? AppColors.onPrimaryFixed
+                  : AppColors.onSurfaceVariant,
               size: 24,
             ),
             const SizedBox(height: 6),
             Text(
               label,
               style: TextStyle(
-                color: isSelected ? AppColors.onPrimaryFixed : AppColors.onSurfaceVariant,
+                color: isSelected
+                    ? AppColors.onPrimaryFixed
+                    : AppColors.onSurfaceVariant,
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
               ),
@@ -606,7 +942,12 @@ class _IntervalFormSheetState extends State<_IntervalFormSheet> {
   late TextEditingController repController;
 
   bool get _isRepsOnly => widget.modality == ActivityModality.pushUp;
-  bool get _isTimeOnly => widget.modality == ActivityModality.stationaryBike || widget.modality == ActivityModality.plank || widget.modality == ActivityModality.jumpRope || widget.modality == ActivityModality.pushUp;
+  bool get _isTimeOnly =>
+      widget.modality == ActivityModality.stationaryBike ||
+      widget.modality == ActivityModality.treadmill ||
+      widget.modality == ActivityModality.plank ||
+      widget.modality == ActivityModality.jumpRope ||
+      widget.modality == ActivityModality.pushUp;
 
   @override
   void initState() {
@@ -636,9 +977,18 @@ class _IntervalFormSheetState extends State<_IntervalFormSheet> {
       repCount = 10;
     }
 
-    minutesController = TextEditingController(text: durationMinutes.floor().toString());
-    secondsController = TextEditingController(text: ((durationMinutes - durationMinutes.floor()) * 60).round().toString().padLeft(2, '0'));
-    distanceController = TextEditingController(text: distanceKm.toStringAsFixed(2));
+    minutesController = TextEditingController(
+      text: durationMinutes.floor().toString(),
+    );
+    secondsController = TextEditingController(
+      text: ((durationMinutes - durationMinutes.floor()) * 60)
+          .round()
+          .toString()
+          .padLeft(2, '0'),
+    );
+    distanceController = TextEditingController(
+      text: distanceKm.toStringAsFixed(2),
+    );
     repController = TextEditingController(text: repCount.toString());
   }
 
@@ -654,7 +1004,10 @@ class _IntervalFormSheetState extends State<_IntervalFormSheet> {
   void _syncTextFromTimeSlider(double value) {
     durationMinutes = value;
     minutesController.text = durationMinutes.floor().toString();
-    secondsController.text = ((durationMinutes - durationMinutes.floor()) * 60).round().toString().padLeft(2, '0');
+    secondsController.text = ((durationMinutes - durationMinutes.floor()) * 60)
+        .round()
+        .toString()
+        .padLeft(2, '0');
   }
 
   void _syncTextFromDistanceSlider(double value) {
@@ -709,15 +1062,28 @@ class _IntervalFormSheetState extends State<_IntervalFormSheet> {
         ),
         decoration: InputDecoration(
           labelText: label,
-          labelStyle: const TextStyle(color: AppColors.onSurfaceVariant, fontSize: 10, fontWeight: FontWeight.bold),
+          labelStyle: const TextStyle(
+            color: AppColors.onSurfaceVariant,
+            fontSize: 10,
+            fontWeight: FontWeight.bold,
+          ),
           floatingLabelBehavior: FloatingLabelBehavior.always,
-          contentPadding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+          contentPadding: const EdgeInsets.symmetric(
+            vertical: 8,
+            horizontal: 4,
+          ),
           focusedBorder: OutlineInputBorder(
-            borderSide: const BorderSide(color: AppColors.primaryContainer, width: 2),
+            borderSide: const BorderSide(
+              color: AppColors.primaryContainer,
+              width: 2,
+            ),
             borderRadius: BorderRadius.circular(8),
           ),
           enabledBorder: OutlineInputBorder(
-            borderSide: const BorderSide(color: AppColors.outlineVariant, width: 1),
+            borderSide: const BorderSide(
+              color: AppColors.outlineVariant,
+              width: 1,
+            ),
             borderRadius: BorderRadius.circular(8),
           ),
           filled: true,
@@ -733,7 +1099,10 @@ class _IntervalFormSheetState extends State<_IntervalFormSheet> {
       child: ActionChip(
         backgroundColor: AppColors.surfaceContainerHigh,
         side: const BorderSide(color: AppColors.outlineVariant),
-        label: Text(label, style: const TextStyle(color: AppColors.primary, fontSize: 12)),
+        label: Text(
+          label,
+          style: const TextStyle(color: AppColors.primary, fontSize: 12),
+        ),
         onPressed: onPressed,
       ),
     );
@@ -784,7 +1153,9 @@ class _IntervalFormSheetState extends State<_IntervalFormSheet> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                widget.intervalToEdit != null ? 'EDITAR INTERVALO' : 'ADICIONAR INTERVALO',
+                widget.intervalToEdit != null
+                    ? 'EDITAR INTERVALO'
+                    : 'ADICIONAR INTERVALO',
                 style: const TextStyle(
                   fontFamily: 'Anybody',
                   fontSize: 20,
@@ -793,14 +1164,25 @@ class _IntervalFormSheetState extends State<_IntervalFormSheet> {
                 ),
               ),
               IconButton(
-                icon: const Icon(Icons.close, color: AppColors.onSurfaceVariant),
+                icon: const Icon(
+                  Icons.close,
+                  color: AppColors.onSurfaceVariant,
+                ),
                 onPressed: () => Navigator.pop(context),
-              )
+              ),
             ],
           ),
           const SizedBox(height: 16),
-          
-          const Text('TIPO DE ATIVIDADE', style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
+
+          const Text(
+            'TIPO DE ATIVIDADE',
+            style: TextStyle(
+              color: AppColors.onSurfaceVariant,
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 0.5,
+            ),
+          ),
           const SizedBox(height: 8),
           Row(
             children: [
@@ -810,15 +1192,21 @@ class _IntervalFormSheetState extends State<_IntervalFormSheet> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     decoration: BoxDecoration(
-                      color: type == ActivityType.run ? AppColors.primaryContainer : AppColors.surfaceContainerHigh,
-                      borderRadius: const BorderRadius.horizontal(left: Radius.circular(8)),
+                      color: type == ActivityType.run
+                          ? AppColors.primaryContainer
+                          : AppColors.surfaceContainerHigh,
+                      borderRadius: const BorderRadius.horizontal(
+                        left: Radius.circular(8),
+                      ),
                     ),
                     alignment: Alignment.center,
                     child: Text(
                       runLabel,
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
-                        color: type == ActivityType.run ? AppColors.onPrimaryFixed : AppColors.primary,
+                        color: type == ActivityType.run
+                            ? AppColors.onPrimaryFixed
+                            : AppColors.primary,
                       ),
                     ),
                   ),
@@ -830,15 +1218,21 @@ class _IntervalFormSheetState extends State<_IntervalFormSheet> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     decoration: BoxDecoration(
-                      color: type == ActivityType.walk ? AppColors.primaryContainer : AppColors.surfaceContainerHigh,
-                      borderRadius: const BorderRadius.horizontal(right: Radius.circular(8)),
+                      color: type == ActivityType.walk
+                          ? AppColors.primaryContainer
+                          : AppColors.surfaceContainerHigh,
+                      borderRadius: const BorderRadius.horizontal(
+                        right: Radius.circular(8),
+                      ),
                     ),
                     alignment: Alignment.center,
                     child: Text(
                       walkLabel,
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
-                        color: type == ActivityType.walk ? AppColors.onPrimaryFixed : AppColors.primary,
+                        color: type == ActivityType.walk
+                            ? AppColors.onPrimaryFixed
+                            : AppColors.primary,
                       ),
                     ),
                   ),
@@ -849,7 +1243,15 @@ class _IntervalFormSheetState extends State<_IntervalFormSheet> {
           const SizedBox(height: 20),
 
           if (!isBike && !isPlank && !isJumpRope && !isPushUp) ...[
-            const Text('MÉTRICA DO INTERVALO', style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
+            const Text(
+              'MÉTRICA DO INTERVALO',
+              style: TextStyle(
+                color: AppColors.onSurfaceVariant,
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 0.5,
+              ),
+            ),
             const SizedBox(height: 8),
             Row(
               children: [
@@ -859,8 +1261,14 @@ class _IntervalFormSheetState extends State<_IntervalFormSheet> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       decoration: BoxDecoration(
-                        color: !isDistance ? AppColors.surfaceContainerHighest : AppColors.surfaceContainerLow,
-                        border: Border.all(color: !isDistance ? AppColors.primaryContainer : Colors.transparent),
+                        color: !isDistance
+                            ? AppColors.surfaceContainerHighest
+                            : AppColors.surfaceContainerLow,
+                        border: Border.all(
+                          color: !isDistance
+                              ? AppColors.primaryContainer
+                              : Colors.transparent,
+                        ),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       alignment: Alignment.center,
@@ -868,7 +1276,9 @@ class _IntervalFormSheetState extends State<_IntervalFormSheet> {
                         'TEMPO',
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
-                          color: !isDistance ? AppColors.primaryContainer : AppColors.onSurfaceVariant,
+                          color: !isDistance
+                              ? AppColors.primaryContainer
+                              : AppColors.onSurfaceVariant,
                         ),
                       ),
                     ),
@@ -881,8 +1291,14 @@ class _IntervalFormSheetState extends State<_IntervalFormSheet> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       decoration: BoxDecoration(
-                        color: isDistance ? AppColors.surfaceContainerHighest : AppColors.surfaceContainerLow,
-                        border: Border.all(color: isDistance ? AppColors.primaryContainer : Colors.transparent),
+                        color: isDistance
+                            ? AppColors.surfaceContainerHighest
+                            : AppColors.surfaceContainerLow,
+                        border: Border.all(
+                          color: isDistance
+                              ? AppColors.primaryContainer
+                              : Colors.transparent,
+                        ),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       alignment: Alignment.center,
@@ -890,7 +1306,9 @@ class _IntervalFormSheetState extends State<_IntervalFormSheet> {
                         'DISTÂNCIA',
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
-                          color: isDistance ? AppColors.primaryContainer : AppColors.onSurfaceVariant,
+                          color: isDistance
+                              ? AppColors.primaryContainer
+                              : AppColors.onSurfaceVariant,
                         ),
                       ),
                     ),
@@ -902,7 +1320,15 @@ class _IntervalFormSheetState extends State<_IntervalFormSheet> {
           ],
 
           if (_isRepsOnly) ...[
-            const Text('REPETIÇÕES', style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
+            const Text(
+              'REPETIÇÕES',
+              style: TextStyle(
+                color: AppColors.onSurfaceVariant,
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 0.5,
+              ),
+            ),
             const SizedBox(height: 12),
             Center(
               child: _buildNumericField(
@@ -927,25 +1353,89 @@ class _IntervalFormSheetState extends State<_IntervalFormSheet> {
               },
             ),
             const SizedBox(height: 12),
-            const Text('PRESETS RÁPIDOS', style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
+            const Text(
+              'PRESETS RÁPIDOS',
+              style: TextStyle(
+                color: AppColors.onSurfaceVariant,
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 0.5,
+              ),
+            ),
             const SizedBox(height: 8),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  _buildPresetChip('5', () => setState(() { repCount = 5; repController.text = '5'; })),
-                  _buildPresetChip('10', () => setState(() { repCount = 10; repController.text = '10'; })),
-                  _buildPresetChip('15', () => setState(() { repCount = 15; repController.text = '15'; })),
-                  _buildPresetChip('20', () => setState(() { repCount = 20; repController.text = '20'; })),
-                  _buildPresetChip('25', () => setState(() { repCount = 25; repController.text = '25'; })),
-                  _buildPresetChip('30', () => setState(() { repCount = 30; repController.text = '30'; })),
-                  _buildPresetChip('50', () => setState(() { repCount = 50; repController.text = '50'; })),
-                  _buildPresetChip('100', () => setState(() { repCount = 100; repController.text = '100'; })),
+                  _buildPresetChip(
+                    '5',
+                    () => setState(() {
+                      repCount = 5;
+                      repController.text = '5';
+                    }),
+                  ),
+                  _buildPresetChip(
+                    '10',
+                    () => setState(() {
+                      repCount = 10;
+                      repController.text = '10';
+                    }),
+                  ),
+                  _buildPresetChip(
+                    '15',
+                    () => setState(() {
+                      repCount = 15;
+                      repController.text = '15';
+                    }),
+                  ),
+                  _buildPresetChip(
+                    '20',
+                    () => setState(() {
+                      repCount = 20;
+                      repController.text = '20';
+                    }),
+                  ),
+                  _buildPresetChip(
+                    '25',
+                    () => setState(() {
+                      repCount = 25;
+                      repController.text = '25';
+                    }),
+                  ),
+                  _buildPresetChip(
+                    '30',
+                    () => setState(() {
+                      repCount = 30;
+                      repController.text = '30';
+                    }),
+                  ),
+                  _buildPresetChip(
+                    '50',
+                    () => setState(() {
+                      repCount = 50;
+                      repController.text = '50';
+                    }),
+                  ),
+                  _buildPresetChip(
+                    '100',
+                    () => setState(() {
+                      repCount = 100;
+                      repController.text = '100';
+                    }),
+                  ),
                 ],
               ),
             ),
           ] else ...[
-            const Text('VALOR DO INTERVALO', style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
+            const Text(
+              'VALOR DO INTERVALO',
+              style: TextStyle(
+                color: AppColors.onSurfaceVariant,
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 0.5,
+              ),
+            ),
             const SizedBox(height: 12),
             Center(
               child: isDistance
@@ -958,7 +1448,14 @@ class _IntervalFormSheetState extends State<_IntervalFormSheet> {
                           onChanged: _syncDistanceSliderFromText,
                         ),
                         const SizedBox(width: 12),
-                        const Text('km', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.onSurfaceVariant)),
+                        const Text(
+                          'km',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.onSurfaceVariant,
+                          ),
+                        ),
                       ],
                     )
                   : Row(
@@ -970,7 +1467,14 @@ class _IntervalFormSheetState extends State<_IntervalFormSheet> {
                           onChanged: _syncTimeSliderFromText,
                         ),
                         const SizedBox(width: 8),
-                        const Text(':', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.onSurfaceVariant)),
+                        const Text(
+                          ':',
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.onSurfaceVariant,
+                          ),
+                        ),
                         const SizedBox(width: 8),
                         _buildNumericField(
                           controller: secondsController,
@@ -983,7 +1487,9 @@ class _IntervalFormSheetState extends State<_IntervalFormSheet> {
             const SizedBox(height: 16),
 
             Slider(
-              value: isDistance ? distanceKm.clamp(0.1, 10.0) : durationMinutes.clamp(0.1, 45.0),
+              value: isDistance
+                  ? distanceKm.clamp(0.1, 10.0)
+                  : durationMinutes.clamp(0.1, 45.0),
               min: isDistance ? 0.1 : 0.5,
               max: isDistance ? 10.0 : 45.0,
               divisions: isDistance ? 99 : 89,
@@ -999,21 +1505,47 @@ class _IntervalFormSheetState extends State<_IntervalFormSheet> {
                 });
               },
             ),
-            
+
             const SizedBox(height: 12),
-            const Text('PRESETS RÁPIDOS', style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
+            const Text(
+              'PRESETS RÁPIDOS',
+              style: TextStyle(
+                color: AppColors.onSurfaceVariant,
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 0.5,
+              ),
+            ),
             const SizedBox(height: 8),
             if (!isDistance)
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    _buildPresetChip('30s', () => setState(() => _syncTextFromTimeSlider(0.5))),
-                    _buildPresetChip('1m', () => setState(() => _syncTextFromTimeSlider(1.0))),
-                    _buildPresetChip('2m', () => setState(() => _syncTextFromTimeSlider(2.0))),
-                    _buildPresetChip('3m', () => setState(() => _syncTextFromTimeSlider(3.0))),
-                    _buildPresetChip('5m', () => setState(() => _syncTextFromTimeSlider(5.0))),
-                    _buildPresetChip('10m', () => setState(() => _syncTextFromTimeSlider(10.0))),
+                    _buildPresetChip(
+                      '30s',
+                      () => setState(() => _syncTextFromTimeSlider(0.5)),
+                    ),
+                    _buildPresetChip(
+                      '1m',
+                      () => setState(() => _syncTextFromTimeSlider(1.0)),
+                    ),
+                    _buildPresetChip(
+                      '2m',
+                      () => setState(() => _syncTextFromTimeSlider(2.0)),
+                    ),
+                    _buildPresetChip(
+                      '3m',
+                      () => setState(() => _syncTextFromTimeSlider(3.0)),
+                    ),
+                    _buildPresetChip(
+                      '5m',
+                      () => setState(() => _syncTextFromTimeSlider(5.0)),
+                    ),
+                    _buildPresetChip(
+                      '10m',
+                      () => setState(() => _syncTextFromTimeSlider(10.0)),
+                    ),
                   ],
                 ),
               )
@@ -1022,12 +1554,30 @@ class _IntervalFormSheetState extends State<_IntervalFormSheet> {
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    _buildPresetChip('100m', () => setState(() => _syncTextFromDistanceSlider(0.1))),
-                    _buildPresetChip('400m', () => setState(() => _syncTextFromDistanceSlider(0.4))),
-                    _buildPresetChip('800m', () => setState(() => _syncTextFromDistanceSlider(0.8))),
-                    _buildPresetChip('1km', () => setState(() => _syncTextFromDistanceSlider(1.0))),
-                    _buildPresetChip('2km', () => setState(() => _syncTextFromDistanceSlider(2.0))),
-                    _buildPresetChip('5km', () => setState(() => _syncTextFromDistanceSlider(5.0))),
+                    _buildPresetChip(
+                      '100m',
+                      () => setState(() => _syncTextFromDistanceSlider(0.1)),
+                    ),
+                    _buildPresetChip(
+                      '400m',
+                      () => setState(() => _syncTextFromDistanceSlider(0.4)),
+                    ),
+                    _buildPresetChip(
+                      '800m',
+                      () => setState(() => _syncTextFromDistanceSlider(0.8)),
+                    ),
+                    _buildPresetChip(
+                      '1km',
+                      () => setState(() => _syncTextFromDistanceSlider(1.0)),
+                    ),
+                    _buildPresetChip(
+                      '2km',
+                      () => setState(() => _syncTextFromDistanceSlider(2.0)),
+                    ),
+                    _buildPresetChip(
+                      '5km',
+                      () => setState(() => _syncTextFromDistanceSlider(5.0)),
+                    ),
                   ],
                 ),
               ),
@@ -1043,9 +1593,14 @@ class _IntervalFormSheetState extends State<_IntervalFormSheet> {
                   style: OutlinedButton.styleFrom(
                     side: const BorderSide(color: AppColors.outlineVariant),
                     padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                   ),
-                  child: const Text('CANCELAR', style: TextStyle(color: AppColors.primary)),
+                  child: const Text(
+                    'CANCELAR',
+                    style: TextStyle(color: AppColors.primary),
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
@@ -1055,9 +1610,18 @@ class _IntervalFormSheetState extends State<_IntervalFormSheet> {
                     final newInterval = _isRepsOnly
                         ? WorkoutInterval(type: type, repetitions: repCount)
                         : (isDistance
-                            ? WorkoutInterval(type: type, distanceKm: double.parse(distanceKm.toStringAsFixed(2)))
-                            : WorkoutInterval(type: type, durationSeconds: (durationMinutes * 60).round()));
-                    
+                              ? WorkoutInterval(
+                                  type: type,
+                                  distanceKm: double.parse(
+                                    distanceKm.toStringAsFixed(2),
+                                  ),
+                                )
+                              : WorkoutInterval(
+                                  type: type,
+                                  durationSeconds: (durationMinutes * 60)
+                                      .round(),
+                                ));
+
                     widget.onSave(newInterval);
                     Navigator.pop(context);
                   },
@@ -1065,9 +1629,14 @@ class _IntervalFormSheetState extends State<_IntervalFormSheet> {
                     backgroundColor: AppColors.primaryContainer,
                     foregroundColor: AppColors.onPrimaryFixed,
                     padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                   ),
-                  child: const Text('SALVAR', style: TextStyle(fontWeight: FontWeight.bold)),
+                  child: const Text(
+                    'SALVAR',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
                 ),
               ),
             ],
@@ -1086,7 +1655,8 @@ class _QuickGeneratorSheet extends StatefulWidget {
     required int repetitions,
     required bool includeWarmup,
     required bool includeCooldown,
-  }) onGenerate;
+  })
+  onGenerate;
 
   const _QuickGeneratorSheet({
     required this.modality,
@@ -1103,7 +1673,7 @@ class _QuickGeneratorSheetState extends State<_QuickGeneratorSheet> {
   final walkMinController = TextEditingController(text: '1');
   final walkSecController = TextEditingController(text: '00');
   final repsController = TextEditingController(text: '5');
-  
+
   bool includeWarmup = true;
   bool includeCooldown = true;
 
@@ -1136,15 +1706,28 @@ class _QuickGeneratorSheetState extends State<_QuickGeneratorSheet> {
         ),
         decoration: InputDecoration(
           labelText: label,
-          labelStyle: const TextStyle(color: AppColors.onSurfaceVariant, fontSize: 10, fontWeight: FontWeight.bold),
+          labelStyle: const TextStyle(
+            color: AppColors.onSurfaceVariant,
+            fontSize: 10,
+            fontWeight: FontWeight.bold,
+          ),
           floatingLabelBehavior: FloatingLabelBehavior.always,
-          contentPadding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+          contentPadding: const EdgeInsets.symmetric(
+            vertical: 8,
+            horizontal: 4,
+          ),
           focusedBorder: OutlineInputBorder(
-            borderSide: const BorderSide(color: AppColors.primaryContainer, width: 2),
+            borderSide: const BorderSide(
+              color: AppColors.primaryContainer,
+              width: 2,
+            ),
             borderRadius: BorderRadius.circular(8),
           ),
           enabledBorder: OutlineInputBorder(
-            borderSide: const BorderSide(color: AppColors.outlineVariant, width: 1),
+            borderSide: const BorderSide(
+              color: AppColors.outlineVariant,
+              width: 1,
+            ),
             borderRadius: BorderRadius.circular(8),
           ),
           filled: true,
@@ -1165,34 +1748,42 @@ class _QuickGeneratorSheetState extends State<_QuickGeneratorSheet> {
     final String runTimeLabel = isPlank
         ? 'Tempo de Prancha'
         : (isJumpRope
-            ? 'Tempo de Salto'
-            : (isPushUp
-                ? 'Repetições por Série'
-                : (isBike 
-                    ? 'Tempo de Pedalada Forte' 
-                    : (isWalkModality ? 'Tempo de Caminhada Rápida' : 'Tempo de Corrida'))));
+              ? 'Tempo de Salto'
+              : (isPushUp
+                    ? 'Repetições por Série'
+                    : (isBike
+                          ? 'Tempo de Pedalada Forte'
+                          : (isWalkModality
+                                ? 'Tempo de Caminhada Rápida'
+                                : 'Tempo de Corrida'))));
 
     final String walkTimeLabel = (isPlank || isJumpRope || isPushUp)
         ? 'Tempo de Descanso'
-        : (isBike 
-            ? 'Tempo de Pedalada Leve' 
-            : (isWalkModality ? 'Tempo de Caminhada Leve' : 'Tempo de Descanso'));
+        : (isBike
+              ? 'Tempo de Pedalada Leve'
+              : (isWalkModality
+                    ? 'Tempo de Caminhada Leve'
+                    : 'Tempo de Descanso'));
 
     final String warmupLabel = isPlank
         ? 'Incluir Alongamento Inicial (1 min)'
         : ((isJumpRope || isPushUp)
-            ? 'Incluir Aquecimento (2 min)'
-            : (isBike 
-                ? 'Incluir Aquecimento (5 min Pedalada Leve)' 
-                : (isWalkModality ? 'Incluir Aquecimento (5 min Caminhada Leve)' : 'Incluir Aquecimento (5 min Caminhada)')));
+              ? 'Incluir Aquecimento (2 min)'
+              : (isBike
+                    ? 'Incluir Aquecimento (5 min Pedalada Leve)'
+                    : (isWalkModality
+                          ? 'Incluir Aquecimento (5 min Caminhada Leve)'
+                          : 'Incluir Aquecimento (5 min Caminhada)')));
 
     final String cooldownLabel = isPlank
         ? 'Incluir Alongamento Final (1 min)'
         : ((isJumpRope || isPushUp)
-            ? 'Incluir Desaquecimento (2 min)'
-            : (isBike 
-                ? 'Incluir Desaquecimento (5 min Pedalada Leve)' 
-                : (isWalkModality ? 'Incluir Desaquecimento (5 min Caminhada Leve)' : 'Incluir Desaquecimento (5 min Caminhada)')));
+              ? 'Incluir Desaquecimento (2 min)'
+              : (isBike
+                    ? 'Incluir Desaquecimento (5 min Pedalada Leve)'
+                    : (isWalkModality
+                          ? 'Incluir Desaquecimento (5 min Caminhada Leve)'
+                          : 'Incluir Desaquecimento (5 min Caminhada)')));
 
     return Padding(
       padding: EdgeInsets.only(
@@ -1218,23 +1809,34 @@ class _QuickGeneratorSheetState extends State<_QuickGeneratorSheet> {
                 ),
               ),
               IconButton(
-                icon: const Icon(Icons.close, color: AppColors.onSurfaceVariant),
+                icon: const Icon(
+                  Icons.close,
+                  color: AppColors.onSurfaceVariant,
+                ),
                 onPressed: () => Navigator.pop(context),
-              )
+              ),
             ],
           ),
           const SizedBox(height: 16),
-          
+
           if (isPushUp) ...[
             Row(
               children: [
                 const Expanded(
                   child: Text(
                     'Repetições por Série',
-                    style: TextStyle(color: AppColors.onSurface, fontSize: 14, fontWeight: FontWeight.bold),
+                    style: TextStyle(
+                      color: AppColors.onSurface,
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
-                _buildNumericField(controller: runMinController, label: 'REPS', width: 100),
+                _buildNumericField(
+                  controller: runMinController,
+                  label: 'REPS',
+                  width: 100,
+                ),
               ],
             ),
           ] else ...[
@@ -1243,14 +1845,31 @@ class _QuickGeneratorSheetState extends State<_QuickGeneratorSheet> {
                 Expanded(
                   child: Text(
                     runTimeLabel,
-                    style: const TextStyle(color: AppColors.onSurface, fontSize: 14, fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                      color: AppColors.onSurface,
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
-                _buildNumericField(controller: runMinController, label: 'MINUTOS'),
+                _buildNumericField(
+                  controller: runMinController,
+                  label: 'MINUTOS',
+                ),
                 const SizedBox(width: 8),
-                const Text(':', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.onSurfaceVariant)),
+                const Text(
+                  ':',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.onSurfaceVariant,
+                  ),
+                ),
                 const SizedBox(width: 8),
-                _buildNumericField(controller: runSecController, label: 'SEGUNDOS'),
+                _buildNumericField(
+                  controller: runSecController,
+                  label: 'SEGUNDOS',
+                ),
               ],
             ),
           ],
@@ -1261,14 +1880,31 @@ class _QuickGeneratorSheetState extends State<_QuickGeneratorSheet> {
               Expanded(
                 child: Text(
                   walkTimeLabel,
-                  style: const TextStyle(color: AppColors.onSurface, fontSize: 14, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    color: AppColors.onSurface,
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
-              _buildNumericField(controller: walkMinController, label: 'MINUTOS'),
+              _buildNumericField(
+                controller: walkMinController,
+                label: 'MINUTOS',
+              ),
               const SizedBox(width: 8),
-              const Text(':', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.onSurfaceVariant)),
+              const Text(
+                ':',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.onSurfaceVariant,
+                ),
+              ),
               const SizedBox(width: 8),
-              _buildNumericField(controller: walkSecController, label: 'SEGUNDOS'),
+              _buildNumericField(
+                controller: walkSecController,
+                label: 'SEGUNDOS',
+              ),
             ],
           ),
           const SizedBox(height: 16),
@@ -1278,10 +1914,18 @@ class _QuickGeneratorSheetState extends State<_QuickGeneratorSheet> {
               Expanded(
                 child: Text(
                   isPushUp ? 'Número de Séries' : 'Número de Repetições',
-                  style: const TextStyle(color: AppColors.onSurface, fontSize: 14, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    color: AppColors.onSurface,
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
-              _buildNumericField(controller: repsController, label: 'SÉRIES', width: 100),
+              _buildNumericField(
+                controller: repsController,
+                label: 'SÉRIES',
+                width: 100,
+              ),
             ],
           ),
           const SizedBox(height: 16),
@@ -1289,14 +1933,20 @@ class _QuickGeneratorSheetState extends State<_QuickGeneratorSheet> {
           SwitchListTile(
             activeThumbColor: AppColors.primaryContainer,
             contentPadding: EdgeInsets.zero,
-            title: Text(warmupLabel, style: const TextStyle(color: AppColors.onSurface, fontSize: 14)),
+            title: Text(
+              warmupLabel,
+              style: const TextStyle(color: AppColors.onSurface, fontSize: 14),
+            ),
             value: includeWarmup,
             onChanged: (v) => setState(() => includeWarmup = v),
           ),
           SwitchListTile(
             activeThumbColor: AppColors.primaryContainer,
             contentPadding: EdgeInsets.zero,
-            title: Text(cooldownLabel, style: const TextStyle(color: AppColors.onSurface, fontSize: 14)),
+            title: Text(
+              cooldownLabel,
+              style: const TextStyle(color: AppColors.onSurface, fontSize: 14),
+            ),
             value: includeCooldown,
             onChanged: (v) => setState(() => includeCooldown = v),
           ),
@@ -1311,9 +1961,14 @@ class _QuickGeneratorSheetState extends State<_QuickGeneratorSheet> {
                   style: OutlinedButton.styleFrom(
                     side: const BorderSide(color: AppColors.outlineVariant),
                     padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                   ),
-                  child: const Text('CANCELAR', style: TextStyle(color: AppColors.primary)),
+                  child: const Text(
+                    'CANCELAR',
+                    style: TextStyle(color: AppColors.primary),
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
@@ -1340,9 +1995,14 @@ class _QuickGeneratorSheetState extends State<_QuickGeneratorSheet> {
                     backgroundColor: AppColors.primaryContainer,
                     foregroundColor: AppColors.onPrimaryFixed,
                     padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                   ),
-                  child: const Text('GERAR SÉRIE', style: TextStyle(fontWeight: FontWeight.bold)),
+                  child: const Text(
+                    'GERAR SÉRIE',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
                 ),
               ),
             ],

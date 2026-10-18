@@ -1,14 +1,16 @@
 import 'dart:convert';
-import 'package:http/http.dart' as http;
+import '../models/gym_workout.dart';
 import '../models/training_plan.dart';
 import '../models/activity_modality.dart';
+import '../repositories/gym_repository.dart';
+import 'ai_chat_client.dart';
 
 /// Represents a single gym exercise block within a generated program.
 class GymInterval {
   final String exercise;
   final String muscleGroup;
   final String equipment;
-  final String? restSec;
+  final int? restSec;
   final List<IntervalSet> sets;
 
   GymInterval({
@@ -33,22 +35,17 @@ class IntervalSet {
 class GymWorkoutSession extends WorkoutSession {
   final List<GymInterval> gymIntervals;
 
-  GymWorkoutSession({
-    required String title,
-    required this.gymIntervals,
-  })  : super(
-          title: title,
-          intervals: [],
-          modality: ActivityModality.gym,
-        );
+  GymWorkoutSession({required super.title, required this.gymIntervals})
+    : super(intervals: const [], modality: ActivityModality.gym);
 }
 
 /// Generates personalized training programs based on user goal, level,
 /// and equipment availability. Uses the same 9router LLM endpoint.
 class AiProgramGenerator {
-  static const String _baseUrl = 'https://9router.nozdog.xyz/v1';
-  static const String _bearerToken = 'sk-881e18e699d516da-kmr2us-db548bec';
-  static const String _model = 'Combo-free';
+  final AiChatClient _client;
+
+  AiProgramGenerator({AiChatClient? client})
+    : _client = client ?? AiChatClient();
 
   /// Builds a full TrainingPlan from a user objective.
   /// [goal] one of: 'hipertrofia', 'forca', 'perda de peso', 'resistencia'
@@ -72,37 +69,41 @@ class AiProgramGenerator {
     );
 
     try {
-      final resp = await http.post(
-        Uri.parse('$_baseUrl/chat/completions'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $_bearerToken',
-        },
-        body: jsonEncode({
-          'model': _model,
-          'messages': [
-            {'role': 'system', 'content': _systemPrompt()},
-            {'role': 'user', 'content': prompt},
-          ],
-          'max_tokens': 8000,
-          'temperature': 0.5,
-        }),
+      final content = await _client.complete(
+        systemPrompt: _systemPrompt(),
+        userPrompt: prompt,
+        maxTokens: 8000,
+        temperature: 0.5,
       );
-
-      if (resp.statusCode != 200) return null;
-      final rawBody = utf8.decode(resp.bodyBytes);
-      final body = _extractJsonFromSse(rawBody);
-      if (body == null) return null;
-      final msg = (body['choices'] as List).first['message'] as Map<String, dynamic>;
-      final content = (msg['content'] as String).trim();
-
+      if (content == null) {
+        return _buildOfflineProgram(
+          goal: goal,
+          level: level,
+          equipment: equipment,
+          weeks: weeks,
+          daysPerWeek: daysPerWeek,
+        );
+      }
       final parsed = _parseProgramJson(content);
       if (parsed != null) return parsed;
 
       final cleaned = _stripMarkdownFences(content);
-      return _parseProgramJson(cleaned);
+      return _parseProgramJson(cleaned) ??
+          _buildOfflineProgram(
+            goal: goal,
+            level: level,
+            equipment: equipment,
+            weeks: weeks,
+            daysPerWeek: daysPerWeek,
+          );
     } catch (_) {
-      return null;
+      return _buildOfflineProgram(
+        goal: goal,
+        level: level,
+        equipment: equipment,
+        weeks: weeks,
+        daysPerWeek: daysPerWeek,
+      );
     }
   }
 
@@ -121,6 +122,7 @@ class AiProgramGenerator {
     required int daysPerWeek,
   }) {
     final equipList = equipment.join(', ');
+    final catalog = _catalogForEquipment(equipment);
     final buffer = StringBuffer();
     buffer.writeln('Objetivo: $goal');
     buffer.writeln('Nível: $level');
@@ -133,12 +135,23 @@ class AiProgramGenerator {
     buffer.writeln('- Força: 3-5 séries, 3-6 reps, 2-3 min descanso');
     buffer.writeln('- Perda de peso: superséries, 30-45s descanso, 12-15 reps');
     buffer.writeln('- Resistência: circuitos, 40-60s descanso, 15-20 reps');
+    buffer.writeln(
+      '- Priorize exercícios existentes no catálogo do aplicativo: ${catalog.map((exercise) => exercise.name).join(', ')}',
+    );
     buffer.writeln('');
-    buffer.writeln('Retorne JSON no formato EXATO (compacto, uma linha por exercício, sem espaços extras):');
-    buffer.writeln('{"title": "nome", "description": "desc", "weeks": [{"weekNumber": 1, "focus": "foco", "workouts": [{"title": "Treino A", "intervals": [{"exercise": "Supino Reto", "muscleGroup": "Peito", "equipment": "Barra", "sets": [{"reps": 10, "weight": 40, "restSec": 90}]}]}]}]}');
+    buffer.writeln(
+      'Retorne JSON no formato EXATO (compacto, uma linha por exercício, sem espaços extras):',
+    );
+    buffer.writeln(
+      '{"title": "nome", "description": "desc", "weeks": [{"weekNumber": 1, "focus": "foco", "workouts": [{"title": "Treino A", "intervals": [{"exercise": "Supino Reto", "muscleGroup": "Peito", "equipment": "Barra", "sets": [{"reps": 10, "weight": 40, "restSec": 90}]}]}]}]}',
+    );
     buffer.writeln('');
-    buffer.writeln('Nome de exercícios em português. Grupos musculares: Peito, Costas, Pernas, Ombros, Braços, Abdômen. Progressão semanal: +2-5kg ou +1-2 reps.');
-    buffer.writeln('No máximo $weeks semanas. Não treine o mesmo grupo muscular em dias consecutivos.');
+    buffer.writeln(
+      'Nome de exercícios em português. Grupos musculares: Peito, Costas, Pernas, Ombros, Bíceps, Tríceps, Abdômen. Progressão semanal: +2-5kg ou +1-2 reps.',
+    );
+    buffer.writeln(
+      'No máximo $weeks semanas. Não treine o mesmo grupo muscular em dias consecutivos.',
+    );
     return buffer.toString();
   }
 
@@ -170,12 +183,16 @@ class AiProgramGenerator {
             exercise: id['exercise'] as String? ?? '',
             muscleGroup: id['muscleGroup'] as String? ?? '',
             equipment: id['equipment'] as String? ?? '',
-            restSec: id['restSec'] as String?,
-            sets: (id['sets'] as List? ?? []).map((s) => IntervalSet(
-                  reps: (s['reps'] as num?)?.toInt() ?? 0,
-                  weight: (s['weight'] as num?)?.toDouble() ?? 0.0,
-                  restSec: (s['restSec'] as num?)?.toInt() ?? 60,
-                )).toList(),
+            restSec: (id['restSec'] as num?)?.toInt(),
+            sets: (id['sets'] as List? ?? [])
+                .map(
+                  (s) => IntervalSet(
+                    reps: (s['reps'] as num?)?.toInt() ?? 0,
+                    weight: (s['weight'] as num?)?.toDouble() ?? 0.0,
+                    restSec: (s['restSec'] as num?)?.toInt() ?? 60,
+                  ),
+                )
+                .toList(),
           );
         }).toList();
 
@@ -185,58 +202,156 @@ class AiProgramGenerator {
         );
         workouts.add(ws);
       }
-      weeks.add(Week(
-        weekNumber: weekNum,
-        focus: focus,
-        workouts: workouts,
-      ));
+      weeks.add(Week(weekNumber: weekNum, focus: focus, workouts: workouts));
     }
 
-    return TrainingPlan(
-      title: title,
-      description: description,
-      weeks: weeks,
-    );
+    return TrainingPlan(title: title, description: description, weeks: weeks);
   }
 
   String _stripMarkdownFences(String s) {
-    return s.replaceAll(RegExp(r'```[\w]*\n'), '').replaceAll(RegExp(r'\n```'), '');
+    return s
+        .replaceAll(RegExp(r'```[\w]*\n'), '')
+        .replaceAll(RegExp(r'\n```'), '');
   }
 
-  /// Extracts JSON from SSE/stream response.
-  /// The 9router endpoint returns a response like:
-  ///   \n\n\n{json}\ndata: [DONE]\n
-  /// This helper finds the line that contains valid JSON and parses it.
-  Map<String, dynamic>? _extractJsonFromSse(String body) {
-    for (final line in body.split('\n')) {
-      final trimmed = line.trim();
-      if (trimmed.isEmpty) continue;
-      if (trimmed.startsWith('data:')) {
-        final jsonStr = trimmed.substring(5).trim();
-        if (jsonStr.contains('[DONE]')) continue;
-        try {
-          return jsonDecode(jsonStr) as Map<String, dynamic>;
-        } catch (_) {
-          continue;
+  TrainingPlan _buildOfflineProgram({
+    required String goal,
+    required String level,
+    required List<String> equipment,
+    required int weeks,
+    required int daysPerWeek,
+  }) {
+    final scheme = _schemeForGoal(goal);
+    final exercises = _catalogForEquipment(equipment);
+
+    const splits = <List<String>>[
+      ['Peito', 'Ombros', 'Tríceps'],
+      ['Costas', 'Bíceps'],
+      ['Pernas', 'Abdômen'],
+    ];
+
+    final generatedWeeks = <Week>[];
+    for (var weekIndex = 0; weekIndex < weeks; weekIndex++) {
+      final workouts = <WorkoutSession>[];
+      for (var dayIndex = 0; dayIndex < daysPerWeek; dayIndex++) {
+        final split = splits[dayIndex % splits.length];
+        final preferred = exercises
+            .where((exercise) => split.contains(exercise.muscleGroup))
+            .toList();
+        final pool = preferred.length >= 3 ? preferred : exercises;
+        final chosen = <GymExercise>[];
+        for (
+          var offset = 0;
+          offset < pool.length && chosen.length < 4;
+          offset++
+        ) {
+          final exercise = pool[(dayIndex + offset) % pool.length];
+          if (!chosen.contains(exercise)) chosen.add(exercise);
         }
+
+        final intervals = chosen.map((exercise) {
+          final reps = scheme.reps + (weekIndex >= 2 ? 1 : 0);
+          return GymInterval(
+            exercise: exercise.name,
+            muscleGroup: exercise.muscleGroup,
+            equipment: exercise.equipment,
+            restSec: scheme.restSeconds,
+            sets: List.generate(
+              scheme.sets,
+              (_) => IntervalSet(
+                reps: reps,
+                weight: 0,
+                restSec: scheme.restSeconds,
+              ),
+            ),
+          );
+        }).toList();
+
+        workouts.add(
+          GymWorkoutSession(
+            title: 'Treino ${String.fromCharCode(65 + dayIndex)}',
+            gymIntervals: intervals,
+          ),
+        );
       }
-      if (trimmed.startsWith('{')) {
-        try {
-          return jsonDecode(trimmed) as Map<String, dynamic>;
-        } catch (_) {
-          continue;
-        }
-      }
+      generatedWeeks.add(
+        Week(
+          weekNumber: weekIndex + 1,
+          focus: weekIndex == 0
+              ? 'Adaptação e técnica'
+              : 'Progressão controlada',
+          workouts: workouts,
+        ),
+      );
     }
-    try {
-      final cleanBody = body.trim();
-      final braceEnd = cleanBody.lastIndexOf('}');
-      if (braceEnd > 0 && cleanBody.startsWith('{')) {
-        return jsonDecode(cleanBody.substring(0, braceEnd + 1)) as Map<String, dynamic>;
-      }
-      return jsonDecode(cleanBody) as Map<String, dynamic>;
-    } catch (_) {
-      return null;
+
+    return TrainingPlan(
+      title: 'Programa $level - ${_displayGoal(goal)}',
+      description:
+          'Plano gerado localmente com base no objetivo e nos equipamentos selecionados.',
+      weeks: generatedWeeks,
+    );
+  }
+
+  _TrainingScheme _schemeForGoal(String goal) {
+    switch (goal.toLowerCase()) {
+      case 'forca':
+      case 'força':
+        return const _TrainingScheme(sets: 4, reps: 5, restSeconds: 150);
+      case 'perda de peso':
+        return const _TrainingScheme(sets: 3, reps: 15, restSeconds: 45);
+      case 'resistencia':
+      case 'resistência':
+        return const _TrainingScheme(sets: 3, reps: 18, restSeconds: 45);
+      default:
+        return const _TrainingScheme(sets: 4, reps: 10, restSeconds: 75);
     }
   }
+
+  String _displayGoal(String goal) {
+    switch (goal.toLowerCase()) {
+      case 'forca':
+        return 'Força';
+      case 'perda de peso':
+        return 'Perda de peso';
+      case 'resistencia':
+        return 'Resistência';
+      default:
+        return 'Hipertrofia';
+    }
+  }
+
+  List<GymExercise> _catalogForEquipment(List<String> equipment) {
+    final selectedEquipment = equipment
+        .map((item) => item.trim().toLowerCase())
+        .where((item) => item.isNotEmpty)
+        .toSet();
+    final all = GymRepository().getAllExercises();
+
+    final available = all.where((exercise) {
+      final equipmentName = exercise.equipment.trim().toLowerCase();
+      return equipmentName == 'peso corporal' ||
+          equipmentName == 'nenhum' ||
+          selectedEquipment.contains(equipmentName);
+    }).toList();
+    if (available.isNotEmpty) return available;
+
+    final bodyweight = all.where((exercise) {
+      final equipmentName = exercise.equipment.trim().toLowerCase();
+      return equipmentName == 'peso corporal' || equipmentName == 'nenhum';
+    }).toList();
+    return bodyweight.isNotEmpty ? bodyweight : all;
+  }
+}
+
+class _TrainingScheme {
+  final int sets;
+  final int reps;
+  final int restSeconds;
+
+  const _TrainingScheme({
+    required this.sets,
+    required this.reps,
+    required this.restSeconds,
+  });
 }

@@ -1,0 +1,89 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:keepuntildown/services/local_storage_service.dart';
+
+void main() {
+  late Directory directory;
+
+  setUpAll(() async {
+    directory = await Directory.systemTemp.createTemp('kud-local-storage-');
+  });
+
+  tearDownAll(() async {
+    if (await directory.exists()) {
+      await directory.delete(recursive: true);
+    }
+  });
+
+  test('guest edits migrate once to the authenticated user scope', () async {
+    final storage = LocalStorageService();
+    await storage.initialize(directory: directory);
+
+    await storage.write('goal', {'weeklyGoalKm': 25.0});
+    await storage.write('workouts', [
+      {'title': 'Treino offline'},
+    ]);
+
+    expect(storage.activeScope, 'guest');
+    expect(storage.isDirty, isTrue);
+    expect(storage.dirtyKeys, {'goal', 'workouts'});
+    final revisionAfterGuestWrites = storage.revision;
+    expect(revisionAfterGuestWrites, greaterThan(0));
+
+    await storage.switchToUser('user-1', mergeDirtyGuest: true);
+
+    expect(storage.activeScope, 'user:user-1');
+    expect(storage.isDirty, isTrue);
+    expect(storage.revision, greaterThan(0));
+    expect(storage.dirtyKeys, {'goal', 'workouts'});
+    expect(storage.read('goal'), {'weeklyGoalKm': 25.0});
+    expect(storage.read('workouts'), [
+      {'title': 'Treino offline'},
+    ]);
+
+    await storage.switchToGuest();
+    expect(storage.isDirty, isFalse);
+
+    await storage.switchToUser('user-1', mergeDirtyGuest: true);
+    expect(storage.read('goal'), {'weeklyGoalKm': 25.0});
+    expect(storage.isDirty, isTrue);
+
+    await storage.replaceActiveData({
+      'goal': {'weeklyGoalKm': 30.0},
+      'profile': {'name': 'Felipe'},
+    });
+
+    expect(storage.isDirty, isFalse);
+    expect(storage.dirtyKeys, isEmpty);
+    expect(storage.read('goal'), {'weeklyGoalKm': 30.0});
+    expect(storage.read('profile'), {'name': 'Felipe'});
+  });
+
+  test('sync cannot overwrite a newer local CRUD change', () async {
+    final storage = LocalStorageService();
+    await storage.switchToGuest();
+    await storage.write('workouts', [
+      {'title': 'A'},
+    ]);
+
+    final scope = storage.activeScope;
+    final syncRevision = storage.revision;
+
+    await storage.write('workouts', <Map<String, dynamic>>[]);
+
+    final applied = await storage.replaceActiveDataIfUnchanged(
+      {
+        'workouts': [
+          {'title': 'A'},
+        ],
+      },
+      expectedScope: scope,
+      expectedRevision: syncRevision,
+    );
+
+    expect(applied, isFalse);
+    expect(storage.read('workouts'), isEmpty);
+    expect(storage.isDirty, isTrue);
+  });
+}

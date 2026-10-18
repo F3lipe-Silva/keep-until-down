@@ -111,10 +111,16 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
               decoration: InputDecoration(
                 hintText: 'Buscar por título do treino...',
                 hintStyle: const TextStyle(color: AppColors.onSurfaceVariant),
-                prefixIcon: const Icon(Icons.search, color: AppColors.onSurfaceVariant),
+                prefixIcon: const Icon(
+                  Icons.search,
+                  color: AppColors.onSurfaceVariant,
+                ),
                 suffixIcon: _searchController.text.isNotEmpty
                     ? IconButton(
-                        icon: const Icon(Icons.clear, color: AppColors.onSurfaceVariant),
+                        icon: const Icon(
+                          Icons.clear,
+                          color: AppColors.onSurfaceVariant,
+                        ),
                         onPressed: () => _searchController.clear(),
                       )
                     : null,
@@ -123,16 +129,20 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
                 contentPadding: const EdgeInsets.symmetric(vertical: 0),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: AppColors.outlineVariant.withValues(alpha: 0.3)),
+                  borderSide: BorderSide(
+                    color: AppColors.outlineVariant.withValues(alpha: 0.3),
+                  ),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: AppColors.primaryContainer),
+                  borderSide: const BorderSide(
+                    color: AppColors.primaryContainer,
+                  ),
                 ),
               ),
             ),
           ),
-          
+
           // Sorting Chips
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
@@ -147,25 +157,38 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          
+
           // Workouts List
           Expanded(
             child: filteredWorkouts.isEmpty
                 ? const Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.fitness_center, color: AppColors.outlineVariant, size: 64),
+                      Icon(
+                        Icons.fitness_center,
+                        color: AppColors.outlineVariant,
+                        size: 64,
+                      ),
                       SizedBox(height: 16),
                       Text(
                         'Nenhuma atividade encontrada',
-                        style: TextStyle(color: AppColors.primary, fontSize: 16, fontWeight: FontWeight.bold, fontFamily: 'Anybody'),
+                        style: TextStyle(
+                          color: AppColors.primary,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          fontFamily: 'Anybody',
+                        ),
                       ),
                     ],
                   )
                 : ListView.separated(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 8,
+                    ),
                     itemCount: filteredWorkouts.length,
-                    separatorBuilder: (context, index) => const SizedBox(height: 12),
+                    separatorBuilder: (context, index) =>
+                        const SizedBox(height: 12),
                     itemBuilder: (context, index) {
                       final workout = filteredWorkouts[index];
                       return _buildWorkoutItem(workout);
@@ -184,16 +207,22 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primaryContainer : AppColors.surfaceContainer,
+          color: isSelected
+              ? AppColors.primaryContainer
+              : AppColors.surfaceContainer,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: isSelected ? AppColors.primaryContainer : AppColors.outlineVariant.withValues(alpha: 0.3),
+            color: isSelected
+                ? AppColors.primaryContainer
+                : AppColors.outlineVariant.withValues(alpha: 0.3),
           ),
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: isSelected ? AppColors.onPrimaryFixed : AppColors.onSurfaceVariant,
+            color: isSelected
+                ? AppColors.onPrimaryFixed
+                : AppColors.onSurfaceVariant,
             fontSize: 11,
             fontWeight: FontWeight.bold,
           ),
@@ -204,29 +233,46 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
 
   Widget _buildWorkoutItem(Workout workout) {
     final dateStr = _formatDate(workout.date);
-    final distanceStr = workout.distance != null ? '${workout.distance!.toStringAsFixed(2)} km' : '--';
-    final paceStr = _calculateAveragePace(workout.distance, workout.totalSeconds);
-    
+    final distanceStr = workout.distance != null
+        ? '${workout.distance!.toStringAsFixed(2)} km'
+        : '--';
+    final paceStr = _calculateAveragePace(
+      workout.distance,
+      workout.totalSeconds,
+    );
+
     final int hours = workout.totalSeconds ~/ 3600;
     final int minutes = (workout.totalSeconds % 3600) ~/ 60;
     final int seconds = workout.totalSeconds % 60;
-    final durationStr = hours > 0
+    final durationStr = workout.completedManually
+        ? '--'
+        : hours > 0
         ? '$hours:${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}'
         : '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
 
     final bool hasDistance = workout.distance != null && workout.distance! > 0;
 
-    final String exerciseName = workout.modality == ActivityModality.plank
+    final String exerciseName = workout.modality == ActivityModality.treadmill
+        ? 'Esteira'
+        : workout.modality == ActivityModality.stationaryBike
+        ? 'Bicicleta'
+        : workout.modality == ActivityModality.run
+        ? 'Corrida'
+        : workout.modality == ActivityModality.walk
+        ? 'Caminhada'
+        : workout.modality == ActivityModality.plank
         ? 'Prancha'
         : workout.modality == ActivityModality.pushUp
-            ? 'Flexão'
-            : workout.modality == ActivityModality.jumpRope
-                ? 'Pular Corda'
-                : workout.modality == ActivityModality.gym
-                    ? 'Academia'
-                    : 'Cardio';
+        ? 'Flexão'
+        : workout.modality == ActivityModality.jumpRope
+        ? 'Pular Corda'
+        : workout.modality == ActivityModality.gym
+        ? 'Academia'
+        : 'Cardio';
 
-    final String intervalsStr = workout.totalIntervals != null
+    final String intervalsStr = workout.completedManually
+        ? '--'
+        : workout.totalIntervals != null
         ? '${workout.intervalsCompleted}/${workout.totalIntervals}'
         : '1/1';
 
@@ -234,7 +280,9 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
       decoration: BoxDecoration(
         color: AppColors.surfaceContainer,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.outlineVariant.withValues(alpha: 0.15)),
+        border: Border.all(
+          color: AppColors.outlineVariant.withValues(alpha: 0.15),
+        ),
       ),
       child: Material(
         color: Colors.transparent,
@@ -242,7 +290,9 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
         child: InkWell(
           onTap: () {
             Navigator.of(context).push(
-              MaterialPageRoute(builder: (context) => WorkoutDetailScreen(workout: workout)),
+              MaterialPageRoute(
+                builder: (context) => WorkoutDetailScreen(workout: workout),
+              ),
             );
           },
           borderRadius: BorderRadius.circular(16),
@@ -251,6 +301,17 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (workout.completedManually) ...[
+                  const Text(
+                    'CONCLUÍDO MANUALMENTE',
+                    style: TextStyle(
+                      color: AppColors.primaryContainer,
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -268,7 +329,10 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
                     ),
                     Text(
                       dateStr,
-                      style: const TextStyle(color: AppColors.onSurfaceVariant, fontSize: 11),
+                      style: const TextStyle(
+                        color: AppColors.onSurfaceVariant,
+                        fontSize: 11,
+                      ),
                     ),
                   ],
                 ),
@@ -283,7 +347,14 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
                     ] else ...[
                       _buildStatCol('EXERCÍCIO', exerciseName.toUpperCase()),
                       _buildStatCol('TEMPO', durationStr),
-                      _buildStatCol('INTERVALOS', intervalsStr),
+                      _buildStatCol(
+                        workout.completedManually
+                            ? 'DADOS MEDIDOS'
+                            : 'INTERVALOS',
+                        workout.completedManually
+                            ? 'Indisponíveis'
+                            : intervalsStr,
+                      ),
                     ],
                   ],
                 ),
@@ -301,7 +372,12 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
       children: [
         Text(
           label,
-          style: const TextStyle(color: AppColors.onSurfaceVariant, fontSize: 9, fontWeight: FontWeight.bold, letterSpacing: 0.5),
+          style: const TextStyle(
+            color: AppColors.onSurfaceVariant,
+            fontSize: 9,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 0.5,
+          ),
         ),
         const SizedBox(height: 4),
         Text(

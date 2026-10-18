@@ -1,41 +1,30 @@
-import 'dart:convert';
-import 'package:http/http.dart' as http;
 import '../models/gym_workout.dart';
 import '../repositories/gym_repository.dart';
+import 'ai_chat_client.dart';
 
-/// AI Coach service — wraps the 9router proxy for chat completions
-/// and applies expert-level strength-progression logic on top.
-///
-/// The endpoint is OpenAI-compatible:
-///   base     https://9router.nozdog.xyz/v1
-///   route    POST /chat/completions
-///   bearer   sk-881e18e699d516da-kmr2us-db548bec
-///   model    "Combo-free"
-///
-/// Expert persona: a seasoned, evidence-based strength coach who
-/// prescribes progressive overload, deloads, and technique cues.
+/// Coach de treino com IA e fallbacks locais para os fluxos essenciais.
 class AiCoachService {
-  static const String _baseUrl = 'https://9router.nozdog.xyz/v1';
-  static const String _bearerToken = 'sk-881e18e699d516da-kmr2us-db548bec';
-  static const String _model = 'Combo-free';
-
   final GymRepository _repo;
+  final AiChatClient _client;
 
-  AiCoachService([GymRepository? repo]) : _repo = repo ?? GymRepository() {
-    _repo.loadHistory();
-  }
+  AiCoachService({GymRepository? repo, AiChatClient? client})
+    : _repo = repo ?? GymRepository(),
+      _client = client ?? AiChatClient();
 
   /// Builds a concise context string from the user's training history
   /// focused on the requested exercise name.
   /// Public wrapper to build history context for an exercise.
-  String getHistoryForExercise(String exerciseName) => _buildHistoryContext(exerciseName);
+  String getHistoryForExercise(String exerciseName) =>
+      _buildHistoryContext(exerciseName);
 
   String _buildHistoryContext(String exerciseName) {
     final history = _repo.getHistoryForExercise(exerciseName);
     if (history.isEmpty) return 'Nenhum histórico anterior deste exercício.';
 
     // Keep only the last 4 sessions for context window limits.
-    final recent = history.length <= 4 ? history : history.sublist(history.length - 4);
+    final recent = history.length <= 4
+        ? history
+        : history.sublist(history.length - 4);
     final buffer = StringBuffer();
     for (final sess in recent) {
       final exData = sess.exercises.firstWhere(
@@ -45,7 +34,9 @@ class AiCoachService {
       final completedSets = exData.sets.where((s) => s.isCompleted).toList();
       if (completedSets.isEmpty) continue;
 
-      final heaviest = completedSets.map((s) => s.weight).reduce((a, b) => a > b ? a : b);
+      final heaviest = completedSets
+          .map((s) => s.weight)
+          .reduce((a, b) => a > b ? a : b);
       buffer.writeln(
         '- ${_formatDate(sess.completedAt)}: '
         '${completedSets.length} séries completas, '
@@ -105,62 +96,24 @@ class AiCoachService {
       currentContext: currentCtx,
     );
 
-    try {
-      final resp = await http.post(
-        Uri.parse('$_baseUrl/chat/completions'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $_bearerToken',
-        },
-        body: jsonEncode({
-          'model': _model,
-          'messages': [
-            {'role': 'system', 'content': system},
-            {'role': 'user', 'content': user},
-          ],
-          'max_tokens': 220,
-          'temperature': 0.4,
-        }),
-      );
-
-      if (resp.statusCode != 200) return null;
-      final body = _extractJsonFromSse(utf8.decode(resp.bodyBytes)) as Map<String, dynamic>;
-      final msg = (body['choices'] as List).first['message'] as Map<String, dynamic>;
-      final advice = (msg['content'] as String).trim();
-
-      return advice.split('\n').takeWhile((l) => l.trim().isNotEmpty).join('\n');
-    } catch (_) {
-      return null;
+    final advice = await _client.complete(
+      systemPrompt: system,
+      userPrompt: user,
+      maxTokens: 220,
+    );
+    if (advice != null) {
+      return advice
+          .split('\n')
+          .takeWhile((l) => l.trim().isNotEmpty)
+          .join('\n');
     }
+    return _fallbackProgressionAdvice(currentSets, targetReps);
   }
 
   /// Generic raw LLM call — used by the post-workout summary which
   /// builds its own custom prompt.
   Future<String?> getRawAdvice(String prompt) async {
-    try {
-      final resp = await http.post(
-        Uri.parse('$_baseUrl/chat/completions'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $_bearerToken',
-        },
-        body: jsonEncode({
-          'model': _model,
-          'messages': [
-            {'role': 'user', 'content': prompt},
-          ],
-          'max_tokens': 320,
-          'temperature': 0.4,
-        }),
-      );
-
-      if (resp.statusCode != 200) return null;
-      final body = _extractJsonFromSse(utf8.decode(resp.bodyBytes)) as Map<String, dynamic>;
-      final msg = (body['choices'] as List).first['message'] as Map<String, dynamic>;
-      return (msg['content'] as String).trim();
-    } catch (_) {
-      return null;
-    }
+    return _client.complete(userPrompt: prompt, maxTokens: 320);
   }
 
   String _systemPrompt() => '''
@@ -205,10 +158,12 @@ Pergunta: Baseado nisso, recomenda aumentar a carga para a próxima série? Se s
     required String equipment,
     required String difficulty,
   }) async {
-    final system = 'Você é um experiente personal trainer (NASM-CPT, CSCS) '
+    final system =
+        'Você é um experiente personal trainer (NASM-CPT, CSCS) '
         'especializado em correção de exercícios. Responda diretamente e '
         'objetivamente, máximo 1 frase, sem markdown.';
-    final user = 'Exercício original: $originalExercise\n'
+    final user =
+        'Exercício original: $originalExercise\n'
         'Grupo muscular: $muscleGroup\n'
         'Equipamento disponível: $equipment\n'
         'Nível: $difficulty\n\n'
@@ -216,37 +171,59 @@ Pergunta: Baseado nisso, recomenda aumentar a carga para a próxima série? Se s
         'adaptando-se ao equipamento e nível disponíveis. Justifique brevemente '
         'por que é uma boa substituição.';
 
-    final resp = await getRawAdviceWithSystem(system, user);
-    return resp;
+    final response = await getRawAdviceWithSystem(system, user);
+    if (response != null && response.isNotEmpty) return response;
+
+    final candidates = _repo
+        .getAllExercises()
+        .where(
+          (exercise) =>
+              exercise.name.toLowerCase() != originalExercise.toLowerCase() &&
+              exercise.muscleGroup.toLowerCase() == muscleGroup.toLowerCase(),
+        )
+        .toList();
+    if (candidates.isEmpty) return null;
+
+    final sameEquipment = candidates.where(
+      (exercise) => exercise.equipment.toLowerCase() == equipment.toLowerCase(),
+    );
+    return (sameEquipment.isNotEmpty ? sameEquipment.first : candidates.first)
+        .name;
   }
 
   /// Generic LLM call with a custom system prompt.
   Future<String?> getRawAdviceWithSystem(String system, String user) async {
-    try {
-      final resp = await http.post(
-        Uri.parse('$_baseUrl/chat/completions'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $_bearerToken',
-        },
-        body: jsonEncode({
-          'model': _model,
-          'messages': [
-            {'role': 'system', 'content': system},
-            {'role': 'user', 'content': user},
-          ],
-          'max_tokens': 320,
-          'temperature': 0.4,
-        }),
-      );
+    return _client.complete(
+      systemPrompt: system,
+      userPrompt: user,
+      maxTokens: 320,
+    );
+  }
 
-      if (resp.statusCode != 200) return null;
-      final body = _extractJsonFromSse(utf8.decode(resp.bodyBytes)) as Map<String, dynamic>;
-      final msg = (body['choices'] as List).first['message'] as Map<String, dynamic>;
-      return (msg['content'] as String).trim();
-    } catch (_) {
-      return null;
+  String _fallbackProgressionAdvice(List<GymSet> sets, String targetReps) {
+    final completed = sets.where((set) => set.isCompleted).toList();
+    if (completed.isEmpty) {
+      return 'Complete pelo menos uma série para receber uma recomendação de progressão.';
     }
+
+    final range = RegExp(r'(\d+)\s*-\s*(\d+)').firstMatch(targetReps);
+    final lower = int.tryParse(range?.group(1) ?? '') ?? 8;
+    final upper = int.tryParse(range?.group(2) ?? '') ?? 12;
+    final minReps = completed
+        .map((set) => set.reps)
+        .reduce((a, b) => a < b ? a : b);
+    final allAtTop = completed.every((set) => set.reps >= upper);
+    final usesLoad = completed.any((set) => set.weight > 0);
+
+    if (allAtTop) {
+      return usesLoad
+          ? 'Você atingiu o topo da faixa. Na próxima sessão, aumente a carga cerca de 2,5–5% e volte para perto de $lower reps.'
+          : 'Você atingiu o topo da faixa. Na próxima sessão, aumente 1–2 repetições ou use uma variação mais difícil.';
+    }
+    if (minReps < lower) {
+      return 'Mantenha a carga atual e priorize completar todas as séries com pelo menos $lower repetições e boa técnica.';
+    }
+    return 'Mantenha a carga e tente aproximar todas as séries de $upper repetições antes de aumentar o peso.';
   }
 
   String _formatCurrentSession(List<GymSet> sets) {
@@ -254,48 +231,10 @@ Pergunta: Baseado nisso, recomenda aumentar a carga para a próxima série? Se s
     final buffer = StringBuffer();
     for (int i = 0; i < sets.length; i++) {
       final s = sets[i];
-      buffer.writeln('- Série ${i + 1}: ${s.weight.toStringAsFixed(1)}kg x ${s.reps} reps');
+      buffer.writeln(
+        '- Série ${i + 1}: ${s.weight.toStringAsFixed(1)}kg x ${s.reps} reps',
+      );
     }
     return buffer.toString();
-  }
-
-  /// Extracts JSON from SSE stream response.
-  /// The 9router endpoint returns a response like:
-  ///   \n\n\n{json}\ndata: [DONE]\n
-  /// This helper finds the line that contains valid JSON and parses it.
-  Map<String, dynamic>? _extractJsonFromSse(String body) {
-    for (final line in body.split('\n')) {
-      final trimmed = line.trim();
-      if (trimmed.isEmpty) continue;
-      // If SSE format, extract from data: prefix
-      if (trimmed.startsWith('data:')) {
-        final jsonStr = trimmed.substring(5).trim();
-        if (jsonStr.contains('[DONE]')) continue;
-        try {
-          return jsonDecode(jsonStr) as Map<String, dynamic>;
-        } catch (_) {
-          continue;
-        }
-      }
-      // Direct JSON line (starts with { and not [DONE])
-      if (trimmed.startsWith('{')) {
-        try {
-          return jsonDecode(trimmed) as Map<String, dynamic>;
-        } catch (_) {
-          continue;
-        }
-      }
-    }
-    // Fallback: try parsing entire body with leading/trailing whitespace stripped
-    try {
-      final cleanBody = body.trim();
-      final braceEnd = cleanBody.lastIndexOf('}');
-      if (braceEnd > 0 && cleanBody.startsWith('{')) {
-        return jsonDecode(cleanBody.substring(0, braceEnd + 1)) as Map<String, dynamic>;
-      }
-      return jsonDecode(cleanBody) as Map<String, dynamic>;
-    } catch (_) {
-      return null;
-    }
   }
 }

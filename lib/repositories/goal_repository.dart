@@ -1,5 +1,6 @@
 // ignore_for_file: deprecated_member_use
-import '../services/appwrite_service.dart';
+import '../services/cloud_sync_service.dart';
+import '../services/local_storage_service.dart';
 
 class GoalRepository {
   static final GoalRepository _instance = GoalRepository._internal();
@@ -9,23 +10,19 @@ class GoalRepository {
   double _weeklyGoalKm = 20.0;
   String? _selectedPlanTitle;
 
-  static const String _collection = 'goals';
-  static const String _docId = 'default';
-
   double get weeklyGoalKm => _weeklyGoalKm;
   String? get selectedPlanTitle => _selectedPlanTitle;
 
   Future<void> loadGoal() async {
-    try {
-      final doc = await AppwriteService.database.getDocument(
-        databaseId: AppwriteService.databaseId,
-        collectionId: _collection,
-        documentId: _docId,
-      );
-      _weeklyGoalKm = (doc.data['weeklyGoalKm'] as num?)?.toDouble() ?? 20.0;
-      _selectedPlanTitle = doc.data['selectedPlanTitle'];
-    } catch (_) {
-      _weeklyGoalKm = 20.0;
+    final local = LocalStorageService();
+    await local.initialize();
+    final value = local.read('goal');
+    if (value is Map) {
+      final data = Map<String, dynamic>.from(value);
+      _weeklyGoalKm = (data['weeklyGoalKm'] as num?)?.toDouble() ?? 20.0;
+      _selectedPlanTitle = data['selectedPlanTitle'] as String?;
+    } else {
+      await _persist(markDirty: false);
     }
   }
 
@@ -39,19 +36,11 @@ class GoalRepository {
     await _persist();
   }
 
-  Future<void> _persist() async {
-    try {
-      await AppwriteService.database.upsertDocument(
-        databaseId: AppwriteService.databaseId,
-        collectionId: _collection,
-        documentId: _docId,
-        data: {
-          'weeklyGoalKm': _weeklyGoalKm,
-          'selectedPlanTitle': _selectedPlanTitle,
-        },
-      );
-    } catch (_) {
-      // Offline: value stays in memory for the session.
-    }
+  Future<void> _persist({bool markDirty = true}) async {
+    await LocalStorageService().write('goal', {
+      'weeklyGoalKm': _weeklyGoalKm,
+      'selectedPlanTitle': _selectedPlanTitle,
+    }, markDirty: markDirty);
+    if (markDirty) CloudSyncService().scheduleSync();
   }
 }

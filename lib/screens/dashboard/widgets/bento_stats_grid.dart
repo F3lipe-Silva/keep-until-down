@@ -4,10 +4,10 @@ import '../../../repositories/workout_repository.dart';
 import '../../../repositories/goal_repository.dart';
 import '../../../repositories/custom_plan_repository.dart';
 import '../../../models/training_plan.dart';
-import '../../../models/workout.dart';
 import '../../corrida_ativa/corrida_ativa_screen.dart';
 import '../../planos_de_treino/details/plan_detail_screen.dart';
 import '../../planos_de_treino/details/data_5km.dart';
+import '../../planos_de_treino/details/data_run_5km.dart';
 import '../../planos_de_treino/details/data_bike.dart';
 import '../../planos_de_treino/details/data_plank.dart';
 import '../../planos_de_treino/details/data_jump_rope.dart';
@@ -18,17 +18,19 @@ class BentoStatsGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GridView.count(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      crossAxisCount: 2,
-      crossAxisSpacing: 16,
-      mainAxisSpacing: 16,
-      childAspectRatio: 1.1,
-      children: const [
-        _MonthlyDistanceCard(),
-        _NextRunCard(),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final narrow = constraints.maxWidth < 430;
+        return GridView.count(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          crossAxisCount: narrow ? 1 : 2,
+          crossAxisSpacing: 16,
+          mainAxisSpacing: 16,
+          childAspectRatio: narrow ? 2.3 : 1.1,
+          children: const [_MonthlyDistanceCard(), _NextRunCard()],
+        );
+      },
     );
   }
 }
@@ -49,8 +51,18 @@ class _MonthlyDistanceCard extends StatelessWidget {
 
   String _getMonthName(int month) {
     const months = [
-      'JANEIRO', 'FEVEREIRO', 'MARÇO', 'ABRIL', 'MAIO', 'JUNHO',
-      'JULHO', 'AGOSTO', 'SETEMBRO', 'OUTUBRO', 'NOVEMBRO', 'DEZEMBRO'
+      'JANEIRO',
+      'FEVEREIRO',
+      'MARÇO',
+      'ABRIL',
+      'MAIO',
+      'JUNHO',
+      'JULHO',
+      'AGOSTO',
+      'SETEMBRO',
+      'OUTUBRO',
+      'NOVEMBRO',
+      'DEZEMBRO',
     ];
     return months[month - 1];
   }
@@ -60,7 +72,7 @@ class _MonthlyDistanceCard extends StatelessWidget {
     final now = DateTime.now();
     final monthName = _getMonthName(now.month);
     final monthlyMileage = _calculateMonthlyMileage();
-    
+
     // Monthly goal is weekly goal * 4
     final weeklyGoal = GoalRepository().weeklyGoalKm;
     final monthlyGoal = weeklyGoal > 0 ? weeklyGoal * 4 : 80.0;
@@ -72,7 +84,9 @@ class _MonthlyDistanceCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surfaceContainer,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.outlineVariant.withValues(alpha: 0.2)),
+        border: Border.all(
+          color: AppColors.outlineVariant.withValues(alpha: 0.2),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -110,11 +124,19 @@ class _MonthlyDistanceCard extends StatelessWidget {
                 children: [
                   Text(
                     'Meta: ${monthlyGoal.toStringAsFixed(0)} km',
-                    style: const TextStyle(color: AppColors.onSurfaceVariant, fontSize: 10),
+                    style: const TextStyle(
+                      color: AppColors.onSurfaceVariant,
+                      fontSize: 10,
+                    ),
                   ),
                   Text(
                     '$progressPercent%',
-                    style: const TextStyle(color: AppColors.primaryContainer, fontSize: 10, fontWeight: FontWeight.bold, fontFamily: 'JetBrains Mono'),
+                    style: const TextStyle(
+                      color: AppColors.primaryContainer,
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      fontFamily: 'JetBrains Mono',
+                    ),
                   ),
                 ],
               ),
@@ -124,7 +146,9 @@ class _MonthlyDistanceCard extends StatelessWidget {
                 child: LinearProgressIndicator(
                   value: progress,
                   minHeight: 6,
-                  backgroundColor: AppColors.outlineVariant.withValues(alpha: 0.2),
+                  backgroundColor: AppColors.outlineVariant.withValues(
+                    alpha: 0.2,
+                  ),
                   color: AppColors.primaryContainer,
                 ),
               ),
@@ -139,13 +163,21 @@ class _MonthlyDistanceCard extends StatelessWidget {
 class _NextRunCard extends StatelessWidget {
   const _NextRunCard();
 
-  Map<String, dynamic>? _findNextInPlan(TrainingPlan plan, List<Workout> workouts) {
+  Map<String, dynamic>? _findNextInPlan(TrainingPlan plan) {
     for (var weekIdx = 0; weekIdx < plan.weeks.length; weekIdx++) {
       final week = plan.weeks[weekIdx];
-      for (var sessionIdx = 0; sessionIdx < week.workouts.length; sessionIdx++) {
+      for (
+        var sessionIdx = 0;
+        sessionIdx < week.workouts.length;
+        sessionIdx++
+      ) {
         final session = week.workouts[sessionIdx];
         final matchTitle = 'Semana ${week.weekNumber} - ${session.title}';
-        final isCompleted = workouts.any((w) => w.title == matchTitle);
+        final isCompleted = WorkoutRepository().isPlanSessionCompleted(
+          planTitle: plan.title,
+          title: matchTitle,
+          modality: session.modality,
+        );
         if (!isCompleted) {
           return {
             'title': session.title,
@@ -162,9 +194,8 @@ class _NextRunCard extends StatelessWidget {
   }
 
   Map<String, dynamic> _findNextWorkout() {
-    final workouts = WorkoutRepository().workouts;
-    
     final allPlans = [
+      plan5kmCorrida,
       plan5km,
       planBike,
       planBikeIntermediate,
@@ -182,9 +213,11 @@ class _NextRunCard extends StatelessWidget {
 
     final selectedTitle = GoalRepository().selectedPlanTitle;
     if (selectedTitle != null) {
-      final selectedPlan = allPlans.where((p) => p.title == selectedTitle).firstOrNull;
+      final selectedPlan = allPlans
+          .where((p) => p.title == selectedTitle)
+          .firstOrNull;
       if (selectedPlan != null) {
-        final result = _findNextInPlan(selectedPlan, workouts);
+        final result = _findNextInPlan(selectedPlan);
         if (result != null) return result;
       }
     }
@@ -196,12 +229,15 @@ class _NextRunCard extends StatelessWidget {
       for (var week in plan.weeks) {
         for (var session in week.workouts) {
           final matchTitle = 'Semana ${week.weekNumber} - ${session.title}';
-          final completedSession = workouts.firstWhere(
-            (w) => w.title == matchTitle,
-            orElse: () => Workout(title: '', date: DateTime(1970), totalSeconds: 0, path: []),
-          );
-          if (completedSession.title.isNotEmpty) {
-            if (lastCompletedDate == null || completedSession.date.isAfter(lastCompletedDate)) {
+          final completedSession = WorkoutRepository()
+              .findPlanSessionCompletion(
+                planTitle: plan.title,
+                title: matchTitle,
+                modality: session.modality,
+              );
+          if (completedSession != null) {
+            if (lastCompletedDate == null ||
+                completedSession.date.isAfter(lastCompletedDate)) {
               lastCompletedDate = completedSession.date;
               activePlan = plan;
             }
@@ -211,7 +247,7 @@ class _NextRunCard extends StatelessWidget {
     }
 
     if (activePlan != null) {
-      final result = _findNextInPlan(activePlan, workouts);
+      final result = _findNextInPlan(activePlan);
       if (result != null) return result;
     }
 
@@ -224,11 +260,14 @@ class _NextRunCard extends StatelessWidget {
       };
     }
 
-    final defaultSession = plan5km.weeks.first.workouts.first;
+    final defaultSession = plan5kmCorrida.weeks.first.workouts.first;
     return {
       'title': defaultSession.title,
-      'subtitle': '5km Plan • Semana 1',
+      'subtitle': '${plan5kmCorrida.title} • Semana 1',
       'session': defaultSession,
+      'plan': plan5kmCorrida,
+      'weekIndex': 0,
+      'sessionIndex': 0,
     };
   }
 
@@ -247,7 +286,9 @@ class _NextRunCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         border: Border(
           left: BorderSide(
-            color: selectedTitle != null ? AppColors.primaryContainer : AppColors.primaryContainer.withValues(alpha: 0.5),
+            color: selectedTitle != null
+                ? AppColors.primaryContainer
+                : AppColors.primaryContainer.withValues(alpha: 0.5),
             width: selectedTitle != null ? 4 : 2,
           ),
         ),
@@ -268,7 +309,12 @@ class _NextRunCard extends StatelessWidget {
               ),
             );
           } else {
-            final stretched = await CorridaAtivaScreen.showPreWorkoutDialog(context, title, session.intervals, session.modality);
+            final stretched = await CorridaAtivaScreen.showPreWorkoutDialog(
+              context,
+              title,
+              session.intervals,
+              session.modality,
+            );
             if (stretched == null || !context.mounted) return;
             Navigator.of(context).push(
               MaterialPageRoute(
@@ -291,29 +337,40 @@ class _NextRunCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Text(
-                      selectedTitle != null ? 'PRÓXIMO DO PLANO' : 'SEGUINTE',
-                      style: const TextStyle(
-                        color: AppColors.primaryContainer,
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 0.5,
+                    Flexible(
+                      child: Text(
+                        selectedTitle != null ? 'PRÓXIMO DO PLANO' : 'SEGUINTE',
+                        style: const TextStyle(
+                          color: AppColors.primaryContainer,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 0.5,
+                        ),
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     if (selectedTitle != null) ...[
                       const SizedBox(width: 6),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 1,
+                        ),
                         decoration: BoxDecoration(
-                          color: AppColors.primaryContainer.withValues(alpha: 0.2),
+                          color: AppColors.primaryContainer.withValues(
+                            alpha: 0.2,
+                          ),
                           borderRadius: BorderRadius.circular(4),
                         ),
-                        child: const Text('FOCO',
-                            style: TextStyle(
-                                color: AppColors.primaryContainer,
-                                fontSize: 8,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 0.5)),
+                        child: const Text(
+                          'FOCO',
+                          style: TextStyle(
+                            color: AppColors.primaryContainer,
+                            fontSize: 8,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
                       ),
                     ],
                   ],
@@ -337,12 +394,19 @@ class _NextRunCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     subtitle,
-                    style: const TextStyle(color: AppColors.onSurfaceVariant, fontSize: 10),
+                    style: const TextStyle(
+                      color: AppColors.onSurfaceVariant,
+                      fontSize: 10,
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                const Icon(Icons.play_arrow_rounded, color: AppColors.primaryContainer, size: 20),
+                const Icon(
+                  Icons.play_arrow_rounded,
+                  color: AppColors.primaryContainer,
+                  size: 20,
+                ),
               ],
             ),
           ],

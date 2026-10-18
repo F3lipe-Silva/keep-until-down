@@ -12,7 +12,8 @@ class AthleteRankTreeScreen extends StatefulWidget {
 }
 
 class _AthleteRankTreeScreenState extends State<AthleteRankTreeScreen> {
-  final TransformationController _transformationController = TransformationController();
+  final TransformationController _transformationController =
+      TransformationController();
   final double _canvasSize = 2400.0;
   final double _centerOffset = 1200.0;
   final double _nodeSize = 56.0;
@@ -39,8 +40,11 @@ class _AthleteRankTreeScreenState extends State<AthleteRankTreeScreen> {
       if (context.mounted) {
         final size = MediaQuery.of(context).size;
         final x = -(_centerOffset - size.width / 2);
-        final y = -(_centerOffset - (size.height - 240) / 2); // adjust for bottom sheet
-        _transformationController.value = Matrix4.identity()..setTranslationRaw(x, y, 0.0);
+        final y =
+            -(_centerOffset -
+                (size.height - 240) / 2); // adjust for bottom sheet
+        _transformationController.value = Matrix4.identity()
+          ..setTranslationRaw(x, y, 0.0);
       }
     });
   }
@@ -106,6 +110,8 @@ class _AthleteRankTreeScreenState extends State<AthleteRankTreeScreen> {
     switch (modality) {
       case ActivityModality.run:
         return 'Corrida';
+      case ActivityModality.treadmill:
+        return 'Esteira';
       case ActivityModality.walk:
         return 'Caminhada';
       case ActivityModality.stationaryBike:
@@ -124,8 +130,10 @@ class _AthleteRankTreeScreenState extends State<AthleteRankTreeScreen> {
   @override
   Widget build(BuildContext context) {
     final activeTitleNormalized = _activeTitle?.trim().toLowerCase();
-    final isSelectedUnlocked = _selectedNode != null && _rankRepo.isNodeUnlocked(_selectedNode!);
-    final isSelectedActive = _selectedNode != null &&
+    final isSelectedUnlocked =
+        _selectedNode != null && _rankRepo.isNodeUnlocked(_selectedNode!);
+    final isSelectedActive =
+        _selectedNode != null &&
         activeTitleNormalized == _selectedNode!.title.trim().toLowerCase();
 
     return Scaffold(
@@ -139,7 +147,12 @@ class _AthleteRankTreeScreenState extends State<AthleteRankTreeScreen> {
           children: [
             Text(
               'CONSTELAÇÃO DE ATLETA',
-              style: TextStyle(fontFamily: 'Anybody', fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 1.0),
+              style: TextStyle(
+                fontFamily: 'Anybody',
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 1.0,
+              ),
             ),
             Text(
               'Explore seus ranks e ramificações (Estilo PoE/Tekken)',
@@ -165,9 +178,7 @@ class _AthleteRankTreeScreenState extends State<AthleteRankTreeScreen> {
                   children: [
                     // Carbon fiber/starry background look
                     Positioned.fill(
-                      child: Container(
-                        color: AppColors.background,
-                      ),
+                      child: Container(color: AppColors.background),
                     ),
 
                     // Custom Paint for connections and background tier rings
@@ -187,7 +198,9 @@ class _AthleteRankTreeScreenState extends State<AthleteRankTreeScreen> {
                     ..._nodes.map((node) {
                       final isUnlocked = _rankRepo.isNodeUnlocked(node);
                       final isCurrentSelected = _selectedNode?.id == node.id;
-                      final isActive = activeTitleNormalized == node.title.trim().toLowerCase();
+                      final isActive =
+                          activeTitleNormalized ==
+                          node.title.trim().toLowerCase();
                       final color = _getCategoryColor(node.category);
 
                       return Positioned(
@@ -212,20 +225,30 @@ class _AthleteRankTreeScreenState extends State<AthleteRankTreeScreen> {
                                 color: isCurrentSelected
                                     ? AppColors.primary
                                     : (isActive
-                                        ? AppColors.primaryContainer
-                                        : (isUnlocked ? color : AppColors.onSurfaceVariant.withValues(alpha: 0.35))),
-                                width: isCurrentSelected ? 3.0 : (isActive ? 2.5 : 2.0),
+                                          ? AppColors.primaryContainer
+                                          : (isUnlocked
+                                                ? color
+                                                : AppColors.onSurfaceVariant
+                                                      .withValues(
+                                                        alpha: 0.35,
+                                                      ))),
+                                width: isCurrentSelected
+                                    ? 3.0
+                                    : (isActive ? 2.5 : 2.0),
                               ),
                               boxShadow: [
                                 if (isActive)
                                   BoxShadow(
-                                    color: AppColors.primaryContainer.withValues(alpha: 0.4),
+                                    color: AppColors.primaryContainer
+                                        .withValues(alpha: 0.4),
                                     blurRadius: 12,
                                     spreadRadius: 2,
                                   )
                                 else if (isCurrentSelected)
                                   BoxShadow(
-                                    color: AppColors.primary.withValues(alpha: 0.3),
+                                    color: AppColors.primary.withValues(
+                                      alpha: 0.3,
+                                    ),
                                     blurRadius: 10,
                                     spreadRadius: 1,
                                   )
@@ -238,7 +261,11 @@ class _AthleteRankTreeScreenState extends State<AthleteRankTreeScreen> {
                             ),
                             child: Icon(
                               _getCategoryIcon(node.category),
-                              color: isUnlocked ? color : AppColors.onSurfaceVariant.withValues(alpha: 0.7),
+                              color: isUnlocked
+                                  ? color
+                                  : AppColors.onSurfaceVariant.withValues(
+                                      alpha: 0.7,
+                                    ),
                               size: node.id == 'start' ? 28 : 22,
                             ),
                           ),
@@ -262,7 +289,9 @@ class _AthleteRankTreeScreenState extends State<AthleteRankTreeScreen> {
                   color: AppColors.surfaceContainer,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: _getCategoryColor(_selectedNode!.category).withValues(alpha: 0.4),
+                    color: _getCategoryColor(
+                      _selectedNode!.category,
+                    ).withValues(alpha: 0.4),
                     width: 1.5,
                   ),
                   boxShadow: [
@@ -302,10 +331,12 @@ class _AthleteRankTreeScreenState extends State<AthleteRankTreeScreen> {
                                   _selectedNode!.category == 'start'
                                       ? 'NÓ INICIAL'
                                       : _selectedNode!.category == 'hybrid'
-                                          ? 'CLASSE HÍBRIDA'
-                                          : 'ESPECIALIZAÇÃO: ${_selectedNode!.category.toUpperCase()}',
+                                      ? 'CLASSE HÍBRIDA'
+                                      : 'ESPECIALIZAÇÃO: ${_selectedNode!.category.toUpperCase()}',
                                   style: TextStyle(
-                                    color: _getCategoryColor(_selectedNode!.category),
+                                    color: _getCategoryColor(
+                                      _selectedNode!.category,
+                                    ),
                                     fontSize: 10,
                                     fontWeight: FontWeight.bold,
                                     letterSpacing: 0.5,
@@ -315,31 +346,48 @@ class _AthleteRankTreeScreenState extends State<AthleteRankTreeScreen> {
                             ),
                           ),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
                             decoration: BoxDecoration(
                               color: isSelectedUnlocked
-                                  ? AppColors.primaryContainer.withValues(alpha: 0.1)
+                                  ? AppColors.primaryContainer.withValues(
+                                      alpha: 0.1,
+                                    )
                                   : AppColors.surfaceContainerHigh,
                               borderRadius: BorderRadius.circular(20),
                               border: Border.all(
                                 color: isSelectedUnlocked
-                                    ? AppColors.primaryContainer.withValues(alpha: 0.4)
-                                    : AppColors.outlineVariant.withValues(alpha: 0.2),
+                                    ? AppColors.primaryContainer.withValues(
+                                        alpha: 0.4,
+                                      )
+                                    : AppColors.outlineVariant.withValues(
+                                        alpha: 0.2,
+                                      ),
                               ),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
-                                  isSelectedUnlocked ? Icons.check_circle : Icons.lock,
+                                  isSelectedUnlocked
+                                      ? Icons.check_circle
+                                      : Icons.lock,
                                   size: 14,
-                                  color: isSelectedUnlocked ? AppColors.primaryContainer : AppColors.onSurfaceVariant,
+                                  color: isSelectedUnlocked
+                                      ? AppColors.primaryContainer
+                                      : AppColors.onSurfaceVariant,
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
-                                  isSelectedUnlocked ? 'DESBLOQUEADO' : 'BLOQUEADO',
+                                  isSelectedUnlocked
+                                      ? 'DESBLOQUEADO'
+                                      : 'BLOQUEADO',
                                   style: TextStyle(
-                                    color: isSelectedUnlocked ? AppColors.primaryContainer : AppColors.onSurfaceVariant,
+                                    color: isSelectedUnlocked
+                                        ? AppColors.primaryContainer
+                                        : AppColors.onSurfaceVariant,
                                     fontSize: 10,
                                     fontWeight: FontWeight.bold,
                                   ),
@@ -378,7 +426,9 @@ class _AthleteRankTreeScreenState extends State<AthleteRankTreeScreen> {
                           final currentXP = _modalityXPs[entry.key] ?? 0;
                           final reqXP = entry.value;
                           final progress = (currentXP / reqXP).clamp(0.0, 1.0);
-                          final color = _getCategoryColor(_selectedNode!.category);
+                          final color = _getCategoryColor(
+                            _selectedNode!.category,
+                          );
 
                           return Padding(
                             padding: const EdgeInsets.only(bottom: 6.0),
@@ -386,16 +436,23 @@ class _AthleteRankTreeScreenState extends State<AthleteRankTreeScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
                                     Text(
                                       _getModalityName(entry.key),
-                                      style: const TextStyle(color: AppColors.primary, fontSize: 12, fontWeight: FontWeight.w500),
+                                      style: const TextStyle(
+                                        color: AppColors.primary,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w500,
+                                      ),
                                     ),
                                     Text(
                                       '$currentXP / $reqXP XP',
                                       style: TextStyle(
-                                        color: currentXP >= reqXP ? AppColors.primaryContainer : AppColors.onSurfaceVariant,
+                                        color: currentXP >= reqXP
+                                            ? AppColors.primaryContainer
+                                            : AppColors.onSurfaceVariant,
                                         fontSize: 11,
                                         fontFamily: 'JetBrains Mono',
                                         fontWeight: FontWeight.bold,
@@ -408,8 +465,11 @@ class _AthleteRankTreeScreenState extends State<AthleteRankTreeScreen> {
                                   borderRadius: BorderRadius.circular(4),
                                   child: LinearProgressIndicator(
                                     value: progress,
-                                    backgroundColor: AppColors.surfaceContainerHigh,
-                                    color: currentXP >= reqXP ? AppColors.primaryContainer : color.withValues(alpha: 0.7),
+                                    backgroundColor:
+                                        AppColors.surfaceContainerHigh,
+                                    color: currentXP >= reqXP
+                                        ? AppColors.primaryContainer
+                                        : color.withValues(alpha: 0.7),
                                     minHeight: 6,
                                   ),
                                 ),
@@ -428,15 +488,23 @@ class _AthleteRankTreeScreenState extends State<AthleteRankTreeScreen> {
                             onPressed: isSelectedActive
                                 ? null
                                 : () async {
-                                    await ProfileRepository().setSelectedTitle(_selectedNode!.title);
+                                    await ProfileRepository().setSelectedTitle(
+                                      _selectedNode!.title,
+                                    );
                                     _updateStateData();
                                     if (context.mounted) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
                                         SnackBar(
-                                          backgroundColor: AppColors.primaryContainer,
+                                          backgroundColor:
+                                              AppColors.primaryContainer,
                                           content: Text(
                                             'Título de perfil alterado para: ${_selectedNode!.title.toUpperCase()}',
-                                            style: const TextStyle(color: AppColors.onPrimaryFixed, fontWeight: FontWeight.bold),
+                                            style: const TextStyle(
+                                              color: AppColors.onPrimaryFixed,
+                                              fontWeight: FontWeight.bold,
+                                            ),
                                           ),
                                         ),
                                       );
@@ -449,14 +517,25 @@ class _AthleteRankTreeScreenState extends State<AthleteRankTreeScreen> {
                               foregroundColor: isSelectedActive
                                   ? AppColors.onSurfaceVariant
                                   : AppColors.onPrimaryFixed,
-                              disabledBackgroundColor: AppColors.surfaceContainerHigh,
-                              disabledForegroundColor: AppColors.primaryContainer.withValues(alpha: 0.4),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              disabledBackgroundColor:
+                                  AppColors.surfaceContainerHigh,
+                              disabledForegroundColor: AppColors
+                                  .primaryContainer
+                                  .withValues(alpha: 0.4),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
                               padding: const EdgeInsets.symmetric(vertical: 14),
                             ),
                             child: Text(
-                              isSelectedActive ? 'TÍTULO ATIVO NO PERFIL' : 'DEFINIR COMO TÍTULO ATIVO',
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, letterSpacing: 0.5),
+                              isSelectedActive
+                                  ? 'TÍTULO ATIVO NO PERFIL'
+                                  : 'DEFINIR COMO TÍTULO ATIVO',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                                letterSpacing: 0.5,
+                              ),
                             ),
                           ),
                         ),
@@ -517,7 +596,11 @@ class RankTreePainter extends CustomPainter {
     final List<double> tierDistances = [200.0, 400.0, 600.0, 800.0, 1000.0];
 
     for (var dist in tierDistances) {
-      canvas.drawCircle(Offset(center, center), dist, dist % 400 == 0 ? ringPaintMajor : ringPaint);
+      canvas.drawCircle(
+        Offset(center, center),
+        dist,
+        dist % 400 == 0 ? ringPaintMajor : ringPaint,
+      );
     }
 
     // Draw cardinal axes
@@ -525,8 +608,16 @@ class RankTreePainter extends CustomPainter {
       ..color = AppColors.outlineVariant.withValues(alpha: 0.15)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0;
-    canvas.drawLine(Offset(center - 1100, center), Offset(center + 1100, center), axisPaint);
-    canvas.drawLine(Offset(center, center - 1100), Offset(center, center + 1100), axisPaint);
+    canvas.drawLine(
+      Offset(center - 1100, center),
+      Offset(center + 1100, center),
+      axisPaint,
+    );
+    canvas.drawLine(
+      Offset(center, center - 1100),
+      Offset(center, center + 1100),
+      axisPaint,
+    );
 
     // 2. Draw connections (lines between nodes)
     final Set<String> drawnConnections = {};

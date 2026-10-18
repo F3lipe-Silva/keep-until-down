@@ -17,8 +17,29 @@ class WorkoutCompletedScreen extends StatelessWidget {
   const WorkoutCompletedScreen({super.key, required this.workout});
 
   String _formatDate(DateTime date) {
-    final weekday = ['Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado', 'Domingo'][date.weekday - 1];
-    final month = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'][date.month - 1];
+    final weekday = [
+      'Segunda-feira',
+      'Terça-feira',
+      'Quarta-feira',
+      'Quinta-feira',
+      'Sexta-feira',
+      'Sábado',
+      'Domingo',
+    ][date.weekday - 1];
+    final month = [
+      'Jan',
+      'Fev',
+      'Mar',
+      'Abr',
+      'Mai',
+      'Jun',
+      'Jul',
+      'Ago',
+      'Set',
+      'Out',
+      'Nov',
+      'Dez',
+    ][date.month - 1];
     return '$weekday, ${date.day} de $month • ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
   }
 
@@ -54,8 +75,14 @@ class WorkoutCompletedScreen extends StatelessWidget {
   void _showLevelUpDialog(BuildContext context, int newLevel) {
     // Play celebratory haptic feedback sequence
     HapticFeedback.vibrate();
-    Future.delayed(const Duration(milliseconds: 120), () => HapticFeedback.mediumImpact());
-    Future.delayed(const Duration(milliseconds: 240), () => HapticFeedback.heavyImpact());
+    Future.delayed(
+      const Duration(milliseconds: 120),
+      () => HapticFeedback.mediumImpact(),
+    );
+    Future.delayed(
+      const Duration(milliseconds: 240),
+      () => HapticFeedback.heavyImpact(),
+    );
 
     showDialog(
       context: context,
@@ -67,10 +94,7 @@ class WorkoutCompletedScreen extends StatelessWidget {
         builder: (context, value, child) {
           return Transform.scale(
             scale: 0.8 + (0.2 * value),
-            child: Opacity(
-              opacity: value.clamp(0.0, 1.0),
-              child: child,
-            ),
+            child: Opacity(opacity: value.clamp(0.0, 1.0), child: child),
           );
         },
         child: Dialog(
@@ -85,7 +109,7 @@ class WorkoutCompletedScreen extends StatelessWidget {
                   color: AppColors.primaryContainer.withValues(alpha: 0.25),
                   blurRadius: 24,
                   spreadRadius: 2,
-                )
+                ),
               ],
             ),
             padding: const EdgeInsets.all(28),
@@ -98,7 +122,10 @@ class WorkoutCompletedScreen extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: AppColors.primaryContainer.withValues(alpha: 0.15),
                     shape: BoxShape.circle,
-                    border: Border.all(color: AppColors.primaryContainer.withValues(alpha: 0.3), width: 2),
+                    border: Border.all(
+                      color: AppColors.primaryContainer.withValues(alpha: 0.3),
+                      width: 2,
+                    ),
                   ),
                   child: const Icon(
                     Icons.emoji_events_rounded,
@@ -131,15 +158,23 @@ class WorkoutCompletedScreen extends StatelessWidget {
                 const SizedBox(height: 16),
                 const Text(
                   'Seu novo nível de atleta é:',
-                  style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 13),
+                  style: TextStyle(
+                    color: AppColors.onSurfaceVariant,
+                    fontSize: 13,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 12,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.surfaceContainerHigh,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.outlineVariant.withValues(alpha: 0.3)),
+                    border: Border.all(
+                      color: AppColors.outlineVariant.withValues(alpha: 0.3),
+                    ),
                   ),
                   child: Text(
                     'NÍVEL $newLevel',
@@ -155,7 +190,11 @@ class WorkoutCompletedScreen extends StatelessWidget {
                 const Text(
                   'Novas especializações e títulos foram liberados na sua Constelação de Atleta. Acesse o seu Perfil para ativá-los!',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 12, height: 1.4),
+                  style: TextStyle(
+                    color: AppColors.onSurfaceVariant,
+                    fontSize: 12,
+                    height: 1.4,
+                  ),
                 ),
                 const SizedBox(height: 24),
                 SizedBox(
@@ -166,11 +205,17 @@ class WorkoutCompletedScreen extends StatelessWidget {
                       backgroundColor: AppColors.primaryContainer,
                       foregroundColor: AppColors.onPrimaryFixed,
                       padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                     child: const Text(
                       'REIVINDICAR GLÓRIA',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, letterSpacing: 0.5),
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                        letterSpacing: 0.5,
+                      ),
                     ),
                   ),
                 ),
@@ -187,12 +232,20 @@ class WorkoutCompletedScreen extends StatelessWidget {
     final xpEarned = ProfileRepository.calculateWorkoutXP(workout);
     final hasPath = workout.path.isNotEmpty;
     final distanceVal = workout.distance ?? 0.0;
-    final paceStr = _calculateAveragePace(workout.distance, workout.totalSeconds);
+    final paceStr = _calculateAveragePace(
+      workout.distance,
+      workout.totalSeconds,
+    );
 
     final currentXP = ProfileRepository().totalXP;
     int challengeXP = 0;
-    if (DailyChallengeRepository().isChallengeCompletedForDate(workout.date, WorkoutRepository().workouts)) {
-      final challenge = DailyChallengeRepository().getChallengeForDate(workout.date);
+    if (DailyChallengeRepository().isChallengeCompletedForDate(
+      workout.date,
+      WorkoutRepository().workouts,
+    )) {
+      final challenge = DailyChallengeRepository().getChallengeForDate(
+        workout.date,
+      );
       if (challenge.checkCompletion(workout)) {
         challengeXP = challenge.bonusXP;
       }
@@ -207,12 +260,14 @@ class WorkoutCompletedScreen extends StatelessWidget {
         _showLevelUpDialog(context, currentLevel);
       });
     }
-    
+
     // Duration format H:M:S or M:S
     final hours = workout.totalSeconds ~/ 3600;
     final minutes = (workout.totalSeconds % 3600) ~/ 60;
     final seconds = workout.totalSeconds % 60;
-    final durationStr = hours > 0 
+    final durationStr = workout.completedManually
+        ? '--'
+        : hours > 0
         ? '$hours:${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}'
         : '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
     final isBike = workout.modality == ActivityModality.stationaryBike;
@@ -220,18 +275,25 @@ class WorkoutCompletedScreen extends StatelessWidget {
     final isJumpRope = workout.modality == ActivityModality.jumpRope;
     final isPushUp = workout.modality == ActivityModality.pushUp;
     final isGym = workout.modality == ActivityModality.gym;
-    
+
     final speedOrPaceLabel = (isPlank || isJumpRope || isPushUp || isGym)
         ? 'RITMO'
         : (isBike ? 'VELOCIDADE MÉDIA' : 'RITMO MÉDIO (PACE)');
-    final speedOrPaceValue = (isPlank || isJumpRope || isPushUp || isGym)
+    final speedOrPaceValue =
+        workout.completedManually ||
+            (isPlank || isJumpRope || isPushUp || isGym)
         ? '--'
         : (isBike
-            ? ((workout.distance ?? 0.0) < 0.01 || workout.totalSeconds < 10
-                ? '--'
-                : ((workout.distance ?? 0.0) / workout.totalSeconds * 3600).toStringAsFixed(1))
-            : paceStr);
-    final speedOrPaceUnit = (isPlank || isJumpRope || isPushUp || isGym) ? '' : (isBike ? 'km/h' : '/km');
+              ? ((workout.distance ?? 0.0) < 0.01 || workout.totalSeconds < 10
+                    ? '--'
+                    : ((workout.distance ?? 0.0) / workout.totalSeconds * 3600)
+                          .toStringAsFixed(1))
+              : paceStr);
+    final speedOrPaceUnit =
+        workout.completedManually ||
+            (isPlank || isJumpRope || isPushUp || isGym)
+        ? ''
+        : (isBike ? 'km/h' : '/km');
     final caloriesStr = _calculateCalories(workout);
 
     return Scaffold(
@@ -240,16 +302,19 @@ class WorkoutCompletedScreen extends StatelessWidget {
         child: Column(
           children: [
             const SizedBox(height: 60),
-            
+
             // Completion Header
             Icon(
-              workout.modality == ActivityModality.plank || workout.modality == ActivityModality.gym
+              workout.modality == ActivityModality.plank ||
+                      workout.modality == ActivityModality.gym
                   ? Icons.fitness_center
                   : (workout.modality == ActivityModality.jumpRope
-                      ? Icons.bolt
-                      : (workout.modality == ActivityModality.pushUp
-                          ? Icons.accessibility_new
-                          : (isBike ? Icons.directions_bike : Icons.check_circle_outline))),
+                        ? Icons.bolt
+                        : (workout.modality == ActivityModality.pushUp
+                              ? Icons.accessibility_new
+                              : (isBike
+                                    ? Icons.directions_bike
+                                    : Icons.check_circle_outline))),
               color: AppColors.primaryContainer,
               size: 72,
             ),
@@ -267,7 +332,10 @@ class WorkoutCompletedScreen extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               _formatDate(workout.date),
-              style: const TextStyle(color: AppColors.onSurfaceVariant, fontSize: 12),
+              style: const TextStyle(
+                color: AppColors.onSurfaceVariant,
+                fontSize: 12,
+              ),
             ),
             const SizedBox(height: 8),
             Text(
@@ -322,7 +390,9 @@ class WorkoutCompletedScreen extends StatelessWidget {
               margin: const EdgeInsets.symmetric(horizontal: 20),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.outlineVariant.withValues(alpha: 0.2)),
+                border: Border.all(
+                  color: AppColors.outlineVariant.withValues(alpha: 0.2),
+                ),
               ),
               clipBehavior: Clip.antiAlias,
               child: _buildMapSection(hasPath, workout),
@@ -340,22 +410,40 @@ class WorkoutCompletedScreen extends StatelessWidget {
                 mainAxisSpacing: 16,
                 childAspectRatio: 1.5,
                 children: [
-                  if (isGym)
-                    _buildStravaCard('SÉRIES CONCLUÍDAS', '${workout.intervalsCompleted ?? 0} / ${workout.totalIntervals ?? 0}', 'séries')
+                  if (workout.completedManually)
+                    _buildStravaCard('REGISTRO', 'Manual', 'sem medição')
+                  else if (isGym)
+                    _buildStravaCard(
+                      'SÉRIES CONCLUÍDAS',
+                      '${workout.intervalsCompleted ?? 0} / ${workout.totalIntervals ?? 0}',
+                      'séries',
+                    )
                   else
-                    _buildStravaCard('DISTÂNCIA', distanceVal.toStringAsFixed(2), 'km'),
-                  _buildStravaCard(speedOrPaceLabel, speedOrPaceValue, speedOrPaceUnit),
+                    _buildStravaCard(
+                      'DISTÂNCIA',
+                      distanceVal.toStringAsFixed(2),
+                      'km',
+                    ),
+                  _buildStravaCard(
+                    speedOrPaceLabel,
+                    speedOrPaceValue,
+                    speedOrPaceUnit,
+                  ),
                   _buildStravaCard('TEMPO DE ATIVIDADE', durationStr, ''),
-                  _buildStravaCard('CALORIAS ESTIMADAS', caloriesStr, 'kcal'),
+                  _buildStravaCard(
+                    'CALORIAS ESTIMADAS',
+                    workout.completedManually ? '--' : caloriesStr,
+                    workout.completedManually ? '' : 'kcal',
+                  ),
                 ],
               ),
             ),
             const SizedBox(height: 16),
-            
+
             WorkoutSplitsTable(workout: workout),
             WorkoutPaceChart(workout: workout),
             WorkoutPaceZonesCard(workout: workout),
-            
+
             const SizedBox(height: 32),
 
             // Back button
@@ -367,10 +455,19 @@ class WorkoutCompletedScreen extends StatelessWidget {
                   backgroundColor: AppColors.primaryContainer,
                   foregroundColor: AppColors.onPrimaryFixed,
                   minimumSize: const Size(double.infinity, 56),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                   elevation: 0,
                 ),
-                child: const Text('CONCLUIR', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, letterSpacing: 1.0)),
+                child: const Text(
+                  'CONCLUIR',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                    letterSpacing: 1.0,
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 40),
@@ -381,6 +478,45 @@ class WorkoutCompletedScreen extends StatelessWidget {
   }
 
   Widget _buildMapSection(bool hasPath, Workout workout) {
+    if (workout.completedManually ||
+        workout.modality == ActivityModality.treadmill) {
+      final manual = workout.completedManually;
+      return Container(
+        color: AppColors.surfaceContainer,
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              manual ? Icons.check_circle_outline : Icons.speed,
+              color: AppColors.primaryContainer,
+              size: 56,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              manual ? 'SESSÃO CONCLUÍDA MANUALMENTE' : 'TREINO NA ESTEIRA',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: AppColors.primary,
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              manual
+                  ? 'Realizada fora do acompanhamento do aplicativo. Sem métricas medidas.'
+                  : 'Atividade interna, sem rastreamento por GPS.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: AppColors.onSurfaceVariant,
+                fontSize: 12,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     if (workout.modality == ActivityModality.gym) {
       final details = workout.gymExerciseDetails;
       return Container(
@@ -389,21 +525,26 @@ class WorkoutCompletedScreen extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppColors.surfaceContainer,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.outlineVariant.withValues(alpha: 0.2)),
+          border: Border.all(
+            color: AppColors.outlineVariant.withValues(alpha: 0.2),
+          ),
         ),
         child: details != null && details.isNotEmpty
             ? ListView.separated(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 itemCount: details.length,
-                separatorBuilder: (_, _) => const Divider(color: AppColors.outlineVariant, height: 1),
+                separatorBuilder: (_, _) =>
+                    const Divider(color: AppColors.outlineVariant, height: 1),
                 itemBuilder: (_, idx) {
                   final d = details[idx];
                   final name = d['name'] as String? ?? '';
                   final completedSets = d['completedSetsCount'] as int? ?? 0;
                   final totalSets = d['totalSets'] as int? ?? 0;
-                  final repsList = (d['repsPerSet'] as List?)?.cast<int>() ?? <int>[];
-                  final weightsList = (d['weights'] as List?)?.cast<double>() ?? <double>[];
+                  final repsList =
+                      (d['repsPerSet'] as List?)?.cast<int>() ?? <int>[];
+                  final weightsList =
+                      (d['weights'] as List?)?.cast<double>() ?? <double>[];
                   final hasWeight = weightsList.any((w) => w > 0);
 
                   return Padding(
@@ -416,7 +557,9 @@ class WorkoutCompletedScreen extends StatelessWidget {
                           height: 26,
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            color: AppColors.primaryContainer.withValues(alpha: 0.2),
+                            color: AppColors.primaryContainer.withValues(
+                              alpha: 0.2,
+                            ),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
@@ -456,10 +599,20 @@ class WorkoutCompletedScreen extends StatelessWidget {
                                 const SizedBox(height: 2),
                                 Text(
                                   hasWeight
-                                      ? repsList.asMap().entries.map((e) => '${e.value} reps${weightsList[e.key] > 0 ? ' x ${weightsList[e.key].toStringAsFixed(0)}kg' : ''}').join(' | ')
-                                      : repsList.map((r) => '$r reps').join(' | '),
+                                      ? repsList
+                                            .asMap()
+                                            .entries
+                                            .map(
+                                              (e) =>
+                                                  '${e.value} reps${weightsList[e.key] > 0 ? ' x ${weightsList[e.key].toStringAsFixed(0)}kg' : ''}',
+                                            )
+                                            .join(' | ')
+                                      : repsList
+                                            .map((r) => '$r reps')
+                                            .join(' | '),
                                   style: TextStyle(
-                                    color: AppColors.onSurfaceVariant.withValues(alpha: 0.7),
+                                    color: AppColors.onSurfaceVariant
+                                        .withValues(alpha: 0.7),
                                     fontSize: 11,
                                   ),
                                 ),
@@ -475,16 +628,28 @@ class WorkoutCompletedScreen extends StatelessWidget {
             : const Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.fitness_center, color: AppColors.primaryContainer, size: 48),
+                  Icon(
+                    Icons.fitness_center,
+                    color: AppColors.primaryContainer,
+                    size: 48,
+                  ),
                   SizedBox(height: 12),
                   Text(
                     'TREINO DE ACADEMIA',
-                    style: TextStyle(color: AppColors.primary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Anybody'),
+                    style: TextStyle(
+                      color: AppColors.primary,
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      fontFamily: 'Anybody',
+                    ),
                   ),
                   SizedBox(height: 4),
                   Text(
                     'Sessão de musculação / fortalecimento.',
-                    style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 12),
+                    style: TextStyle(
+                      color: AppColors.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
                   ),
                 ],
               ),
@@ -496,11 +661,20 @@ class WorkoutCompletedScreen extends StatelessWidget {
         child: const Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.directions_bike, color: AppColors.primaryContainer, size: 64),
+            Icon(
+              Icons.directions_bike,
+              color: AppColors.primaryContainer,
+              size: 64,
+            ),
             SizedBox(height: 12),
             Text(
               'ATIVIDADE INDOOR ESTÁTICA',
-              style: TextStyle(color: AppColors.primary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Anybody'),
+              style: TextStyle(
+                color: AppColors.primary,
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                fontFamily: 'Anybody',
+              ),
             ),
             SizedBox(height: 4),
             Text(
@@ -517,11 +691,20 @@ class WorkoutCompletedScreen extends StatelessWidget {
         child: const Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.fitness_center, color: AppColors.primaryContainer, size: 64),
+            Icon(
+              Icons.fitness_center,
+              color: AppColors.primaryContainer,
+              size: 64,
+            ),
             SizedBox(height: 12),
             Text(
               'ATIVIDADE INDOOR ESTÁTICA',
-              style: TextStyle(color: AppColors.primary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Anybody'),
+              style: TextStyle(
+                color: AppColors.primary,
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                fontFamily: 'Anybody',
+              ),
             ),
             SizedBox(height: 4),
             Text(
@@ -542,7 +725,12 @@ class WorkoutCompletedScreen extends StatelessWidget {
             SizedBox(height: 12),
             Text(
               'ATIVIDADE INDOOR ESTÁTICA',
-              style: TextStyle(color: AppColors.primary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Anybody'),
+              style: TextStyle(
+                color: AppColors.primary,
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                fontFamily: 'Anybody',
+              ),
             ),
             SizedBox(height: 4),
             Text(
@@ -559,11 +747,20 @@ class WorkoutCompletedScreen extends StatelessWidget {
         child: const Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.accessibility_new, color: AppColors.primaryContainer, size: 64),
+            Icon(
+              Icons.accessibility_new,
+              color: AppColors.primaryContainer,
+              size: 64,
+            ),
             SizedBox(height: 12),
             Text(
               'ATIVIDADE INDOOR ESTÁTICA',
-              style: TextStyle(color: AppColors.primary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Anybody'),
+              style: TextStyle(
+                color: AppColors.primary,
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                fontFamily: 'Anybody',
+              ),
             ),
             SizedBox(height: 4),
             Text(
@@ -599,13 +796,23 @@ class WorkoutCompletedScreen extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surfaceContainer,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.outlineVariant.withValues(alpha: 0.15)),
+        border: Border.all(
+          color: AppColors.outlineVariant.withValues(alpha: 0.15),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text(label, style: const TextStyle(color: AppColors.onSurfaceVariant, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
+          Text(
+            label,
+            style: const TextStyle(
+              color: AppColors.onSurfaceVariant,
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 0.5,
+            ),
+          ),
           const SizedBox(height: 8),
           RichText(
             text: TextSpan(
@@ -654,7 +861,9 @@ class _ReplayableWorkoutMapState extends State<_ReplayableWorkoutMap> {
   @override
   void initState() {
     super.initState();
-    _pathPoints = widget.workout.path.map((p) => LatLng(p['lat']!, p['lng']!)).toList();
+    _pathPoints = widget.workout.path
+        .map((p) => LatLng(p['lat']!, p['lng']!))
+        .toList();
     _replayIndex = _pathPoints.length; // Default to full path
   }
 
@@ -673,7 +882,7 @@ class _ReplayableWorkoutMapState extends State<_ReplayableWorkoutMap> {
 
     final totalPoints = _pathPoints.length;
     if (totalPoints == 0) return;
-    
+
     final int intervalMs = (4000 / totalPoints).clamp(16.0, 150.0).round();
 
     _replayTimer = Timer.periodic(Duration(milliseconds: intervalMs), (timer) {
@@ -722,7 +931,8 @@ class _ReplayableWorkoutMapState extends State<_ReplayableWorkoutMap> {
           ),
           children: [
             TileLayer(
-              urlTemplate: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+              urlTemplate:
+                  'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
               subdomains: const ['a', 'b', 'c', 'd'],
               userAgentPackageName: 'com.example.keepuntildown',
             ),
@@ -765,7 +975,9 @@ class _ReplayableWorkoutMapState extends State<_ReplayableWorkoutMap> {
                     ),
                   ),
                 // Current runner marker
-                if (_isReplaying && _replayIndex > 0 && _replayIndex < _pathPoints.length)
+                if (_isReplaying &&
+                    _replayIndex > 0 &&
+                    _replayIndex < _pathPoints.length)
                   Marker(
                     point: _pathPoints[_replayIndex - 1],
                     width: 24,
@@ -777,10 +989,12 @@ class _ReplayableWorkoutMapState extends State<_ReplayableWorkoutMap> {
                         border: Border.all(color: Colors.black, width: 2),
                         boxShadow: [
                           BoxShadow(
-                            color: AppColors.primaryContainer.withValues(alpha: 0.5),
+                            color: AppColors.primaryContainer.withValues(
+                              alpha: 0.5,
+                            ),
                             blurRadius: 8,
                             spreadRadius: 2,
-                          )
+                          ),
                         ],
                       ),
                       child: const Icon(
@@ -794,7 +1008,7 @@ class _ReplayableWorkoutMapState extends State<_ReplayableWorkoutMap> {
             ),
           ],
         ),
-        
+
         // Replay Button
         Positioned(
           right: 12,
@@ -816,7 +1030,10 @@ class _ReplayableWorkoutMapState extends State<_ReplayableWorkoutMap> {
               },
               borderRadius: BorderRadius.circular(30),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [

@@ -3,6 +3,7 @@ import '../../../theme/app_theme.dart';
 import '../../../repositories/gym_repository.dart';
 import '../../../models/gym_workout.dart';
 import 'exercise_detail_dialog.dart';
+import 'exercise_media.dart';
 
 class ExerciseLibraryView extends StatefulWidget {
   final bool selectMode;
@@ -14,7 +15,16 @@ class ExerciseLibraryView extends StatefulWidget {
 
 class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
   final TextEditingController _searchController = TextEditingController();
-  final List<String> _muscleGroups = ['Todos', 'Peito', 'Costas', 'Pernas', 'Ombros', 'Bíceps', 'Tríceps', 'Abdômen'];
+  final List<String> _muscleGroups = [
+    'Todos',
+    'Peito',
+    'Costas',
+    'Pernas',
+    'Ombros',
+    'Bíceps',
+    'Tríceps',
+    'Abdômen',
+  ];
   String _selectedGroup = 'Todos';
   String _selectedType = 'Todos';
 
@@ -38,14 +48,27 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
     String equipment = 'Nenhum';
     String difficulty = 'Iniciante';
 
-    final equipmentOptions = ['Nenhum', 'Peso Corporal', 'Barra', 'Halteres', 'Polia', 'Máquina', 'Barra Fixa', 'Barras Paralelas', 'Corda', 'Elástico'];
+    final equipmentOptions = [
+      'Nenhum',
+      'Peso Corporal',
+      'Barra',
+      'Halteres',
+      'Polia',
+      'Máquina',
+      'Barra Fixa',
+      'Barras Paralelas',
+      'Banco',
+      'Kettlebell',
+      'Corda',
+      'Elástico',
+    ];
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: AppColors.surfaceContainerHigh,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => Padding(
@@ -84,7 +107,10 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close, color: AppColors.onSurfaceVariant),
+                      icon: const Icon(
+                        Icons.close,
+                        color: AppColors.onSurfaceVariant,
+                      ),
                       onPressed: () => Navigator.pop(context),
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(),
@@ -97,22 +123,37 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                   textCapitalization: TextCapitalization.sentences,
                   decoration: InputDecoration(
                     labelText: 'Nome do Exercício',
-                    labelStyle: const TextStyle(color: AppColors.onSurfaceVariant),
+                    labelStyle: const TextStyle(
+                      color: AppColors.onSurfaceVariant,
+                    ),
                     filled: true,
                     fillColor: AppColors.surfaceContainer,
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: AppColors.outlineVariant.withValues(alpha: 0.3)),
+                      borderSide: BorderSide(
+                        color: AppColors.outlineVariant.withValues(alpha: 0.3),
+                      ),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: AppColors.primaryContainer),
+                      borderSide: const BorderSide(
+                        color: AppColors.primaryContainer,
+                      ),
                     ),
                   ),
                   style: const TextStyle(color: AppColors.primary),
                 ),
                 const SizedBox(height: 16),
-                const Text('TIPO', style: TextStyle(fontFamily: 'Anybody', fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primaryContainer, letterSpacing: 1.0)),
+                const Text(
+                  'TIPO',
+                  style: TextStyle(
+                    fontFamily: 'Anybody',
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.primaryContainer,
+                    letterSpacing: 1.0,
+                  ),
+                ),
                 const SizedBox(height: 8),
                 Row(
                   children: ['gym', 'calisthenics'].map((t) {
@@ -126,7 +167,9 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                           fontFamily: 'Inter',
                           fontSize: 13,
                           fontWeight: FontWeight.bold,
-                          color: isSelected ? AppColors.onPrimaryFixed : AppColors.onSurfaceVariant,
+                          color: isSelected
+                              ? AppColors.onPrimaryFixed
+                              : AppColors.onSurfaceVariant,
                         ),
                         selected: isSelected,
                         onSelected: (_) => setDialogState(() => type = t),
@@ -135,7 +178,11 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(20),
                           side: BorderSide(
-                            color: isSelected ? AppColors.primaryContainer : AppColors.outlineVariant.withValues(alpha: 0.3),
+                            color: isSelected
+                                ? AppColors.primaryContainer
+                                : AppColors.outlineVariant.withValues(
+                                    alpha: 0.3,
+                                  ),
                           ),
                         ),
                       ),
@@ -149,31 +196,61 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('GRUPO MUSCULAR', style: TextStyle(fontFamily: 'Anybody', fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primaryContainer, letterSpacing: 1.0)),
+                          const Text(
+                            'GRUPO MUSCULAR',
+                            style: TextStyle(
+                              fontFamily: 'Anybody',
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.primaryContainer,
+                              letterSpacing: 1.0,
+                            ),
+                          ),
                           const SizedBox(height: 8),
                           DropdownButtonFormField<String>(
+                            borderRadius: BorderRadius.circular(20),
+                            menuMaxHeight: 340,
                             initialValue: group,
                             decoration: InputDecoration(
                               filled: true,
                               fillColor: AppColors.surfaceContainer,
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 12,
+                              ),
                               enabledBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide(color: AppColors.outlineVariant.withValues(alpha: 0.3)),
+                                borderSide: BorderSide(
+                                  color: AppColors.outlineVariant.withValues(
+                                    alpha: 0.3,
+                                  ),
+                                ),
                               ),
                               focusedBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
-                                borderSide: const BorderSide(color: AppColors.primaryContainer),
+                                borderSide: const BorderSide(
+                                  color: AppColors.primaryContainer,
+                                ),
                               ),
                             ),
                             dropdownColor: AppColors.surfaceContainerHigh,
-                            style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold),
+                            style: const TextStyle(
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.bold,
+                            ),
                             items: _muscleGroups
                                 .where((g) => g != 'Todos')
-                                .map((g) => DropdownMenuItem(value: g, child: Text(g)))
+                                .map(
+                                  (g) => DropdownMenuItem(
+                                    value: g,
+                                    child: Text(g),
+                                  ),
+                                )
                                 .toList(),
                             onChanged: (val) {
-                              if (val != null) setDialogState(() => group = val);
+                              if (val != null) {
+                                setDialogState(() => group = val);
+                              }
                             },
                           ),
                         ],
@@ -184,28 +261,60 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('EQUIPAMENTO', style: TextStyle(fontFamily: 'Anybody', fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primaryContainer, letterSpacing: 1.0)),
+                          const Text(
+                            'EQUIPAMENTO',
+                            style: TextStyle(
+                              fontFamily: 'Anybody',
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.primaryContainer,
+                              letterSpacing: 1.0,
+                            ),
+                          ),
                           const SizedBox(height: 8),
                           DropdownButtonFormField<String>(
+                            borderRadius: BorderRadius.circular(20),
+                            menuMaxHeight: 340,
                             initialValue: equipment,
                             decoration: InputDecoration(
                               filled: true,
                               fillColor: AppColors.surfaceContainer,
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 12,
+                              ),
                               enabledBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide(color: AppColors.outlineVariant.withValues(alpha: 0.3)),
+                                borderSide: BorderSide(
+                                  color: AppColors.outlineVariant.withValues(
+                                    alpha: 0.3,
+                                  ),
+                                ),
                               ),
                               focusedBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
-                                borderSide: const BorderSide(color: AppColors.primaryContainer),
+                                borderSide: const BorderSide(
+                                  color: AppColors.primaryContainer,
+                                ),
                               ),
                             ),
                             dropdownColor: AppColors.surfaceContainerHigh,
-                            style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold),
-                            items: equipmentOptions.map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+                            style: const TextStyle(
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.bold,
+                            ),
+                            items: equipmentOptions
+                                .map(
+                                  (e) => DropdownMenuItem(
+                                    value: e,
+                                    child: Text(e),
+                                  ),
+                                )
+                                .toList(),
                             onChanged: (val) {
-                              if (val != null) setDialogState(() => equipment = val);
+                              if (val != null) {
+                                setDialogState(() => equipment = val);
+                              }
                             },
                           ),
                         ],
@@ -214,7 +323,16 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                   ],
                 ),
                 const SizedBox(height: 16),
-                const Text('DIFICULDADE', style: TextStyle(fontFamily: 'Anybody', fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primaryContainer, letterSpacing: 1.0)),
+                const Text(
+                  'DIFICULDADE',
+                  style: TextStyle(
+                    fontFamily: 'Anybody',
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.primaryContainer,
+                    letterSpacing: 1.0,
+                  ),
+                ),
                 const SizedBox(height: 8),
                 Row(
                   children: ['Iniciante', 'Intermediário', 'Avançado'].map((d) {
@@ -228,7 +346,9 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                           fontFamily: 'Inter',
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
-                          color: isSelected ? AppColors.onPrimaryFixed : AppColors.onSurfaceVariant,
+                          color: isSelected
+                              ? AppColors.onPrimaryFixed
+                              : AppColors.onSurfaceVariant,
                         ),
                         selected: isSelected,
                         onSelected: (_) => setDialogState(() => difficulty = d),
@@ -237,7 +357,11 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(20),
                           side: BorderSide(
-                            color: isSelected ? AppColors.primaryContainer : AppColors.outlineVariant.withValues(alpha: 0.3),
+                            color: isSelected
+                                ? AppColors.primaryContainer
+                                : AppColors.outlineVariant.withValues(
+                                    alpha: 0.3,
+                                  ),
                           ),
                         ),
                       ),
@@ -251,16 +375,22 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                   maxLines: 3,
                   decoration: InputDecoration(
                     labelText: 'Descrição (opcional)',
-                    labelStyle: const TextStyle(color: AppColors.onSurfaceVariant),
+                    labelStyle: const TextStyle(
+                      color: AppColors.onSurfaceVariant,
+                    ),
                     filled: true,
                     fillColor: AppColors.surfaceContainer,
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: AppColors.outlineVariant.withValues(alpha: 0.3)),
+                      borderSide: BorderSide(
+                        color: AppColors.outlineVariant.withValues(alpha: 0.3),
+                      ),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: AppColors.primaryContainer),
+                      borderSide: const BorderSide(
+                        color: AppColors.primaryContainer,
+                      ),
                     ),
                   ),
                   style: const TextStyle(color: AppColors.primary),
@@ -273,11 +403,20 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                         onPressed: () => Navigator.pop(context),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppColors.onSurfaceVariant,
-                          side: BorderSide(color: AppColors.outlineVariant.withValues(alpha: 0.3)),
+                          side: BorderSide(
+                            color: AppColors.outlineVariant.withValues(
+                              alpha: 0.3,
+                            ),
+                          ),
                           padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
-                        child: const Text('CANCELAR', style: TextStyle(fontWeight: FontWeight.bold)),
+                        child: const Text(
+                          'CANCELAR',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -296,7 +435,9 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                               description: descriptionController.text.trim(),
                               isCustom: true,
                             );
-                            await GymRepository().addCustomExercise(newExercise);
+                            await GymRepository().addCustomExercise(
+                              newExercise,
+                            );
                             if (context.mounted) {
                               Navigator.pop(context);
                               setState(() {});
@@ -307,9 +448,14 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                           backgroundColor: AppColors.primaryContainer,
                           foregroundColor: AppColors.onPrimaryFixed,
                           padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
-                        child: const Text('CRIAR', style: TextStyle(fontWeight: FontWeight.bold)),
+                        child: const Text(
+                          'CRIAR',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
                       ),
                     ),
                   ],
@@ -324,20 +470,35 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
 
   void _showEditExerciseDialog(GymExercise exercise) {
     final nameController = TextEditingController(text: exercise.name);
-    final descriptionController = TextEditingController(text: exercise.description ?? '');
+    final descriptionController = TextEditingController(
+      text: exercise.description ?? '',
+    );
     String type = exercise.type;
     String group = exercise.muscleGroup;
     String equipment = exercise.equipment;
     String difficulty = exercise.difficulty;
 
-    final equipmentOptions = ['Nenhum', 'Peso Corporal', 'Barra', 'Halteres', 'Polia', 'Máquina', 'Barra Fixa', 'Barras Paralelas', 'Corda', 'Elástico'];
+    final equipmentOptions = [
+      'Nenhum',
+      'Peso Corporal',
+      'Barra',
+      'Halteres',
+      'Polia',
+      'Máquina',
+      'Barra Fixa',
+      'Barras Paralelas',
+      'Banco',
+      'Kettlebell',
+      'Corda',
+      'Elástico',
+    ];
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: AppColors.surfaceContainerHigh,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => Padding(
@@ -376,7 +537,10 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close, color: AppColors.onSurfaceVariant),
+                      icon: const Icon(
+                        Icons.close,
+                        color: AppColors.onSurfaceVariant,
+                      ),
                       onPressed: () => Navigator.pop(context),
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(),
@@ -389,22 +553,37 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                   textCapitalization: TextCapitalization.sentences,
                   decoration: InputDecoration(
                     labelText: 'Nome do Exercício',
-                    labelStyle: const TextStyle(color: AppColors.onSurfaceVariant),
+                    labelStyle: const TextStyle(
+                      color: AppColors.onSurfaceVariant,
+                    ),
                     filled: true,
                     fillColor: AppColors.surfaceContainer,
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: AppColors.outlineVariant.withValues(alpha: 0.3)),
+                      borderSide: BorderSide(
+                        color: AppColors.outlineVariant.withValues(alpha: 0.3),
+                      ),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: AppColors.primaryContainer),
+                      borderSide: const BorderSide(
+                        color: AppColors.primaryContainer,
+                      ),
                     ),
                   ),
                   style: const TextStyle(color: AppColors.primary),
                 ),
                 const SizedBox(height: 16),
-                const Text('TIPO', style: TextStyle(fontFamily: 'Anybody', fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primaryContainer, letterSpacing: 1.0)),
+                const Text(
+                  'TIPO',
+                  style: TextStyle(
+                    fontFamily: 'Anybody',
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.primaryContainer,
+                    letterSpacing: 1.0,
+                  ),
+                ),
                 const SizedBox(height: 8),
                 Row(
                   children: ['gym', 'calisthenics'].map((t) {
@@ -418,7 +597,9 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                           fontFamily: 'Inter',
                           fontSize: 13,
                           fontWeight: FontWeight.bold,
-                          color: isSelected ? AppColors.onPrimaryFixed : AppColors.onSurfaceVariant,
+                          color: isSelected
+                              ? AppColors.onPrimaryFixed
+                              : AppColors.onSurfaceVariant,
                         ),
                         selected: isSelected,
                         onSelected: (_) => setDialogState(() => type = t),
@@ -427,7 +608,11 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(20),
                           side: BorderSide(
-                            color: isSelected ? AppColors.primaryContainer : AppColors.outlineVariant.withValues(alpha: 0.3),
+                            color: isSelected
+                                ? AppColors.primaryContainer
+                                : AppColors.outlineVariant.withValues(
+                                    alpha: 0.3,
+                                  ),
                           ),
                         ),
                       ),
@@ -441,31 +626,61 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('GRUPO MUSCULAR', style: TextStyle(fontFamily: 'Anybody', fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primaryContainer, letterSpacing: 1.0)),
+                          const Text(
+                            'GRUPO MUSCULAR',
+                            style: TextStyle(
+                              fontFamily: 'Anybody',
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.primaryContainer,
+                              letterSpacing: 1.0,
+                            ),
+                          ),
                           const SizedBox(height: 8),
                           DropdownButtonFormField<String>(
+                            borderRadius: BorderRadius.circular(20),
+                            menuMaxHeight: 340,
                             initialValue: group,
                             decoration: InputDecoration(
                               filled: true,
                               fillColor: AppColors.surfaceContainer,
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 12,
+                              ),
                               enabledBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide(color: AppColors.outlineVariant.withValues(alpha: 0.3)),
+                                borderSide: BorderSide(
+                                  color: AppColors.outlineVariant.withValues(
+                                    alpha: 0.3,
+                                  ),
+                                ),
                               ),
                               focusedBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
-                                borderSide: const BorderSide(color: AppColors.primaryContainer),
+                                borderSide: const BorderSide(
+                                  color: AppColors.primaryContainer,
+                                ),
                               ),
                             ),
                             dropdownColor: AppColors.surfaceContainerHigh,
-                            style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold),
+                            style: const TextStyle(
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.bold,
+                            ),
                             items: _muscleGroups
                                 .where((g) => g != 'Todos')
-                                .map((g) => DropdownMenuItem(value: g, child: Text(g)))
+                                .map(
+                                  (g) => DropdownMenuItem(
+                                    value: g,
+                                    child: Text(g),
+                                  ),
+                                )
                                 .toList(),
                             onChanged: (val) {
-                              if (val != null) setDialogState(() => group = val);
+                              if (val != null) {
+                                setDialogState(() => group = val);
+                              }
                             },
                           ),
                         ],
@@ -476,28 +691,60 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('EQUIPAMENTO', style: TextStyle(fontFamily: 'Anybody', fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primaryContainer, letterSpacing: 1.0)),
+                          const Text(
+                            'EQUIPAMENTO',
+                            style: TextStyle(
+                              fontFamily: 'Anybody',
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.primaryContainer,
+                              letterSpacing: 1.0,
+                            ),
+                          ),
                           const SizedBox(height: 8),
                           DropdownButtonFormField<String>(
+                            borderRadius: BorderRadius.circular(20),
+                            menuMaxHeight: 340,
                             initialValue: equipment,
                             decoration: InputDecoration(
                               filled: true,
                               fillColor: AppColors.surfaceContainer,
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 12,
+                              ),
                               enabledBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide(color: AppColors.outlineVariant.withValues(alpha: 0.3)),
+                                borderSide: BorderSide(
+                                  color: AppColors.outlineVariant.withValues(
+                                    alpha: 0.3,
+                                  ),
+                                ),
                               ),
                               focusedBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
-                                borderSide: const BorderSide(color: AppColors.primaryContainer),
+                                borderSide: const BorderSide(
+                                  color: AppColors.primaryContainer,
+                                ),
                               ),
                             ),
                             dropdownColor: AppColors.surfaceContainerHigh,
-                            style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold),
-                            items: equipmentOptions.map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+                            style: const TextStyle(
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.bold,
+                            ),
+                            items: equipmentOptions
+                                .map(
+                                  (e) => DropdownMenuItem(
+                                    value: e,
+                                    child: Text(e),
+                                  ),
+                                )
+                                .toList(),
                             onChanged: (val) {
-                              if (val != null) setDialogState(() => equipment = val);
+                              if (val != null) {
+                                setDialogState(() => equipment = val);
+                              }
                             },
                           ),
                         ],
@@ -506,7 +753,16 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                   ],
                 ),
                 const SizedBox(height: 16),
-                const Text('DIFICULDADE', style: TextStyle(fontFamily: 'Anybody', fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primaryContainer, letterSpacing: 1.0)),
+                const Text(
+                  'DIFICULDADE',
+                  style: TextStyle(
+                    fontFamily: 'Anybody',
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.primaryContainer,
+                    letterSpacing: 1.0,
+                  ),
+                ),
                 const SizedBox(height: 8),
                 Row(
                   children: ['Iniciante', 'Intermediário', 'Avançado'].map((d) {
@@ -520,7 +776,9 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                           fontFamily: 'Inter',
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
-                          color: isSelected ? AppColors.onPrimaryFixed : AppColors.onSurfaceVariant,
+                          color: isSelected
+                              ? AppColors.onPrimaryFixed
+                              : AppColors.onSurfaceVariant,
                         ),
                         selected: isSelected,
                         onSelected: (_) => setDialogState(() => difficulty = d),
@@ -529,7 +787,11 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(20),
                           side: BorderSide(
-                            color: isSelected ? AppColors.primaryContainer : AppColors.outlineVariant.withValues(alpha: 0.3),
+                            color: isSelected
+                                ? AppColors.primaryContainer
+                                : AppColors.outlineVariant.withValues(
+                                    alpha: 0.3,
+                                  ),
                           ),
                         ),
                       ),
@@ -543,16 +805,22 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                   maxLines: 3,
                   decoration: InputDecoration(
                     labelText: 'Descrição (opcional)',
-                    labelStyle: const TextStyle(color: AppColors.onSurfaceVariant),
+                    labelStyle: const TextStyle(
+                      color: AppColors.onSurfaceVariant,
+                    ),
                     filled: true,
                     fillColor: AppColors.surfaceContainer,
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: AppColors.outlineVariant.withValues(alpha: 0.3)),
+                      borderSide: BorderSide(
+                        color: AppColors.outlineVariant.withValues(alpha: 0.3),
+                      ),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: AppColors.primaryContainer),
+                      borderSide: const BorderSide(
+                        color: AppColors.primaryContainer,
+                      ),
                     ),
                   ),
                   style: const TextStyle(color: AppColors.primary),
@@ -565,11 +833,20 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                         onPressed: () => Navigator.pop(context),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppColors.onSurfaceVariant,
-                          side: BorderSide(color: AppColors.outlineVariant.withValues(alpha: 0.3)),
+                          side: BorderSide(
+                            color: AppColors.outlineVariant.withValues(
+                              alpha: 0.3,
+                            ),
+                          ),
                           padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
-                        child: const Text('CANCELAR', style: TextStyle(fontWeight: FontWeight.bold)),
+                        child: const Text(
+                          'CANCELAR',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -599,9 +876,14 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                           backgroundColor: AppColors.primaryContainer,
                           foregroundColor: AppColors.onPrimaryFixed,
                           padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
-                        child: const Text('SALVAR', style: TextStyle(fontWeight: FontWeight.bold)),
+                        child: const Text(
+                          'SALVAR',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
                       ),
                     ),
                   ],
@@ -621,7 +903,11 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
         backgroundColor: AppColors.surfaceContainerHigh,
         title: const Text(
           'Excluir Exercício',
-          style: TextStyle(color: AppColors.primary, fontFamily: 'Anybody', fontWeight: FontWeight.bold),
+          style: TextStyle(
+            color: AppColors.primary,
+            fontFamily: 'Anybody',
+            fontWeight: FontWeight.bold,
+          ),
         ),
         content: Text(
           'Deseja excluir "${exercise.name}" permanentemente?',
@@ -630,11 +916,20 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('CANCELAR', style: TextStyle(color: AppColors.onSurfaceVariant)),
+            child: const Text(
+              'CANCELAR',
+              style: TextStyle(color: AppColors.onSurfaceVariant),
+            ),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('EXCLUIR', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
+            child: const Text(
+              'EXCLUIR',
+              style: TextStyle(
+                color: Colors.redAccent,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
         ],
       ),
@@ -690,11 +985,19 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                   style: const TextStyle(color: AppColors.primary),
                   decoration: InputDecoration(
                     hintText: 'Buscar exercício...',
-                    hintStyle: const TextStyle(color: AppColors.onSurfaceVariant),
-                    prefixIcon: const Icon(Icons.search, color: AppColors.onSurfaceVariant),
+                    hintStyle: const TextStyle(
+                      color: AppColors.onSurfaceVariant,
+                    ),
+                    prefixIcon: const Icon(
+                      Icons.search,
+                      color: AppColors.onSurfaceVariant,
+                    ),
                     suffixIcon: _searchController.text.isNotEmpty
                         ? IconButton(
-                            icon: const Icon(Icons.clear, color: AppColors.onSurfaceVariant),
+                            icon: const Icon(
+                              Icons.clear,
+                              color: AppColors.onSurfaceVariant,
+                            ),
                             onPressed: () => _searchController.clear(),
                           )
                         : null,
@@ -703,11 +1006,15 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                     contentPadding: const EdgeInsets.symmetric(vertical: 0),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: AppColors.outlineVariant.withValues(alpha: 0.3)),
+                      borderSide: BorderSide(
+                        color: AppColors.outlineVariant.withValues(alpha: 0.3),
+                      ),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: AppColors.primaryContainer),
+                      borderSide: const BorderSide(
+                        color: AppColors.primaryContainer,
+                      ),
                     ),
                   ),
                 ),
@@ -722,7 +1029,11 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                     color: AppColors.primaryContainer,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(Icons.add, color: AppColors.onPrimaryFixed, size: 24),
+                  child: const Icon(
+                    Icons.add,
+                    color: AppColors.onPrimaryFixed,
+                    size: 24,
+                  ),
                 ),
               ),
             ],
@@ -745,7 +1056,9 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                     fontFamily: 'Inter',
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
-                    color: isSelected ? AppColors.onPrimaryFixed : AppColors.onSurfaceVariant,
+                    color: isSelected
+                        ? AppColors.onPrimaryFixed
+                        : AppColors.onSurfaceVariant,
                   ),
                   selected: isSelected,
                   onSelected: (_) {
@@ -758,7 +1071,9 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(20),
                     side: BorderSide(
-                      color: isSelected ? AppColors.primaryContainer : AppColors.outlineVariant.withValues(alpha: 0.3),
+                      color: isSelected
+                          ? AppColors.primaryContainer
+                          : AppColors.outlineVariant.withValues(alpha: 0.3),
                     ),
                   ),
                 ),
@@ -783,7 +1098,9 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                     fontFamily: 'Inter',
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
-                    color: isSelected ? AppColors.onPrimaryFixed : AppColors.onSurfaceVariant,
+                    color: isSelected
+                        ? AppColors.onPrimaryFixed
+                        : AppColors.onSurfaceVariant,
                   ),
                   selected: isSelected,
                   onSelected: (_) {
@@ -796,7 +1113,9 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(20),
                     side: BorderSide(
-                      color: isSelected ? AppColors.primaryContainer : AppColors.outlineVariant.withValues(alpha: 0.3),
+                      color: isSelected
+                          ? AppColors.primaryContainer
+                          : AppColors.outlineVariant.withValues(alpha: 0.3),
                     ),
                   ),
                 ),
@@ -812,16 +1131,28 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
               ? const Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.search_off, color: AppColors.outlineVariant, size: 64),
+                    Icon(
+                      Icons.search_off,
+                      color: AppColors.outlineVariant,
+                      size: 64,
+                    ),
                     SizedBox(height: 16),
                     Text(
                       'Nenhum exercício encontrado',
-                      style: TextStyle(color: AppColors.primary, fontSize: 16, fontWeight: FontWeight.bold, fontFamily: 'Anybody'),
+                      style: TextStyle(
+                        color: AppColors.primary,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        fontFamily: 'Anybody',
+                      ),
                     ),
                   ],
                 )
               : ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 8,
+                  ),
                   itemCount: grouped.keys.length,
                   itemBuilder: (context, idx) {
                     final groupName = grouped.keys.elementAt(idx);
@@ -846,7 +1177,12 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                               ),
                               const SizedBox(width: 8),
                               Expanded(
-                                child: Divider(color: AppColors.outlineVariant.withValues(alpha: 0.2), thickness: 1),
+                                child: Divider(
+                                  color: AppColors.outlineVariant.withValues(
+                                    alpha: 0.2,
+                                  ),
+                                  thickness: 1,
+                                ),
                               ),
                             ],
                           ),
@@ -857,43 +1193,88 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                             color: AppColors.surfaceContainer,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12),
-                              side: BorderSide(color: AppColors.outlineVariant.withValues(alpha: 0.15)),
+                              side: BorderSide(
+                                color: AppColors.outlineVariant.withValues(
+                                  alpha: 0.15,
+                                ),
+                              ),
                             ),
                             child: ListTile(
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
                               onTap: () async {
                                 if (widget.selectMode) {
                                   Navigator.of(context).pop(exercise);
                                 } else {
-                                  final result = await showExerciseDetailSheet(context, exercise);
+                                  final result = await showExerciseDetailSheet(
+                                    context,
+                                    exercise,
+                                  );
                                   if (result == 'edit' && context.mounted) {
                                     _showEditExerciseDialog(exercise);
-                                  } else if (result == 'delete' && context.mounted) {
+                                  } else if (result == 'delete' &&
+                                      context.mounted) {
                                     await _confirmAndDeleteExercise(exercise);
                                   }
                                 }
                               },
+                              leading: ExerciseMedia(
+                                exercise: exercise,
+                                width: 72,
+                                height: 58,
+                                animate: false,
+                                showBadge: false,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
                               title: Text(
                                 exercise.name,
-                                style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 15),
+                                style: const TextStyle(
+                                  color: AppColors.primary,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 15,
+                                ),
                               ),
                               subtitle: Text(
                                 exercise.type == 'calisthenics'
                                     ? 'Calistenia • ${exercise.equipment}'
                                     : 'Musculação • ${exercise.equipment}',
-                                style: TextStyle(color: AppColors.onSurfaceVariant.withValues(alpha: 0.7), fontSize: 11),
+                                style: TextStyle(
+                                  color: AppColors.onSurfaceVariant.withValues(
+                                    alpha: 0.7,
+                                  ),
+                                  fontSize: 11,
+                                ),
                               ),
                               trailing: widget.selectMode
                                   ? Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         IconButton(
-                                          icon: const Icon(Icons.info_outline, color: AppColors.primaryContainer, size: 20),
-                                          onPressed: () => showExerciseDetailSheet(context, exercise),
+                                          icon: const Icon(
+                                            Icons.info_outline,
+                                            color: AppColors.primaryContainer,
+                                            size: 20,
+                                          ),
+                                          onPressed: () =>
+                                              showExerciseDetailSheet(
+                                                context,
+                                                exercise,
+                                              ),
                                         ),
-                                        const Icon(Icons.check_circle_outline, color: AppColors.outlineVariant, size: 20),
+                                        const Icon(
+                                          Icons.check_circle_outline,
+                                          color: AppColors.outlineVariant,
+                                          size: 20,
+                                        ),
                                       ],
                                     )
-                                  : const Icon(Icons.info_outline, color: AppColors.onSurfaceVariant, size: 20),
+                                  : const Icon(
+                                      Icons.info_outline,
+                                      color: AppColors.onSurfaceVariant,
+                                      size: 20,
+                                    ),
                             ),
                           );
                         }),

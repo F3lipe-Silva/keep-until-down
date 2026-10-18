@@ -10,6 +10,12 @@ class Workout {
   final List<Map<String, double>> path;
   final List<double> splits;
   final ActivityModality modality;
+
+  /// Plano que originou a sessão. Nulo nos registros antigos e atividades livres.
+  final String? planTitle;
+
+  /// Marcado fora do acompanhamento do aplicativo, sem métricas presumidas.
+  final bool completedManually;
   final List<String>? gymExerciseNames;
   final List<Map<String, dynamic>>? gymExerciseDetails;
 
@@ -23,6 +29,8 @@ class Workout {
     required this.path,
     this.splits = const [],
     this.modality = ActivityModality.run,
+    this.planTitle,
+    this.completedManually = false,
     this.gymExerciseNames,
     this.gymExerciseDetails,
   });
@@ -37,6 +45,8 @@ class Workout {
     'path': path,
     'splits': splits,
     'modality': modality.name,
+    if (planTitle != null) 'planTitle': planTitle,
+    'completedManually': completedManually,
     if (gymExerciseNames != null) 'gymExerciseNames': gymExerciseNames,
     if (gymExerciseDetails != null) 'gymExerciseDetails': gymExerciseDetails,
   };
@@ -48,7 +58,9 @@ class Workout {
     intervalsCompleted: json['intervalsCompleted'],
     totalIntervals: json['totalIntervals'],
     distance: json['distance']?.toDouble(),
-    path: (json['path'] as List).map((e) => Map<String, double>.from(e)).toList(),
+    path: (json['path'] as List)
+        .map((e) => Map<String, double>.from(e))
+        .toList(),
     splits: json['splits'] != null
         ? (json['splits'] as List).map((e) => (e as num).toDouble()).toList()
         : const [],
@@ -58,6 +70,8 @@ class Workout {
             orElse: () => ActivityModality.run,
           )
         : ActivityModality.run,
+    planTitle: json['planTitle'] as String?,
+    completedManually: json['completedManually'] == true,
     gymExerciseNames: json['gymExerciseNames'] != null
         ? (json['gymExerciseNames'] as List).cast<String>()
         : null,

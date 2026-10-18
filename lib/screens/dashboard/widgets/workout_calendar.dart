@@ -18,15 +18,20 @@ class _WorkoutCalendarState extends State<WorkoutCalendar> {
   DateTime? _selectedDay;
 
   Set<DateTime> get _workoutDays {
-    return widget.workouts.map((w) => DateTime(w.date.year, w.date.month, w.date.day)).toSet();
+    return widget.workouts
+        .map((w) => DateTime(w.date.year, w.date.month, w.date.day))
+        .toSet();
   }
 
   List<Workout> _getWorkoutsForDay(DateTime day) {
-    return widget.workouts.where((w) =>
-      w.date.year == day.year &&
-      w.date.month == day.month &&
-      w.date.day == day.day
-    ).toList();
+    return widget.workouts
+        .where(
+          (w) =>
+              w.date.year == day.year &&
+              w.date.month == day.month &&
+              w.date.day == day.day,
+        )
+        .toList();
   }
 
   @override
@@ -39,6 +44,8 @@ class _WorkoutCalendarState extends State<WorkoutCalendar> {
     switch (modality) {
       case ActivityModality.run:
         return Icons.directions_run;
+      case ActivityModality.treadmill:
+        return Icons.speed;
       case ActivityModality.walk:
         return Icons.directions_walk;
       case ActivityModality.stationaryBike:
@@ -55,13 +62,17 @@ class _WorkoutCalendarState extends State<WorkoutCalendar> {
 
   @override
   Widget build(BuildContext context) {
-    final dayWorkouts = _selectedDay != null ? _getWorkoutsForDay(_selectedDay!) : <Workout>[];
+    final dayWorkouts = _selectedDay != null
+        ? _getWorkoutsForDay(_selectedDay!)
+        : <Workout>[];
 
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surfaceContainer,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.outlineVariant.withValues(alpha: 0.2)),
+        border: Border.all(
+          color: AppColors.outlineVariant.withValues(alpha: 0.2),
+        ),
       ),
       child: Column(
         children: [
@@ -69,7 +80,8 @@ class _WorkoutCalendarState extends State<WorkoutCalendar> {
             firstDay: DateTime(2024),
             lastDay: DateTime.now().add(const Duration(days: 365)),
             focusedDay: _focusedDay,
-            selectedDayPredicate: (day) => _selectedDay != null && isSameDay(_selectedDay, day),
+            selectedDayPredicate: (day) =>
+                _selectedDay != null && isSameDay(_selectedDay, day),
             onDaySelected: (selectedDay, focusedDay) {
               setState(() {
                 _selectedDay = selectedDay;
@@ -92,11 +104,19 @@ class _WorkoutCalendarState extends State<WorkoutCalendar> {
                 color: AppColors.primaryContainer,
                 shape: BoxShape.circle,
               ),
-              todayTextStyle: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold),
-              selectedTextStyle: const TextStyle(color: AppColors.onPrimaryFixed, fontWeight: FontWeight.bold),
+              todayTextStyle: const TextStyle(
+                color: AppColors.primary,
+                fontWeight: FontWeight.bold,
+              ),
+              selectedTextStyle: const TextStyle(
+                color: AppColors.onPrimaryFixed,
+                fontWeight: FontWeight.bold,
+              ),
               defaultTextStyle: const TextStyle(color: AppColors.primary),
               weekendTextStyle: const TextStyle(color: AppColors.primary),
-              outsideTextStyle: TextStyle(color: AppColors.outlineVariant.withValues(alpha: 0.5)),
+              outsideTextStyle: TextStyle(
+                color: AppColors.outlineVariant.withValues(alpha: 0.5),
+              ),
             ),
             headerStyle: HeaderStyle(
               formatButtonVisible: false,
@@ -107,13 +127,27 @@ class _WorkoutCalendarState extends State<WorkoutCalendar> {
                 fontWeight: FontWeight.bold,
                 color: AppColors.primary,
               ),
-              leftChevronIcon: const Icon(Icons.chevron_left, color: AppColors.primaryContainer),
-              rightChevronIcon: const Icon(Icons.chevron_right, color: AppColors.primaryContainer),
+              leftChevronIcon: const Icon(
+                Icons.chevron_left,
+                color: AppColors.primaryContainer,
+              ),
+              rightChevronIcon: const Icon(
+                Icons.chevron_right,
+                color: AppColors.primaryContainer,
+              ),
               headerPadding: const EdgeInsets.symmetric(vertical: 12),
             ),
             daysOfWeekStyle: const DaysOfWeekStyle(
-              weekdayStyle: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 12, fontWeight: FontWeight.bold),
-              weekendStyle: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 12, fontWeight: FontWeight.bold),
+              weekdayStyle: TextStyle(
+                color: AppColors.onSurfaceVariant,
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+              ),
+              weekendStyle: TextStyle(
+                color: AppColors.onSurfaceVariant,
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+              ),
             ),
             calendarBuilders: CalendarBuilders(
               markerBuilder: (context, date, events) {
@@ -143,7 +177,12 @@ class _WorkoutCalendarState extends State<WorkoutCalendar> {
                 children: [
                   Text(
                     '${dayWorkouts.length} ${dayWorkouts.length == 1 ? 'atividade' : 'atividades'}',
-                    style: const TextStyle(color: AppColors.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.5),
+                    style: const TextStyle(
+                      color: AppColors.onSurfaceVariant,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 0.5,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   ...List.generate(dayWorkouts.length, (idx) {
@@ -157,13 +196,17 @@ class _WorkoutCalendarState extends State<WorkoutCalendar> {
                           onTap: () {
                             Navigator.of(context).push(
                               MaterialPageRoute(
-                                builder: (context) => WorkoutDetailScreen(workout: w),
+                                builder: (context) =>
+                                    WorkoutDetailScreen(workout: w),
                               ),
                             );
                           },
                           borderRadius: BorderRadius.circular(8),
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 4,
+                              horizontal: 4,
+                            ),
                             child: Row(
                               children: [
                                 Container(
@@ -171,30 +214,48 @@ class _WorkoutCalendarState extends State<WorkoutCalendar> {
                                   height: 32,
                                   alignment: Alignment.center,
                                   decoration: BoxDecoration(
-                                    color: AppColors.primaryContainer.withValues(alpha: 0.2),
+                                    color: AppColors.primaryContainer
+                                        .withValues(alpha: 0.2),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
-                                  child: Icon(_iconForModality(w.modality), size: 18, color: AppColors.primaryContainer),
+                                  child: Icon(
+                                    _iconForModality(w.modality),
+                                    size: 18,
+                                    color: AppColors.primaryContainer,
+                                  ),
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         w.title,
-                                        style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 14),
+                                        style: const TextStyle(
+                                          color: AppColors.primary,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 14,
+                                        ),
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
                                         '$minutes min',
-                                        style: TextStyle(color: AppColors.onSurfaceVariant.withValues(alpha: 0.7), fontSize: 12),
+                                        style: TextStyle(
+                                          color: AppColors.onSurfaceVariant
+                                              .withValues(alpha: 0.7),
+                                          fontSize: 12,
+                                        ),
                                       ),
                                     ],
                                   ),
                                 ),
-                                const Icon(Icons.chevron_right, color: AppColors.outlineVariant, size: 20),
+                                const Icon(
+                                  Icons.chevron_right,
+                                  color: AppColors.outlineVariant,
+                                  size: 20,
+                                ),
                               ],
                             ),
                           ),
@@ -210,11 +271,18 @@ class _WorkoutCalendarState extends State<WorkoutCalendar> {
               padding: const EdgeInsets.all(16),
               child: Row(
                 children: [
-                  const Icon(Icons.info_outline, size: 14, color: AppColors.onSurfaceVariant),
+                  const Icon(
+                    Icons.info_outline,
+                    size: 14,
+                    color: AppColors.onSurfaceVariant,
+                  ),
                   const SizedBox(width: 6),
                   Text(
                     'Nenhuma atividade neste dia',
-                    style: TextStyle(color: AppColors.onSurfaceVariant.withValues(alpha: 0.7), fontSize: 12),
+                    style: TextStyle(
+                      color: AppColors.onSurfaceVariant.withValues(alpha: 0.7),
+                      fontSize: 12,
+                    ),
                   ),
                 ],
               ),

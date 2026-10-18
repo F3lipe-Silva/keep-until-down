@@ -3,7 +3,8 @@ import '../models/workout.dart';
 import '../models/activity_modality.dart';
 import 'workout_repository.dart';
 import 'daily_challenge_repository.dart';
-import '../services/appwrite_service.dart';
+import '../services/cloud_sync_service.dart';
+import '../services/local_storage_service.dart';
 
 class LevelInfo {
   final int level;
@@ -29,23 +30,19 @@ class ProfileRepository {
   String _name = 'Alex Rivera';
   String? _selectedTitle;
 
-  static const String _collection = 'profile';
-  static const String _docId = 'default';
-
   String get name => _name;
   String? get selectedTitle => _selectedTitle;
 
   Future<void> load() async {
-    try {
-      final doc = await AppwriteService.database.getDocument(
-        databaseId: AppwriteService.databaseId,
-        collectionId: _collection,
-        documentId: _docId,
-      );
-      _name = doc.data['name'] ?? 'Alex Rivera';
-      _selectedTitle = doc.data['selectedTitle'];
-    } catch (_) {
-      // Document doesn't exist yet or offline: keep defaults.
+    final local = LocalStorageService();
+    await local.initialize();
+    final value = local.read('profile');
+    if (value is Map) {
+      final data = Map<String, dynamic>.from(value);
+      _name = data['name'] as String? ?? 'Alex Rivera';
+      _selectedTitle = data['selectedTitle'] as String?;
+    } else {
+      await _persist(markDirty: false);
     }
   }
 
@@ -59,20 +56,12 @@ class ProfileRepository {
     await _persist();
   }
 
-  Future<void> _persist() async {
-    try {
-      await AppwriteService.database.upsertDocument(
-        databaseId: AppwriteService.databaseId,
-        collectionId: _collection,
-        documentId: _docId,
-        data: {
-          'name': _name,
-          'selectedTitle': _selectedTitle,
-        },
-      );
-    } catch (_) {
-      // Offline: value stays in memory for the session.
-    }
+  Future<void> _persist({bool markDirty = true}) async {
+    await LocalStorageService().write('profile', {
+      'name': _name,
+      'selectedTitle': _selectedTitle,
+    }, markDirty: markDirty);
+    if (markDirty) CloudSyncService().scheduleSync();
   }
 
   // --- XP & Level System ---
@@ -86,14 +75,14 @@ class ProfileRepository {
     // 2. Gym sets bonus (10 XP per set completed)
     if (workout.modality == ActivityModality.gym) {
       xp += (workout.intervalsCompleted ?? 0) * 10;
-    } 
+    }
     // 3. Cardio distance bonus (100 XP per km)
     else if (workout.distance != null && workout.distance! > 0) {
       xp += (workout.distance! * 100).round();
     }
     // 4. Cardio intervals bonus (20 XP per interval)
-    if (workout.modality == ActivityModality.jumpRope || 
-        workout.modality == ActivityModality.plank || 
+    if (workout.modality == ActivityModality.jumpRope ||
+        workout.modality == ActivityModality.plank ||
         workout.modality == ActivityModality.pushUp) {
       xp += (workout.intervalsCompleted ?? 0) * 20;
     }
@@ -107,15 +96,20 @@ class ProfileRepository {
     for (var w in workouts) {
       xp += calculateWorkoutXP(w);
     }
-    
+
     // Add Daily Challenge bonus XP deterministically
     final uniqueDays = <String>{};
     for (var w in workouts) {
       final dateKey = '${w.date.year}-${w.date.month}-${w.date.day}';
       if (!uniqueDays.contains(dateKey)) {
         uniqueDays.add(dateKey);
-        if (DailyChallengeRepository().isChallengeCompletedForDate(w.date, workouts)) {
-          final challenge = DailyChallengeRepository().getChallengeForDate(w.date);
+        if (DailyChallengeRepository().isChallengeCompletedForDate(
+          w.date,
+          workouts,
+        )) {
+          final challenge = DailyChallengeRepository().getChallengeForDate(
+            w.date,
+          );
           xp += challenge.bonusXP;
         }
       }
@@ -149,7 +143,9 @@ class ProfileRepository {
     }
 
     int currentLevelXP = xp - accumulatedXP;
-    double progress = xpNeededForNext > 0 ? currentLevelXP / xpNeededForNext : 0.0;
+    double progress = xpNeededForNext > 0
+        ? currentLevelXP / xpNeededForNext
+        : 0.0;
 
     // Dynamic title based on level
     String title;
