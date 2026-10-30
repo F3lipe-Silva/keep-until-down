@@ -1,9 +1,11 @@
-import 'dart:io' show Platform;
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter_background_service/flutter_background_service.dart';
 
 class WorkoutBackgroundService {
-  static bool get _supported => Platform.isAndroid || Platform.isIOS;
+  static bool get _supported =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
 
   static Future<void> initialize() async {
     if (!_supported) return;
@@ -55,7 +57,10 @@ class WorkoutBackgroundService {
     return FlutterBackgroundService().startService();
   }
 
-  static void updateNotification({required String time, required String totalTime}) {
+  static void updateNotification({
+    required String time,
+    required String totalTime,
+  }) {
     if (!_supported) return;
     FlutterBackgroundService().invoke('update', {
       'time': time,

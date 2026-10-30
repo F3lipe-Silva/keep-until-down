@@ -4,6 +4,7 @@ import 'package:appwrite/appwrite.dart';
 import 'package:flutter/foundation.dart';
 
 import 'appwrite_service.dart';
+import 'auth_error.dart';
 import 'local_storage_service.dart';
 
 class AppUser {
@@ -133,7 +134,15 @@ class AuthService extends ChangeNotifier {
     required String password,
   }) async {
     await _account.createEmailPasswordSession(email: email, password: password);
-    final remoteUser = await _account.get();
+    final remoteUser = await _account.get().catchError((Object error) {
+      if (error is! AppwriteException) throw error;
+      throw AppwriteException(
+        'O servidor aceitou o login, mas não foi possível recuperar a sessão. '
+            '${friendlyAuthError(error)}',
+        error.code,
+        'account_session_unavailable',
+      );
+    });
     final user = AppUser(
       id: remoteUser.$id,
       email: remoteUser.email,
@@ -160,7 +169,16 @@ class AuthService extends ChangeNotifier {
       password: password,
       name: name?.trim().isEmpty == true ? null : name?.trim(),
     );
-    return login(email: email, password: password);
+    try {
+      return await login(email: email, password: password);
+    } on AppwriteException catch (error) {
+      throw AppwriteException(
+        'Conta criada, mas a entrada automática falhou. '
+            'Use Entrar na conta para tentar novamente. ${friendlyAuthError(error)}',
+        error.code,
+        'account_registration_login_failed',
+      );
+    }
   }
 
   Future<void> logout() async {

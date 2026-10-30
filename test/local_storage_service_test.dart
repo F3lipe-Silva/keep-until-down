@@ -86,4 +86,18 @@ void main() {
     expect(storage.read('workouts'), isEmpty);
     expect(storage.isDirty, isTrue);
   });
+
+  test('records sync base without clearing edits made during upload', () async {
+    final storage = LocalStorageService();
+    await storage.switchToUser('user-sync-test', mergeDirtyGuest: false);
+    await storage.write('goal', 20);
+    final previousRevision = storage.revision;
+
+    await storage.recordSyncGeneration(storage.activeScope, 'uploaded-v1');
+
+    expect(storage.syncGeneration, 'uploaded-v1');
+    expect(storage.isDirty, isTrue);
+    expect(storage.dirtyKeys, contains('goal'));
+    expect(storage.revision, previousRevision);
+  });
 }

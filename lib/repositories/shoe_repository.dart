@@ -1,5 +1,4 @@
 import '../models/shoe.dart';
-import '../services/cloud_sync_service.dart';
 import '../services/local_storage_service.dart';
 
 class ShoeRepository {
@@ -72,6 +71,5 @@ class ShoeRepository {
       _shoes.map((shoe) => shoe.toJson()).toList(),
       markDirty: markDirty,
     );
-    if (markDirty) CloudSyncService().scheduleSync();
   }
 }

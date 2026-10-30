@@ -1,4 +1,3 @@
-import 'package:appwrite/appwrite.dart';
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 import '../../models/shoe.dart';
@@ -6,9 +5,6 @@ import '../../repositories/shoe_repository.dart';
 import '../../models/workout.dart';
 import '../../repositories/workout_repository.dart';
 import '../../repositories/profile_repository.dart';
-import '../../services/app_data_service.dart';
-import '../../services/auth_service.dart';
-import '../../services/cloud_sync_service.dart';
 import '../planos_de_treino/details/workout_detail_screen.dart';
 import '../dashboard/widgets/workout_calendar.dart';
 import 'widgets/profile_header.dart';
@@ -25,7 +21,6 @@ class PerfilScreen extends StatefulWidget {
 }
 
 class _PerfilScreenState extends State<PerfilScreen> {
-  bool _accountBusy = false;
   Workout? _best1kWorkout;
   double _best1kPace = double.infinity;
 
@@ -41,20 +36,7 @@ class _PerfilScreenState extends State<PerfilScreen> {
   @override
   void initState() {
     super.initState();
-    AuthService().addListener(_onAccountStateChanged);
-    CloudSyncService().addListener(_onAccountStateChanged);
     _loadShoes();
-  }
-
-  @override
-  void dispose() {
-    AuthService().removeListener(_onAccountStateChanged);
-    CloudSyncService().removeListener(_onAccountStateChanged);
-    super.dispose();
-  }
-
-  void _onAccountStateChanged() {
-    if (mounted) setState(() {});
   }
 
   Future<void> _loadShoes() async {
@@ -62,310 +44,15 @@ class _PerfilScreenState extends State<PerfilScreen> {
     await ShoeRepository().loadShoes();
     await WorkoutRepository().loadWorkouts();
     _calculateRecords();
-    setState(() {});
-  }
-
-  Future<void> _reloadAllData() async {
-    await AppDataService.reloadAll();
-    _calculateRecords();
     if (mounted) setState(() {});
   }
 
-  Future<void> _showAuthDialog({required bool createAccount}) async {
-    final nameController = TextEditingController();
-    final emailController = TextEditingController();
-    final passwordController = TextEditingController();
-    var obscurePassword = true;
-    String? validationError;
-
-    final credentials = await showDialog<Map<String, String>>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          backgroundColor: AppColors.surfaceContainerHigh,
-          title: Text(
-            createAccount ? 'Criar conta' : 'Entrar na conta',
-            style: const TextStyle(
-              color: AppColors.primary,
-              fontFamily: 'Anybody',
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (createAccount) ...[
-                  TextField(
-                    controller: nameController,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: const InputDecoration(
-                      labelText: 'Nome',
-                      prefixIcon: Icon(Icons.person_outline),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                TextField(
-                  controller: emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  autocorrect: false,
-                  decoration: const InputDecoration(
-                    labelText: 'E-mail',
-                    prefixIcon: Icon(Icons.alternate_email),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: passwordController,
-                  obscureText: obscurePassword,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  decoration: InputDecoration(
-                    labelText: 'Senha',
-                    prefixIcon: const Icon(Icons.lock_outline),
-                    suffixIcon: IconButton(
-                      onPressed: () => setDialogState(
-                        () => obscurePassword = !obscurePassword,
-                      ),
-                      icon: Icon(
-                        obscurePassword
-                            ? Icons.visibility
-                            : Icons.visibility_off,
-                      ),
-                    ),
-                  ),
-                ),
-                if (validationError != null) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    validationError!,
-                    style: const TextStyle(
-                      color: Colors.redAccent,
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('CANCELAR'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final email = emailController.text.trim();
-                final password = passwordController.text;
-                if (!email.contains('@')) {
-                  setDialogState(
-                    () => validationError = 'Digite um e-mail válido.',
-                  );
-                  return;
-                }
-                if (password.length < 8) {
-                  setDialogState(
-                    () => validationError =
-                        'A senha precisa ter pelo menos 8 caracteres.',
-                  );
-                  return;
-                }
-                Navigator.pop(dialogContext, {
-                  'name': nameController.text.trim(),
-                  'email': email,
-                  'password': password,
-                });
-              },
-              child: Text(createAccount ? 'CRIAR' : 'ENTRAR'),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    nameController.dispose();
-    emailController.dispose();
-    passwordController.dispose();
-
-    if (credentials == null || !mounted) return;
-    await _authenticate(credentials, createAccount: createAccount);
-  }
-
-  Future<void> _authenticate(
-    Map<String, String> credentials, {
-    required bool createAccount,
-  }) async {
-    setState(() => _accountBusy = true);
-    try {
-      if (createAccount) {
-        await AuthService().register(
-          name: credentials['name'],
-          email: credentials['email']!,
-          password: credentials['password']!,
-        );
-      } else {
-        await AuthService().login(
-          email: credentials['email']!,
-          password: credentials['password']!,
-        );
-      }
-
-      var synced = false;
-      try {
-        await CloudSyncService().syncNow();
-        synced = true;
-      } catch (_) {
-        // Authentication succeeded. Local data remains safe and can retry later.
-      }
-      await _reloadAllData();
-
-      if (mounted) {
-        _showAccountMessage(
-          synced
-              ? 'Conta conectada e dados sincronizados.'
-              : 'Conta conectada. Seus dados continuam salvos localmente e serão sincronizados quando a conexão voltar.',
-        );
-      }
-    } on AppwriteException catch (error) {
-      if (mounted) _showAccountMessage(_friendlyAuthError(error), error: true);
-    } catch (_) {
-      if (mounted) {
-        _showAccountMessage(
-          'Não foi possível acessar a conta agora. O modo local continua funcionando normalmente.',
-          error: true,
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _accountBusy = false);
-    }
-  }
-
-  Future<void> _syncAccountNow() async {
-    if (_accountBusy) return;
-    setState(() => _accountBusy = true);
-    try {
-      final online = await AuthService().refreshSession();
-      if (!online || !AuthService().isAuthenticated) {
-        await _reloadAllData();
-        if (mounted) {
-          _showAccountMessage(
-            'Sem conexão com a conta agora. Você pode continuar usando o app offline.',
-            error: true,
-          );
-        }
-        return;
-      }
-
-      await CloudSyncService().syncNow();
-      await _reloadAllData();
-      if (mounted) _showAccountMessage('Sincronização concluída.');
-    } catch (_) {
-      if (mounted) {
-        _showAccountMessage(
-          'A sincronização não terminou, mas seus dados locais estão preservados.',
-          error: true,
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _accountBusy = false);
-    }
-  }
-
-  Future<void> _logoutAccount() async {
-    if (_accountBusy) return;
-    setState(() => _accountBusy = true);
-    try {
-      if (!AuthService().isOfflineSession) {
-        try {
-          await CloudSyncService().syncNow();
-        } catch (_) {}
-      }
-      await AuthService().logout();
-      await _reloadAllData();
-      if (mounted) {
-        _showAccountMessage('Você saiu da conta. O modo local está ativo.');
-      }
-    } catch (_) {
-      if (mounted) {
-        _showAccountMessage(
-          'Não foi possível sair da conta agora. Tente novamente quando houver conexão.',
-          error: true,
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _accountBusy = false);
-    }
-  }
-
-  String _friendlyAuthError(AppwriteException error) {
-    if (error.code == 401) return 'E-mail ou senha incorretos.';
-    if (error.code == 409) return 'Já existe uma conta com esse e-mail.';
-    if (error.code == 429) {
-      return 'Muitas tentativas. Aguarde um pouco e tente novamente.';
-    }
-    return error.message?.trim().isNotEmpty == true
-        ? error.message!
-        : 'Não foi possível acessar a conta agora.';
-  }
-
-  void _showAccountMessage(String message, {bool error = false}) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: error
-            ? Colors.redAccent
-            : AppColors.surfaceContainerHigh,
-      ),
-    );
-  }
-
-  String _lastSyncLabel(DateTime date) {
-    final local = date.toLocal();
-    final day = local.day.toString().padLeft(2, '0');
-    final month = local.month.toString().padLeft(2, '0');
-    final hour = local.hour.toString().padLeft(2, '0');
-    final minute = local.minute.toString().padLeft(2, '0');
-    return '$day/$month às $hour:$minute';
-  }
-
   Widget _buildAccountSyncSection() {
-    final auth = AuthService();
-    final sync = CloudSyncService();
-    final user = auth.user;
-    final loggedIn = user != null;
-
-    String status;
-    IconData statusIcon;
-    if (!loggedIn) {
-      status =
-          'Seus dados ficam neste aparelho. Entre somente se quiser sincronizar entre sessões e dispositivos.';
-      statusIcon = Icons.cloud_off_outlined;
-    } else if (auth.isOfflineSession) {
-      status =
-          'Conta disponível offline. Continue treinando normalmente; a sincronização será retomada quando a internet voltar.';
-      statusIcon = Icons.cloud_off_outlined;
-    } else if (sync.isSyncing) {
-      status = 'Sincronizando seus dados...';
-      statusIcon = Icons.sync;
-    } else if (sync.lastError != null) {
-      status =
-          'A última sincronização não terminou. Os dados permanecem salvos neste aparelho.';
-      statusIcon = Icons.cloud_off_outlined;
-    } else if (sync.lastSyncAt != null) {
-      status = 'Última sincronização: ${_lastSyncLabel(sync.lastSyncAt!)}.';
-      statusIcon = Icons.cloud_done_outlined;
-    } else {
-      status =
-          'Conta conectada. Toque em sincronizar para enviar os dados locais para a nuvem.';
-      statusIcon = Icons.cloud_queue_outlined;
-    }
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          'CONTA E SINCRONIZAÇÃO',
+          'ARMAZENAMENTO LOCAL',
           style: TextStyle(
             color: AppColors.onSurfaceVariant,
             fontSize: 16,
@@ -380,125 +67,21 @@ class _PerfilScreenState extends State<PerfilScreen> {
           decoration: BoxDecoration(
             color: AppColors.surfaceContainer,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: loggedIn
-                  ? AppColors.primaryContainer.withValues(alpha: 0.3)
-                  : AppColors.outlineVariant.withValues(alpha: 0.2),
-            ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: const Row(
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryContainer.withValues(alpha: 0.12),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(statusIcon, color: AppColors.primaryContainer),
+              Icon(Icons.phone_android, color: AppColors.primaryContainer),
+              SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Treinos, alimentação e histórico ficam salvos neste dispositivo. '
+                  'O aplicativo funciona sem conta e sem sincronização com a nuvem.',
+                  style: TextStyle(
+                    color: AppColors.onSurfaceVariant,
+                    height: 1.4,
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          loggedIn
-                              ? (user.name.trim().isNotEmpty
-                                    ? user.name
-                                    : user.email)
-                              : 'Modo local',
-                          style: const TextStyle(
-                            color: AppColors.primary,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                          ),
-                        ),
-                        if (loggedIn &&
-                            user.email.isNotEmpty &&
-                            user.name.trim().isNotEmpty)
-                          Text(
-                            user.email,
-                            style: const TextStyle(
-                              color: AppColors.onSurfaceVariant,
-                              fontSize: 11,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryContainer.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      loggedIn ? 'CONTA' : 'LOCAL',
-                      style: const TextStyle(
-                        color: AppColors.primaryContainer,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 9,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                status,
-                style: const TextStyle(
-                  color: AppColors.onSurfaceVariant,
-                  fontSize: 12,
-                  height: 1.4,
                 ),
               ),
-              const SizedBox(height: 14),
-              if (_accountBusy || sync.isSyncing)
-                const LinearProgressIndicator(minHeight: 3)
-              else if (!loggedIn)
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () => _showAuthDialog(createAccount: false),
-                        icon: const Icon(Icons.login, size: 18),
-                        label: const Text('ENTRAR'),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: () => _showAuthDialog(createAccount: true),
-                        icon: const Icon(Icons.person_add_alt_1, size: 18),
-                        label: const Text('CRIAR CONTA'),
-                      ),
-                    ),
-                  ],
-                )
-              else
-                Row(
-                  children: [
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: _syncAccountNow,
-                        icon: const Icon(Icons.sync, size: 18),
-                        label: const Text('SINCRONIZAR'),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    OutlinedButton(
-                      onPressed: _logoutAccount,
-                      child: const Text('SAIR'),
-                    ),
-                  ],
-                ),
             ],
           ),
         ),

@@ -1,5 +1,4 @@
 import '../models/activity_modality.dart';
-import '../services/cloud_sync_service.dart';
 import '../services/local_storage_service.dart';
 
 /// The three shortcuts are stored inside the active offline/user data scope.
@@ -50,6 +49,5 @@ class QuickActivityRepository {
       storageKey,
       shortcuts.map((item) => item.name).toList(),
     );
-    CloudSyncService().scheduleSync();
   }
 }

@@ -2,7 +2,6 @@ import '../models/nutrition.dart';
 import '../models/chicken_recipe_templates.dart';
 import '../models/nutrition_goals.dart';
 import '../models/nutrition_templates.dart';
-import '../services/cloud_sync_service.dart';
 import '../services/local_storage_service.dart';
 
 /// Recipes and the calendar are persisted together so a deleted recipe cannot
@@ -497,6 +496,5 @@ class NutritionRepository {
         (week, items) => MapEntry(week, items.toList()..sort()),
       ),
     });
-    CloudSyncService().scheduleSync();
   }
 }

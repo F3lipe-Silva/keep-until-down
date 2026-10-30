@@ -1,31 +1,41 @@
-import 'dart:io' show Platform;
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 class NotificationService {
-  static final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
+  static final FlutterLocalNotificationsPlugin _plugin =
+      FlutterLocalNotificationsPlugin();
+  static bool _initialized = false;
 
   static Future<void> initialize() async {
-    if (!Platform.isAndroid) return;
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
 
-    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const androidSettings = AndroidInitializationSettings(
+      '@mipmap/ic_launcher',
+    );
     await _plugin.initialize(
       const InitializationSettings(android: androidSettings),
     );
 
-    await _plugin.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>()?.createNotificationChannel(
-      const AndroidNotificationChannel(
-        'workout_timer',
-        'Treino em Andamento',
-        description: 'Notificação do cronômetro de treino',
-        importance: Importance.low,
-      ),
-    );
+    await _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >()
+        ?.createNotificationChannel(
+          const AndroidNotificationChannel(
+            'workout_timer',
+            'Treino em Andamento',
+            description: 'Notificação do cronômetro de treino',
+            importance: Importance.low,
+          ),
+        );
+    _initialized = true;
   }
 
   static Future<void> showSundayAlert() async {
-    if (!Platform.isAndroid) return;
+    if (!_initialized ||
+        kIsWeb ||
+        defaultTargetPlatform != TargetPlatform.android)
+      return;
 
     await _plugin.show(
       999,

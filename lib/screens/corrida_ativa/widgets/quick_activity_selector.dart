@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../../models/activity_modality.dart';
 import '../../../repositories/quick_activity_repository.dart';
-import '../../../services/auth_service.dart';
-import '../../../services/cloud_sync_service.dart';
 import '../../../theme/app_theme.dart';
 
 String quickActivityLabel(ActivityModality modality) => switch (modality) {
@@ -45,33 +43,17 @@ class QuickActivitySelector extends StatefulWidget {
 
 class _QuickActivitySelectorState extends State<QuickActivitySelector> {
   List<ActivityModality> _shortcuts = List.of(QuickActivityRepository.defaults);
-  DateTime? _lastAppliedSync;
   int _loadGeneration = 0;
 
   @override
   void initState() {
     super.initState();
-    AuthService().addListener(_load);
-    CloudSyncService().addListener(_onSyncChange);
-    _load();
-  }
-
-  void _onSyncChange() {
-    final sync = CloudSyncService();
-    if (sync.isSyncing ||
-        sync.lastSyncAt == null ||
-        sync.lastSyncAt == _lastAppliedSync) {
-      return;
-    }
-    _lastAppliedSync = sync.lastSyncAt;
     _load();
   }
 
   @override
   void dispose() {
     _loadGeneration++;
-    AuthService().removeListener(_load);
-    CloudSyncService().removeListener(_onSyncChange);
     super.dispose();
   }
 

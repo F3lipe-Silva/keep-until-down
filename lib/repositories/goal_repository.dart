@@ -1,5 +1,4 @@
 // ignore_for_file: deprecated_member_use
-import '../services/cloud_sync_service.dart';
 import '../services/local_storage_service.dart';
 
 class GoalRepository {
@@ -41,6 +40,5 @@ class GoalRepository {
       'weeklyGoalKm': _weeklyGoalKm,
       'selectedPlanTitle': _selectedPlanTitle,
     }, markDirty: markDirty);
-    if (markDirty) CloudSyncService().scheduleSync();
   }
 }

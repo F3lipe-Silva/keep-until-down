@@ -9,7 +9,6 @@ import '../../models/workout.dart';
 import '../../models/activity_modality.dart';
 import '../../repositories/gym_repository.dart';
 import '../../models/training_session.dart';
-import '../../services/ai_coach_service.dart';
 import '../../repositories/workout_repository.dart';
 import '../corrida_ativa/workout_completed_screen.dart';
 import 'widgets/exercise_detail_dialog.dart';
@@ -42,10 +41,6 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
   // Workout timer pause state
   bool _isWorkoutPaused = false;
 
-  // AI coach service for progression advice
-  late final AiCoachService _aiCoach;
-  String? _currentAiHint;
-
   // Current exercise index (one exercise per screen)
   int _currentExerciseIndex = 0;
 
@@ -70,8 +65,6 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
     });
 
     _initTts();
-
-    _aiCoach = AiCoachService();
 
     // Deep copy exercises/sets (initialize values to 0 / 0.0 so they start empty and show placeholder/hover)
     for (var ex in widget.sheet.exercises) {
@@ -193,14 +186,6 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
             ? _restBetweenExercisesSeconds
             : _restBetweenSetsSeconds;
         _startRestTimer(restSeconds);
-
-        // If the entire exercise is done, kick off an async AI check for
-        // next-session progression advice (non-blocking).
-        if (justCompletedExercise) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            _maybeFetchAndSetAiHint();
-          });
-        }
       } else {
         HapticFeedback.lightImpact();
       }
@@ -408,7 +393,7 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
     );
     await WorkoutRepository().addWorkout(workout);
 
-    // Save completed session to training history for AI analysis
+    // Save completed session to training history
     final session = TrainingSession(
       sheetId: widget.sheet.id,
       sheetName: widget.sheet.name,
@@ -437,8 +422,6 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
     await GymRepository().saveToHistory(session);
 
     if (mounted) {
-      // Show AI-powered next-workout suggestion
-      _showAiPostWorkoutSummary();
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(
           builder: (context) => WorkoutCompletedScreen(workout: workout),
@@ -1026,80 +1009,6 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             const SizedBox(height: 8),
-            // AI Suggestion header
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: AppColors.primaryContainer.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: AppColors.primaryContainer.withValues(alpha: 0.3),
-                ),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.auto_awesome,
-                    color: AppColors.primaryContainer,
-                    size: 18,
-                  ),
-                  const SizedBox(width: 8),
-                  const Expanded(
-                    child: Text(
-                      'Sugestão da IA (mesmo grupo muscular)',
-                      style: TextStyle(
-                        color: AppColors.onSurfaceVariant,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () async {
-                      final aiSuggestion = await _aiCoach
-                          .getExerciseSubstitution(
-                            originalExercise: currentEx.exercise.name,
-                            muscleGroup: currentEx.exercise.muscleGroup,
-                            equipment: currentEx.exercise.equipment,
-                            difficulty: currentEx.exercise.difficulty,
-                          );
-                      if (aiSuggestion != null && ctx.mounted) {
-                        // Try to find the suggested exercise in available list
-                        final match = available.firstWhere(
-                          (e) =>
-                              e.name.toLowerCase().contains(
-                                aiSuggestion.split('\n').first.toLowerCase(),
-                              ) ||
-                              aiSuggestion.toLowerCase().contains(
-                                e.name.toLowerCase(),
-                              ),
-                          orElse: () => available.first,
-                        );
-                        Navigator.pop(ctx, match);
-                      } else if (ctx.mounted) {
-                        ScaffoldMessenger.of(ctx).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Não foi possível obter sugestão da IA.',
-                            ),
-                            backgroundColor: Colors.redAccent,
-                          ),
-                        );
-                      }
-                    },
-                    child: const Text(
-                      'BUSCAR',
-                      style: TextStyle(
-                        color: AppColors.primaryContainer,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 8),
             Expanded(
               child: ListView.builder(
                 itemCount: available.length,
@@ -1200,199 +1109,6 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
     );
   }
 
-  /// Fetches AI-powered progression tips for completed exercises and
-  /// shows them as a consolidated post-workout summary.
-  /// Uses the 9router proxy with Combo-free model.
-  /// Intelligently decides whether to fetch AI progression advice at the
-  /// end of an exercise. Only triggers when progression signals are strong:
-  ///   - All sets completed with the heaviest weight matching or exceeding the last set
-  ///   - All sets hit or exceeded the target rep range top
-  ///   - User completed all sets with increasing or stable weight (no drop-off)
-  ///
-  /// When triggered, the hint appears in the rest overlay as a floating
-  /// "Dica do coach" banner.
-  Future<void> _maybeFetchAndSetAiHint() async {
-    final ex = _exercises[_currentExerciseIndex];
-    final completedSets = ex.sets.where((s) => s.isCompleted).toList();
-    if (completedSets.length < 2) return;
-
-    final targetSet = widget.sheet.exercises[_currentExerciseIndex].sets
-        .firstWhere((s) => s.isCompleted || true, orElse: () => ex.sets.first);
-    final targetReps = targetSet.reps;
-    final targetWeight = targetSet.weight;
-
-    // Detect progression signals
-    final heaviest = completedSets
-        .map((s) => s.weight)
-        .reduce((a, b) => a > b ? a : b);
-    final avgReps =
-        completedSets.map((s) => s.reps).reduce((a, b) => a + b) /
-        completedSets.length;
-    final lastSet = completedSets.last;
-
-    final bool hitRepsCeiling =
-        avgReps >= targetReps && lastSet.reps >= targetReps;
-    final bool maintainedWeight = !completedSets
-        .skip(1)
-        .any((s) => s.weight < heaviest * 0.9);
-    final bool exceededLastSession =
-        targetWeight > 0 && heaviest >= targetWeight;
-
-    // Skip if no progression signal — no need to ping the API every time.
-    if (!hitRepsCeiling && !maintainedWeight && !exceededLastSession) return;
-
-    // Build a focused prompt for this exercise only
-    final buffer = StringBuffer();
-    for (int i = 0; i < completedSets.length; i++) {
-      final s = completedSets[i];
-      buffer.writeln(
-        'Série ${i + 1}: ${s.weight.toStringAsFixed(1)}kg x ${s.reps} reps',
-      );
-    }
-
-    final prompt =
-        '''
-Você é um personal trainer experiente. O atleta acabou de completar todas as séries de ${ex.exercise.name}.
-Objetivo de reps: $targetReps. Carga base do plano: ${targetWeight.toStringAsFixed(1)}kg.
-
-Dados da sessão atual:
-$buffer
-
-Histórico: ${_aiCoach.getHistoryForExercise(ex.exercise.name)}'
-
-Com base na análise evolutiva (todas as séries, padrão de carga e reps), qual é a melhor recomendação para a PRÓXIMA SESSÃO de ${ex.exercise.name}?
-Seja específico: aumentar apenas a última série, reduzir carga, aumentar todas as séries, ou diminuir repetições?
-Máximo 1 frase prática. Sem emojis.''';
-
-    final advice = await _aiCoach.getRawAdvice(prompt);
-    if (advice != null && advice.isNotEmpty && mounted) {
-      setState(() {
-        _currentAiHint = advice;
-      });
-    }
-  }
-
-  Widget _buildAiHintBanner(String hint) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceContainerHigh.withValues(alpha: 0.9),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: AppColors.primaryContainer.withValues(alpha: 0.5),
-        ),
-        boxShadow: [
-          BoxShadow(color: Colors.black26, blurRadius: 8, offset: Offset(0, 2)),
-        ],
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.psychology, color: AppColors.primaryContainer, size: 20),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              hint,
-              style: const TextStyle(
-                color: AppColors.onSurfaceVariant,
-                fontSize: 13,
-                height: 1.4,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          GestureDetector(
-            onTap: () => setState(() => _currentAiHint = null),
-            child: Icon(
-              Icons.close,
-              color: AppColors.onSurfaceVariant.withValues(alpha: 0.5),
-              size: 16,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showAiPostWorkoutSummary() {
-    final completedExercises = _exercises
-        .where((ex) => ex.sets.any((s) => s.isCompleted))
-        .toList();
-    if (completedExercises.isEmpty) return;
-
-    // Build the prompt context from completed sets
-    final buffer = StringBuffer();
-    for (final ex in completedExercises) {
-      final completedSets = ex.sets.where((s) => s.isCompleted).toList();
-      final heaviest = completedSets
-          .map((s) => s.weight)
-          .reduce((a, b) => a > b ? a : b);
-      buffer.writeln(
-        '${ex.exercise.name} (${ex.exercise.muscleGroup}, ${ex.exercise.equipment}): '
-        '${completedSets.length} séries, pico ${heaviest.toStringAsFixed(1)}kg x ${_repsAtWeight(completedSets, heaviest)}, '
-        'última ${completedSets.last.weight.toStringAsFixed(1)}kg x ${completedSets.last.reps} reps.',
-      );
-    }
-
-    final prompt =
-        '''
-Você é um personal trainer experiente de 12 anos. Este usuário acabou de finalizar um treino de academia. Analise os dados abaixo e forneça uma dica específica de progressão para ele aplicar no próximo treino. Seja direto (máximo 2 frases), sem emojis, sem markdown.
-
-Resultados do treino de hoje:
-${buffer.toString()}
-
-Dica de progressão:''';
-
-    // Make the API call asynchronously (won't block the navigation)
-    _aiCoach.getRawAdvice(prompt).then((advice) {
-      if (advice != null && advice.isNotEmpty && mounted) {
-        showDialog(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            backgroundColor: AppColors.surfaceContainerHigh,
-            title: const Row(
-              children: [
-                Icon(
-                  Icons.psychology,
-                  color: AppColors.primaryContainer,
-                  size: 22,
-                ),
-                SizedBox(width: 8),
-                Text(
-                  'Dica do seu coach',
-                  style: TextStyle(
-                    color: AppColors.primary,
-                    fontFamily: 'Anybody',
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-            content: Text(
-              advice,
-              style: const TextStyle(
-                color: AppColors.onSurfaceVariant,
-                fontSize: 14,
-                height: 1.4,
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text(
-                  'OK',
-                  style: TextStyle(
-                    color: AppColors.primaryContainer,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      }
-    });
-  }
-
   void _revertToOriginal() {
     setState(() {
       _exercises.clear();
@@ -1409,13 +1125,6 @@ Dica de progressão:''';
       _wasModified = false;
       _currentExerciseIndex = 0;
     });
-  }
-
-  int _repsAtWeight(List<GymSet> sets, double weight) {
-    for (final s in sets) {
-      if ((s.weight - weight).abs() < 0.05) return s.reps;
-    }
-    return sets.last.reps;
   }
 
   Widget _buildExerciseCard(GymWorkoutExercise ex, int exIdx) {
@@ -2345,10 +2054,6 @@ Dica de progressão:''';
                 height: _isRestBetweenExercises ? 190 : 150,
               ),
               if (_isRestBetweenExercises) _buildNextExerciseLastSetHint(),
-              if (_currentAiHint != null) ...[
-                const SizedBox(height: 12),
-                _buildAiHintBanner(_currentAiHint!),
-              ],
               const SizedBox(height: 24),
               // Large circular timer
               SizedBox(

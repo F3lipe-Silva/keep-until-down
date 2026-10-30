@@ -649,6 +649,7 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
   bool _showMap = false;
   bool _halfwayAnnounced = false;
   Timer? _timer;
+  final Stopwatch _workoutClock = Stopwatch();
   StreamSubscription<Position>? _positionStream;
 
   // Screen lock
@@ -901,8 +902,8 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
             distanceFilter: 5,
           ),
         ).listen((Position position) {
+          if (!mounted || position.accuracy > 35) return;
           if (!_isPaused) {
-            _path.add({'lat': position.latitude, 'lng': position.longitude});
             if (_lastPosition != null) {
               final distanceInMeters = Geolocator.distanceBetween(
                 _lastPosition!.latitude,
@@ -910,6 +911,15 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
                 position.latitude,
                 position.longitude,
               );
+              final seconds =
+                  position.timestamp
+                      .difference(_lastPosition!.timestamp)
+                      .inMilliseconds /
+                  1000;
+              if (seconds > 0 && distanceInMeters / seconds > 25) {
+                _lastPosition = position;
+                return;
+              }
               setState(() {
                 _distance += distanceInMeters / 1000.0;
                 _intervalDistance += distanceInMeters / 1000.0;
@@ -931,15 +941,21 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
                 }
               });
             }
+            _path.add({'lat': position.latitude, 'lng': position.longitude});
             _lastPosition = position;
           }
         });
   }
 
   void _startTimer() {
+    _timer?.cancel();
+    _workoutClock.start();
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!_isPaused) {
-        setState(() {
+      if (!mounted || _isPaused) return;
+      final missedSeconds = _workoutClock.elapsed.inSeconds - _totalTime;
+      if (missedSeconds <= 0) return;
+      setState(() {
+        for (var tick = 0; tick < missedSeconds && timer.isActive; tick++) {
           _totalTime++;
           _elapsedIntervalTime++;
 
@@ -979,15 +995,8 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
             );
           }
 
-          // Update notification every 5 seconds
+          // Notify once per tick callback, including when the app was asleep.
           _notifUpdateCounter++;
-          if (_notifUpdateCounter >= 5) {
-            _notifUpdateCounter = 0;
-            WorkoutBackgroundService.updateNotification(
-              time: _formatDuration(_totalTime),
-              totalTime: _formatDuration(_totalPlannedTime),
-            );
-          }
 
           // 3-second beep countdown before interval ends
           if (currentInterval.durationSeconds != null &&
@@ -1026,14 +1035,22 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
               _completeWorkout();
             }
           }
-        });
-      }
+        }
+        if (_notifUpdateCounter >= 5) {
+          _notifUpdateCounter %= 5;
+          WorkoutBackgroundService.updateNotification(
+            time: _formatDuration(_totalTime),
+            totalTime: _formatDuration(_totalPlannedTime),
+          );
+        }
+      });
     });
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _workoutClock.stop();
     _positionStream?.cancel();
     _lockTimer?.cancel();
     WorkoutBackgroundService.stop();
@@ -1041,7 +1058,16 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
     super.dispose();
   }
 
-  void _togglePause() => setState(() => _isPaused = !_isPaused);
+  void _togglePause() => setState(() {
+    _isPaused = !_isPaused;
+    if (_isPaused) {
+      _workoutClock.stop();
+    } else {
+      _workoutClock.start();
+    }
+    // Avoid counting the distance traveled while the recording was paused.
+    _lastPosition = null;
+  });
 
   void _completeRepSet() {
     setState(() {
@@ -1278,6 +1304,7 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
 
   void _completeWorkout({bool isPartial = false}) async {
     _timer?.cancel();
+    _workoutClock.stop();
     _positionStream?.cancel();
 
     double finalDistance = _distance;

@@ -45,16 +45,12 @@ class LocalStorageService {
           directoryPath: directory?.path,
         );
 
-    try {
-      final stored = await _persistence!.read();
-      if (stored != null) {
-        final decoded = jsonDecode(stored);
-        if (decoded is Map) {
-          _root = Map<String, dynamic>.from(decoded);
-        }
+    final stored = await _persistence!.read();
+    if (stored != null) {
+      if (!isValidStoragePayload(stored)) {
+        throw const FormatException('Estrutura dos dados locais inválida.');
       }
-    } catch (_) {
-      _root = _emptyRoot();
+      _root = Map<String, dynamic>.from(jsonDecode(stored) as Map);
     }
 
     _normalizeRoot();
@@ -66,6 +62,8 @@ class LocalStorageService {
   bool get isDirty => (_activeScopeMap['dirty'] as bool?) ?? false;
 
   int get revision => (_activeScopeMap['revision'] as int?) ?? 0;
+
+  String? get syncGeneration => _activeScopeMap['syncGeneration'] as String?;
 
   Set<String> get dirtyKeys {
     final value = _activeScopeMap['dirtyKeys'];
@@ -95,9 +93,9 @@ class LocalStorageService {
     final scope = _activeScopeMap;
     final data = _dataForScope(scope);
     data[key] = _deepCopy(value);
+    scope['revision'] = ((scope['revision'] as int?) ?? 0) + 1;
     if (markDirty) {
       scope['dirty'] = true;
-      scope['revision'] = ((scope['revision'] as int?) ?? 0) + 1;
       final keys = _dirtyKeysForScope(scope)..add(key);
       scope['dirtyKeys'] = keys.toList()..sort();
     }
@@ -112,6 +110,16 @@ class LocalStorageService {
     _activeScopeMap['data'] = _deepCopy(data);
     _activeScopeMap['dirty'] = markDirty;
     _activeScopeMap['dirtyKeys'] = markDirty ? data.keys.toList() : <String>[];
+    _activeScopeMap['revision'] = revision + 1;
+    await _persist();
+  }
+
+  /// An upload can finish after another local edit. Keep the new remote base
+  /// without marking those newer edits as synced.
+  Future<void> recordSyncGeneration(String scope, String generation) async {
+    await initialize();
+    if (activeScope != scope) return;
+    _activeScopeMap['syncGeneration'] = generation;
     await _persist();
   }
 
@@ -119,6 +127,7 @@ class LocalStorageService {
     Map<String, dynamic> data, {
     required String expectedScope,
     required int expectedRevision,
+    String? syncGeneration,
   }) async {
     await initialize();
     if (activeScope != expectedScope || revision != expectedRevision) {
@@ -128,6 +137,7 @@ class LocalStorageService {
     _activeScopeMap['data'] = _deepCopy(data);
     _activeScopeMap['dirty'] = false;
     _activeScopeMap['dirtyKeys'] = <String>[];
+    _activeScopeMap['syncGeneration'] = syncGeneration;
     await _persist();
     return true;
   }

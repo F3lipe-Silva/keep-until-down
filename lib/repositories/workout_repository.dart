@@ -1,7 +1,6 @@
 import '../models/workout.dart';
 import '../models/activity_modality.dart';
 import '../models/training_plan.dart';
-import '../services/cloud_sync_service.dart';
 import '../services/local_storage_service.dart';
 
 class WorkoutRepository {
@@ -151,6 +150,5 @@ class WorkoutRepository {
       _workouts.map((workout) => workout.toJson()).toList(),
       markDirty: markDirty,
     );
-    if (markDirty) CloudSyncService().scheduleSync();
   }
 }

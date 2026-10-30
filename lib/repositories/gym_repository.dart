@@ -1,6 +1,5 @@
 import '../models/gym_workout.dart';
 import '../models/training_session.dart';
-import '../services/cloud_sync_service.dart';
 import '../services/local_storage_service.dart';
 
 class GymRepository {
@@ -1186,7 +1185,6 @@ class GymRepository {
           .toList(),
       'history': _history.map((session) => session.toJson()).toList(),
     }, markDirty: markDirty);
-    if (markDirty) CloudSyncService().scheduleSync();
   }
 
   Future<void> _ensureExerciseCatalogStored() async {

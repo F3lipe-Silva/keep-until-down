@@ -12,9 +12,6 @@ import '../corrida_ativa/corrida_ativa_screen.dart';
 import '../corrida_ativa/widgets/quick_activity_selector.dart';
 import 'details/data_5km.dart';
 import 'details/data_run_5km.dart';
-import 'details/data_bike.dart';
-import 'details/data_jump_rope.dart';
-import 'details/data_plank.dart';
 
 class PlanosDeTreinoScreen extends StatefulWidget {
   const PlanosDeTreinoScreen({super.key});
@@ -1026,26 +1023,6 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
         modality: ActivityModality.treadmill,
         icon: Icons.speed,
       ),
-      _ModalityFilterItem(
-        label: 'Caminhada',
-        modality: ActivityModality.walk,
-        icon: Icons.directions_walk,
-      ),
-      _ModalityFilterItem(
-        label: 'Ergométrica',
-        modality: ActivityModality.stationaryBike,
-        icon: Icons.directions_bike,
-      ),
-      _ModalityFilterItem(
-        label: 'Pular Corda',
-        modality: ActivityModality.jumpRope,
-        icon: Icons.bolt,
-      ),
-      _ModalityFilterItem(
-        label: 'Prancha',
-        modality: ActivityModality.plank,
-        icon: Icons.shield,
-      ),
     ];
 
     return SingleChildScrollView(
@@ -1355,93 +1332,30 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
         .entries
         .where((e) => e.value.modality == ActivityModality.run)
         .toList();
-    final walkPlans = customPlans
-        .asMap()
-        .entries
-        .where((e) => e.value.modality == ActivityModality.walk)
-        .toList();
     final treadmillPlans = customPlans
         .asMap()
         .entries
         .where((e) => e.value.modality == ActivityModality.treadmill)
         .toList();
-    final bikePlans = customPlans
-        .asMap()
-        .entries
-        .where((e) => e.value.modality == ActivityModality.stationaryBike)
-        .toList();
-    final jumpRopePlans = customPlans
-        .asMap()
-        .entries
-        .where((e) => e.value.modality == ActivityModality.jumpRope)
-        .toList();
-    final plankPlans = customPlans
-        .asMap()
-        .entries
-        .where((e) => e.value.modality == ActivityModality.plank)
-        .toList();
-
     final isAerobics = _activeTab == 1;
 
     final showRun =
         isAerobics &&
         (_selectedModalityFilter == null ||
             _selectedModalityFilter == ActivityModality.run);
-    final showWalk =
-        isAerobics &&
-        (_selectedModalityFilter == null ||
-            _selectedModalityFilter == ActivityModality.walk);
     final showTreadmill =
         isAerobics &&
         (_selectedModalityFilter == null ||
             _selectedModalityFilter == ActivityModality.treadmill);
-    final showBike =
-        isAerobics &&
-        (_selectedModalityFilter == null ||
-            _selectedModalityFilter == ActivityModality.stationaryBike);
-    final showJumpRope =
-        isAerobics &&
-        (_selectedModalityFilter == null ||
-            _selectedModalityFilter == ActivityModality.jumpRope);
-    final showPlank =
-        isAerobics &&
-        (_selectedModalityFilter == null ||
-            _selectedModalityFilter == ActivityModality.plank);
-
     final hasFilteredCustom =
         (showRun && runPlans.isNotEmpty) ||
-        (showWalk && walkPlans.isNotEmpty) ||
-        (showTreadmill && treadmillPlans.isNotEmpty) ||
-        (showBike && bikePlans.isNotEmpty) ||
-        (showJumpRope && jumpRopePlans.isNotEmpty) ||
-        (showPlank && plankPlans.isNotEmpty);
-
-    final hasAnyCustomForTab =
-        runPlans.isNotEmpty ||
-        walkPlans.isNotEmpty ||
-        treadmillPlans.isNotEmpty ||
-        bikePlans.isNotEmpty ||
-        jumpRopePlans.isNotEmpty ||
-        plankPlans.isNotEmpty;
-
-    final String emptyCustomText;
-    if (_selectedModalityFilter == null) {
-      emptyCustomText =
-          'Nenhum treino cardio/aeróbico personalizado encontrado.';
-    } else {
-      final modalityName = _selectedModalityFilter == ActivityModality.run
-          ? "Corrida"
-          : _selectedModalityFilter == ActivityModality.walk
-          ? "Caminhada"
-          : _selectedModalityFilter == ActivityModality.treadmill
-          ? "Esteira"
-          : _selectedModalityFilter == ActivityModality.stationaryBike
-          ? "Bicicleta"
-          : _selectedModalityFilter == ActivityModality.jumpRope
-          ? "Pular Corda"
-          : "Prancha";
-      emptyCustomText = 'Nenhum treino de $modalityName encontrado.';
-    }
+        (showTreadmill && treadmillPlans.isNotEmpty);
+    final hasAnyCustomForTab = runPlans.isNotEmpty || treadmillPlans.isNotEmpty;
+    final emptyCustomText = _selectedModalityFilter == ActivityModality.run
+        ? 'Nenhum treino de Corrida encontrado.'
+        : _selectedModalityFilter == ActivityModality.treadmill
+        ? 'Nenhum treino de Esteira encontrado.'
+        : 'Nenhum treino de Corrida ou Esteira encontrado.';
 
     return Scaffold(
       appBar: AppBar(
@@ -1559,169 +1473,6 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
                   ),
               ],
 
-              if (showBike) ...[
-                _buildSectionHeader(
-                  'Bicicleta Ergométrica',
-                  Icons.directions_bike,
-                  _collapsedSections['plan_ergometrica'] ?? false,
-                  () => setState(
-                    () => _collapsedSections['plan_ergometrica'] =
-                        !(_collapsedSections['plan_ergometrica'] ?? false),
-                  ),
-                ),
-                if (!(_collapsedSections['plan_ergometrica'] ?? false)) ...[
-                  TrainingPlanCard(
-                    title: 'Cardio HIIT Ergométrica',
-                    level: 'INICIANTE',
-                    description:
-                        'Acelere seu metabolismo e queime calorias com sessões intervaladas de alta intensidade desenhadas especificamente para ciclismo indoor.',
-                    duration: '4 SEM',
-                    isActive: false,
-                    plan: planBike,
-                    isFollowed: _selectedPlanTitle == planBike.title,
-                    onToggleFollow: () => _toggleFollowPlan(planBike.title),
-                  ),
-                  const SizedBox(height: 16),
-                  TrainingPlanCard(
-                    title: 'HIIT Intermediário Ergométrica',
-                    level: 'INTERMEDIÁRIO',
-                    description:
-                        'Desafie seu limiar de lactato com intervalos de potência estendida e tempo de recuperação reduzido na bicicleta ergométrica.',
-                    duration: '6 SEM',
-                    isActive: false,
-                    plan: planBikeIntermediate,
-                    isFollowed:
-                        _selectedPlanTitle == planBikeIntermediate.title,
-                    onToggleFollow: () =>
-                        _toggleFollowPlan(planBikeIntermediate.title),
-                  ),
-                  const SizedBox(height: 16),
-                  TrainingPlanCard(
-                    title: 'Power Endurance Ergométrica',
-                    level: 'AVANÇADO',
-                    description:
-                        'Rotina implacável de potência e resistência extrema com intervalos longos e mínima recuperação para atletas avançados.',
-                    duration: '8 SEM',
-                    isActive: false,
-                    plan: planBikeAdvanced,
-                    isFollowed: _selectedPlanTitle == planBikeAdvanced.title,
-                    onToggleFollow: () =>
-                        _toggleFollowPlan(planBikeAdvanced.title),
-                  ),
-                ],
-              ],
-
-              if (showJumpRope) ...[
-                if (showBike) const SizedBox(height: 16),
-                _buildSectionHeader(
-                  'Pular Corda',
-                  Icons.bolt,
-                  _collapsedSections['plan_pular_corda'] ?? false,
-                  () => setState(
-                    () => _collapsedSections['plan_pular_corda'] =
-                        !(_collapsedSections['plan_pular_corda'] ?? false),
-                  ),
-                ),
-                if (!(_collapsedSections['plan_pular_corda'] ?? false)) ...[
-                  TrainingPlanCard(
-                    title: 'Pular Corda Iniciante',
-                    level: 'INICIANTE',
-                    description:
-                        'Construa sua coordenação, ritmo e resistência cardiovascular básica com este programa de 4 semanas. Perfeito para quem está começando.',
-                    duration: '4 SEM',
-                    isActive: false,
-                    plan: planJumpRopeBeginner,
-                    isFollowed:
-                        _selectedPlanTitle == planJumpRopeBeginner.title,
-                    onToggleFollow: () =>
-                        _toggleFollowPlan(planJumpRopeBeginner.title),
-                  ),
-                  const SizedBox(height: 16),
-                  TrainingPlanCard(
-                    title: 'Pular Corda Intermediário',
-                    level: 'INTERMEDIÁRIO',
-                    description:
-                        'Aumente a intensidade e o ritmo dos seus saltos com este programa de 6 semanas, reduzindo o tempo de descanso e adicionando variações de ritmo.',
-                    duration: '6 SEM',
-                    isActive: false,
-                    plan: planJumpRopeIntermediate,
-                    isFollowed:
-                        _selectedPlanTitle == planJumpRopeIntermediate.title,
-                    onToggleFollow: () =>
-                        _toggleFollowPlan(planJumpRopeIntermediate.title),
-                  ),
-                  const SizedBox(height: 16),
-                  TrainingPlanCard(
-                    title: 'Pular Corda Avançado',
-                    level: 'AVANÇADO',
-                    description:
-                        'Programa implacável de 8 semanas com foco em alta intensidade (HIIT), resistência extrema e velocidade para atletas experientes.',
-                    duration: '8 SEM',
-                    isActive: false,
-                    plan: planJumpRopeAdvanced,
-                    isFollowed:
-                        _selectedPlanTitle == planJumpRopeAdvanced.title,
-                    onToggleFollow: () =>
-                        _toggleFollowPlan(planJumpRopeAdvanced.title),
-                  ),
-                ],
-              ],
-
-              if (showPlank) ...[
-                if (showJumpRope || showBike || showRun || showWalk)
-                  const SizedBox(height: 16),
-                _buildSectionHeader(
-                  'Prancha',
-                  Icons.shield,
-                  _collapsedSections['plan_prancha'] ?? false,
-                  () => setState(
-                    () => _collapsedSections['plan_prancha'] =
-                        !(_collapsedSections['plan_prancha'] ?? false),
-                  ),
-                ),
-                if (!(_collapsedSections['plan_prancha'] ?? false)) ...[
-                  TrainingPlanCard(
-                    title: 'Prancha Iniciante',
-                    level: 'INICIANTE',
-                    description:
-                        'Fortaleça seu core com este programa de 4 semanas. Focado na base estrutural da prancha com intervalos acessíveis.',
-                    duration: '4 SEM',
-                    isActive: false,
-                    plan: planPlankBeginner,
-                    isFollowed: _selectedPlanTitle == planPlankBeginner.title,
-                    onToggleFollow: () =>
-                        _toggleFollowPlan(planPlankBeginner.title),
-                  ),
-                  const SizedBox(height: 16),
-                  TrainingPlanCard(
-                    title: 'Prancha Intermediário',
-                    level: 'INTERMEDIÁRIO',
-                    description:
-                        'Desafie sua estabilidade abdominal com este programa de 6 semanas, aumentando o tempo de prancha e reduzindo a recuperação.',
-                    duration: '6 SEM',
-                    isActive: false,
-                    plan: planPlankIntermediate,
-                    isFollowed:
-                        _selectedPlanTitle == planPlankIntermediate.title,
-                    onToggleFollow: () =>
-                        _toggleFollowPlan(planPlankIntermediate.title),
-                  ),
-                  const SizedBox(height: 16),
-                  TrainingPlanCard(
-                    title: 'Prancha Avançado',
-                    level: 'AVANÇADO',
-                    description:
-                        'Programa implacável de 8 semanas para atletas. Tiros longos de prancha com tempo de recuperação extremamente curto.',
-                    duration: '8 SEM',
-                    isActive: false,
-                    plan: planPlankAdvanced,
-                    isFollowed: _selectedPlanTitle == planPlankAdvanced.title,
-                    onToggleFollow: () =>
-                        _toggleFollowPlan(planPlankAdvanced.title),
-                  ),
-                ],
-              ],
-
               const SizedBox(height: 32),
               const Text(
                 'MEUS TREINOS',
@@ -1832,88 +1583,6 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                  ],
-                ],
-                if (showWalk && walkPlans.isNotEmpty) ...[
-                  _buildSectionHeader(
-                    'Caminhada',
-                    Icons.directions_walk,
-                    _collapsedSections['my_caminhada'] ?? false,
-                    () => setState(
-                      () => _collapsedSections['my_caminhada'] =
-                          !(_collapsedSections['my_caminhada'] ?? false),
-                    ),
-                  ),
-                  if (!(_collapsedSections['my_caminhada'] ?? false)) ...[
-                    ...walkPlans.map(
-                      (entry) => _buildCustomWorkoutCard(
-                        context,
-                        entry.key,
-                        entry.value,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-                ],
-                if (showBike && bikePlans.isNotEmpty) ...[
-                  _buildSectionHeader(
-                    'Bicicleta Ergométrica',
-                    Icons.directions_bike,
-                    _collapsedSections['my_ergometrica'] ?? false,
-                    () => setState(
-                      () => _collapsedSections['my_ergometrica'] =
-                          !(_collapsedSections['my_ergometrica'] ?? false),
-                    ),
-                  ),
-                  if (!(_collapsedSections['my_ergometrica'] ?? false)) ...[
-                    ...bikePlans.map(
-                      (entry) => _buildCustomWorkoutCard(
-                        context,
-                        entry.key,
-                        entry.value,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-                ],
-                if (showJumpRope && jumpRopePlans.isNotEmpty) ...[
-                  _buildSectionHeader(
-                    'Pular Corda',
-                    Icons.bolt,
-                    _collapsedSections['my_pular_corda'] ?? false,
-                    () => setState(
-                      () => _collapsedSections['my_pular_corda'] =
-                          !(_collapsedSections['my_pular_corda'] ?? false),
-                    ),
-                  ),
-                  if (!(_collapsedSections['my_pular_corda'] ?? false)) ...[
-                    ...jumpRopePlans.map(
-                      (entry) => _buildCustomWorkoutCard(
-                        context,
-                        entry.key,
-                        entry.value,
-                      ),
-                    ),
-                  ],
-                ],
-                if (showPlank && plankPlans.isNotEmpty) ...[
-                  _buildSectionHeader(
-                    'Prancha',
-                    Icons.shield,
-                    _collapsedSections['my_prancha'] ?? false,
-                    () => setState(
-                      () => _collapsedSections['my_prancha'] =
-                          !(_collapsedSections['my_prancha'] ?? false),
-                    ),
-                  ),
-                  if (!(_collapsedSections['my_prancha'] ?? false)) ...[
-                    ...plankPlans.map(
-                      (entry) => _buildCustomWorkoutCard(
-                        context,
-                        entry.key,
-                        entry.value,
-                      ),
-                    ),
                   ],
                 ],
               ],

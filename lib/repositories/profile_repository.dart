@@ -3,7 +3,6 @@ import '../models/workout.dart';
 import '../models/activity_modality.dart';
 import 'workout_repository.dart';
 import 'daily_challenge_repository.dart';
-import '../services/cloud_sync_service.dart';
 import '../services/local_storage_service.dart';
 
 class LevelInfo {
@@ -61,7 +60,6 @@ class ProfileRepository {
       'name': _name,
       'selectedTitle': _selectedTitle,
     }, markDirty: markDirty);
-    if (markDirty) CloudSyncService().scheduleSync();
   }
 
   // --- XP & Level System ---

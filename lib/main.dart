@@ -11,9 +11,6 @@ import 'repositories/custom_plan_repository.dart';
 import 'repositories/nutrition_repository.dart';
 import 'services/workout_background_service.dart';
 import 'services/notification_service.dart';
-import 'services/auth_service.dart';
-import 'services/app_data_service.dart';
-import 'services/cloud_sync_service.dart';
 import 'services/local_storage_service.dart';
 
 void main() {
@@ -23,7 +20,6 @@ void main() {
 
 Future<void> _initializeApp() async {
   await LocalStorageService().initialize();
-  await AuthService().initialize();
 
   await Future.wait([
     _safeInitialize('notificações', NotificationService.initialize),
@@ -40,15 +36,6 @@ Future<void> _initializeApp() async {
     ),
     _safeInitialize('alimentação', NutritionRepository().load),
   ]);
-
-  if (AuthService().isAuthenticated && !AuthService().isOfflineSession) {
-    try {
-      await CloudSyncService().syncNow().timeout(const Duration(seconds: 5));
-      await AppDataService.reloadAll();
-    } catch (error) {
-      debugPrint('Sincronização inicial indisponível: $error');
-    }
-  }
 }
 
 Future<void> _safeInitialize(
@@ -90,6 +77,22 @@ class _AppBootstrap extends StatelessWidget {
     return FutureBuilder<void>(
       future: initialization,
       builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return const Scaffold(
+            body: SafeArea(
+              child: Center(
+                child: Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Text(
+                    'Não foi possível carregar os dados locais. '
+                    'Verifique o armazenamento do dispositivo antes de abrir o aplicativo novamente.',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
         if (snapshot.connectionState == ConnectionState.done) {
           return const MainNavigation();
         }
