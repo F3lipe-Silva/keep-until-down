@@ -20,7 +20,9 @@ class WorkoutPaceChart extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surfaceContainer,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.outlineVariant.withValues(alpha: 0.15)),
+        border: Border.all(
+          color: AppColors.outlineVariant.withValues(alpha: 0.15),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -38,9 +40,7 @@ class WorkoutPaceChart extends StatelessWidget {
           SizedBox(
             height: 150,
             width: double.infinity,
-            child: CustomPaint(
-              painter: PaceChartPainter(splits: splits),
-            ),
+            child: CustomPaint(painter: PaceChartPainter(splits: splits)),
           ),
           const SizedBox(height: 8),
           const Center(
@@ -93,9 +93,7 @@ class PaceChartPainter extends CustomPainter {
       ..strokeWidth = 1.0;
 
     final int gridLinesCount = 3;
-    final textPainter = TextPainter(
-      textDirection: TextDirection.ltr,
-    );
+    final textPainter = TextPainter(textDirection: TextDirection.ltr);
 
     for (int i = 0; i <= gridLinesCount; i++) {
       final double ratio = i / gridLinesCount;
@@ -155,19 +153,22 @@ class PaceChartPainter extends CustomPainter {
       areaPath.close();
 
       final Paint areaPaint = Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            const Color(0xFFFC5200).withValues(alpha: 0.35),
-            const Color(0xFFFC5200).withValues(alpha: 0.0),
-          ],
-        ).createShader(Rect.fromLTRB(
-          paddingLeft,
-          paddingTop,
-          size.width - paddingRight,
-          paddingTop + chartHeight,
-        ));
+        ..shader =
+            LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                const Color(0xFFFC5200).withValues(alpha: 0.35),
+                const Color(0xFFFC5200).withValues(alpha: 0.0),
+              ],
+            ).createShader(
+              Rect.fromLTRB(
+                paddingLeft,
+                paddingTop,
+                size.width - paddingRight,
+                paddingTop + chartHeight,
+              ),
+            );
 
       canvas.drawPath(areaPath, areaPaint);
     }
@@ -181,7 +182,8 @@ class PaceChartPainter extends CustomPainter {
       }
 
       final Paint linePaint = Paint()
-        ..color = const Color(0xFFFC5200) // Strava Orange
+        ..color =
+            const Color(0xFFFC5200) // Strava Orange
         ..strokeWidth = 3.0
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round;
@@ -191,7 +193,8 @@ class PaceChartPainter extends CustomPainter {
 
     // Draw points & labels
     final Paint pointPaint = Paint()
-      ..color = AppColors.primaryContainer // Volt Accent
+      ..color = AppColors
+          .primaryContainer // Volt Accent
       ..strokeWidth = 2.0;
 
     final Paint pointOutlinePaint = Paint()
@@ -266,7 +269,9 @@ class WorkoutSplitsTable extends StatelessWidget {
   const WorkoutSplitsTable({super.key, required this.workout});
 
   String _formatPace(double paceDecimal) {
-    if (paceDecimal.isInfinite || paceDecimal.isNaN || paceDecimal < 0.1) return '--:--';
+    if (paceDecimal.isInfinite || paceDecimal.isNaN || paceDecimal < 0.1) {
+      return '--:--';
+    }
     final minutes = paceDecimal ~/ 60;
     final seconds = (paceDecimal % 60).round();
     return '$minutes:${seconds.toString().padLeft(2, '0')}';
@@ -288,7 +293,7 @@ class WorkoutSplitsTable extends StatelessWidget {
 
     // Find fastest split to show custom UI highlight
     double fastestPace = splits.reduce((a, b) => a < b ? a : b);
-    
+
     // Total distance
     double totalDist = workout.distance ?? 0.0;
     List<double> splitDistances = [];
@@ -308,7 +313,9 @@ class WorkoutSplitsTable extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surfaceContainer,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.outlineVariant.withValues(alpha: 0.15)),
+        border: Border.all(
+          color: AppColors.outlineVariant.withValues(alpha: 0.15),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -328,24 +335,54 @@ class WorkoutSplitsTable extends StatelessWidget {
             children: [
               SizedBox(
                 width: 40,
-                child: Text('KM', style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 10, fontWeight: FontWeight.bold)),
+                child: Text(
+                  'KM',
+                  style: TextStyle(
+                    color: AppColors.onSurfaceVariant,
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ),
               Expanded(
-                child: Text('PACE RITMO', style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 10, fontWeight: FontWeight.bold)),
+                child: Text(
+                  'PACE RITMO',
+                  style: TextStyle(
+                    color: AppColors.onSurfaceVariant,
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ),
               SizedBox(
                 width: 80,
-                child: Text('TEMPO', style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 10, fontWeight: FontWeight.bold), textAlign: TextAlign.right),
+                child: Text(
+                  'TEMPO',
+                  style: TextStyle(
+                    color: AppColors.onSurfaceVariant,
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                  ),
+                  textAlign: TextAlign.right,
+                ),
               ),
             ],
           ),
-          const Divider(color: AppColors.outlineVariant, height: 20, thickness: 0.5),
+          const Divider(
+            color: AppColors.outlineVariant,
+            height: 20,
+            thickness: 0.5,
+          ),
           // List of splits
           ListView.separated(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: splits.length,
-            separatorBuilder: (context, index) => const Divider(color: AppColors.outlineVariant, height: 16, thickness: 0.2),
+            separatorBuilder: (context, index) => const Divider(
+              color: AppColors.outlineVariant,
+              height: 16,
+              thickness: 0.2,
+            ),
             itemBuilder: (context, index) {
               final pace = splits[index];
               final dist = splitDistances[index];
@@ -362,8 +399,12 @@ class WorkoutSplitsTable extends StatelessWidget {
                       style: TextStyle(
                         fontFamily: 'JetBrains Mono',
                         fontSize: 14,
-                        fontWeight: isFastest ? FontWeight.bold : FontWeight.normal,
-                        color: isFastest ? AppColors.primaryContainer : AppColors.onSurface,
+                        fontWeight: isFastest
+                            ? FontWeight.bold
+                            : FontWeight.normal,
+                        color: isFastest
+                            ? AppColors.primaryContainer
+                            : AppColors.onSurface,
                       ),
                     ),
                   ),
@@ -379,20 +420,31 @@ class WorkoutSplitsTable extends StatelessWidget {
                               style: TextStyle(
                                 fontFamily: 'JetBrains Mono',
                                 fontSize: 14,
-                                fontWeight: isFastest ? FontWeight.bold : FontWeight.normal,
-                                color: isFastest ? AppColors.primaryContainer : AppColors.onSurface,
+                                fontWeight: isFastest
+                                    ? FontWeight.bold
+                                    : FontWeight.normal,
+                                color: isFastest
+                                    ? AppColors.primaryContainer
+                                    : AppColors.onSurface,
                               ),
                             ),
                             if (dist < 0.99) ...[
                               const SizedBox(width: 6),
                               Text(
                                 '(${dist.toStringAsFixed(2)} km)',
-                                style: const TextStyle(color: AppColors.onSurfaceVariant, fontSize: 11),
+                                style: const TextStyle(
+                                  color: AppColors.onSurfaceVariant,
+                                  fontSize: 11,
+                                ),
                               ),
                             ],
                             if (isFastest) ...[
                               const SizedBox(width: 8),
-                              const Icon(Icons.flash_on, color: AppColors.primaryContainer, size: 14),
+                              const Icon(
+                                Icons.flash_on,
+                                color: AppColors.primaryContainer,
+                                size: 14,
+                              ),
                             ],
                           ],
                         ),
@@ -407,8 +459,12 @@ class WorkoutSplitsTable extends StatelessWidget {
                       style: TextStyle(
                         fontFamily: 'JetBrains Mono',
                         fontSize: 14,
-                        fontWeight: isFastest ? FontWeight.bold : FontWeight.normal,
-                        color: isFastest ? AppColors.primaryContainer : AppColors.onSurface,
+                        fontWeight: isFastest
+                            ? FontWeight.bold
+                            : FontWeight.normal,
+                        color: isFastest
+                            ? AppColors.primaryContainer
+                            : AppColors.onSurface,
                       ),
                       textAlign: TextAlign.right,
                     ),
@@ -444,7 +500,7 @@ class WorkoutPaceZonesCard extends StatelessWidget {
 
     // Total distance
     double totalDist = workout.distance ?? 0.0;
-    
+
     // We calculate durations for each split
     for (int i = 0; i < splits.length; i++) {
       final pace = splits[i]; // seconds per km
@@ -454,7 +510,7 @@ class WorkoutPaceZonesCard extends StatelessWidget {
         double lastDist = totalDist - completedDist;
         dist = lastDist > 0.05 ? lastDist : 1.0;
       }
-      
+
       final duration = pace * dist; // seconds spent in this split
 
       // Classify pace (seconds per km)
@@ -485,7 +541,13 @@ class WorkoutPaceZonesCard extends StatelessWidget {
       return '$minutes:${seconds.toString().padLeft(2, '0')}';
     }
 
-    Widget buildZoneRow(String title, String paceRange, double time, double percent, Color color) {
+    Widget buildZoneRow(
+      String title,
+      String paceRange,
+      double time,
+      double percent,
+      Color color,
+    ) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Column(
@@ -496,18 +558,29 @@ class WorkoutPaceZonesCard extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(color: AppColors.primary, fontSize: 13, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    color: AppColors.primary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 Text(
                   '${formatDuration(time)} (${(percent * 100).toStringAsFixed(0)}%)',
-                  style: const TextStyle(color: AppColors.onSurfaceVariant, fontSize: 12, fontFamily: 'JetBrains Mono'),
+                  style: const TextStyle(
+                    color: AppColors.onSurfaceVariant,
+                    fontSize: 12,
+                    fontFamily: 'JetBrains Mono',
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 2),
             Text(
               paceRange,
-              style: TextStyle(color: AppColors.onSurfaceVariant.withValues(alpha: 0.7), fontSize: 10),
+              style: TextStyle(
+                color: AppColors.onSurfaceVariant.withValues(alpha: 0.7),
+                fontSize: 10,
+              ),
             ),
             const SizedBox(height: 6),
             ClipRRect(
@@ -515,7 +588,9 @@ class WorkoutPaceZonesCard extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: percent,
                 minHeight: 6,
-                backgroundColor: AppColors.outlineVariant.withValues(alpha: 0.15),
+                backgroundColor: AppColors.outlineVariant.withValues(
+                  alpha: 0.15,
+                ),
                 color: color,
               ),
             ),
@@ -530,7 +605,9 @@ class WorkoutPaceZonesCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surfaceContainer,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.outlineVariant.withValues(alpha: 0.15)),
+        border: Border.all(
+          color: AppColors.outlineVariant.withValues(alpha: 0.15),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -545,11 +622,41 @@ class WorkoutPaceZonesCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-          buildZoneRow('Z5 Anaeróbica (Máximo)', '< 3:45 /km', timeZ5, timeZ5 / totalZoneTime, Colors.redAccent),
-          buildZoneRow('Z4 Limiar (Difícil)', '3:45 - 4:30 /km', timeZ4, timeZ4 / totalZoneTime, Colors.orangeAccent),
-          buildZoneRow('Z3 Ritmo (Moderado)', '4:30 - 5:30 /km', timeZ3, timeZ3 / totalZoneTime, AppColors.primaryContainer),
-          buildZoneRow('Z2 Aeróbica (Leve)', '5:30 - 6:30 /km', timeZ2, timeZ2 / totalZoneTime, Colors.greenAccent),
-          buildZoneRow('Z1 Recuperação (Muito Leve)', '> 6:30 /km', timeZ1, timeZ1 / totalZoneTime, Colors.blueAccent),
+          buildZoneRow(
+            'Z5 Anaeróbica (Máximo)',
+            '< 3:45 /km',
+            timeZ5,
+            timeZ5 / totalZoneTime,
+            Colors.redAccent,
+          ),
+          buildZoneRow(
+            'Z4 Limiar (Difícil)',
+            '3:45 - 4:30 /km',
+            timeZ4,
+            timeZ4 / totalZoneTime,
+            Colors.orangeAccent,
+          ),
+          buildZoneRow(
+            'Z3 Ritmo (Moderado)',
+            '4:30 - 5:30 /km',
+            timeZ3,
+            timeZ3 / totalZoneTime,
+            AppColors.primaryContainer,
+          ),
+          buildZoneRow(
+            'Z2 Aeróbica (Leve)',
+            '5:30 - 6:30 /km',
+            timeZ2,
+            timeZ2 / totalZoneTime,
+            Colors.greenAccent,
+          ),
+          buildZoneRow(
+            'Z1 Recuperação (Muito Leve)',
+            '> 6:30 /km',
+            timeZ1,
+            timeZ1 / totalZoneTime,
+            Colors.blueAccent,
+          ),
         ],
       ),
     );

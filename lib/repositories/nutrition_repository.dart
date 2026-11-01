@@ -15,8 +15,10 @@ class NutritionRepository {
   final Set<String> _hiddenDefaultRecipeIds = {};
   final List<PlannedMeal> _plannedMeals = [];
   final Map<String, Set<String>> _checkedShoppingItems = {};
+  final Map<String, double> _ingredientPrices = {};
   final Map<String, int> _waterByDay = {};
   final List<BodyMeasurement> _measurements = [];
+  final List<IngredientItem> _customIngredients = [];
   NutritionProfile? _profile;
 
   /// Bundled recipes are available immediately, even when offline. Only user
@@ -38,6 +40,40 @@ class NutritionRepository {
     return List.unmodifiable(sorted);
   }
 
+  List<IngredientItem> get allIngredients {
+    final map = <String, IngredientItem>{};
+    for (final staple in standardIngredientStaples) {
+      map[staple.name.trim().toLowerCase()] = staple;
+    }
+    for (final recipe in recipes) {
+      for (final ing in recipe.ingredients) {
+        final key = ing.name.trim().toLowerCase();
+        if (!map.containsKey(key)) {
+          map[key] = IngredientItem(
+            name: ing.name.trim(),
+            category: detectCategory(ing.name),
+            defaultUnit: ing.unit,
+            defaultQuantity: ing.quantity,
+          );
+        }
+      }
+    }
+    for (final custom in _customIngredients) {
+      map[custom.name.trim().toLowerCase()] = custom;
+    }
+    final list = map.values.toList()
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    return List.unmodifiable(list);
+  }
+
+  IngredientItem? findIngredient(String name) {
+    final clean = name.trim().toLowerCase();
+    for (final item in allIngredients) {
+      if (item.name.trim().toLowerCase() == clean) return item;
+    }
+    return null;
+  }
+
   List<PlannedMeal> get plannedMeals => List.unmodifiable(_plannedMeals);
   NutritionProfile? get profile => _profile;
   List<BodyMeasurement> get measurements => List.unmodifiable(_measurements);
@@ -53,6 +89,7 @@ class NutritionRepository {
     _checkedShoppingItems.clear();
     _waterByDay.clear();
     _measurements.clear();
+    _customIngredients.clear();
     _profile = null;
     if (value is! Map) return;
 
@@ -153,6 +190,29 @@ class NutritionRepository {
         }
       }
     }
+    _ingredientPrices.clear();
+    final savedPrices = value['ingredientPrices'];
+    if (savedPrices is Map) {
+      for (final entry in savedPrices.entries) {
+        if (entry.key is String &&
+            entry.value is num &&
+            (entry.value as num) >= 0) {
+          _ingredientPrices[entry.key as String] = (entry.value as num)
+              .toDouble();
+        }
+      }
+    }
+    final rawCustomIngredients = value['customIngredients'];
+    if (rawCustomIngredients is List) {
+      for (final item in rawCustomIngredients.whereType<Map>()) {
+        final ingredient = IngredientItem.fromJson(
+          Map<String, dynamic>.from(item),
+        );
+        if (ingredient.name.trim().isNotEmpty) {
+          _customIngredients.add(ingredient);
+        }
+      }
+    }
     _pruneShoppingChecks();
   }
 
@@ -193,11 +253,16 @@ class NutritionRepository {
     final decoded = BodyMeasurement.fromJson(measurement.toJson());
     if (decoded == null ||
         [
+          measurement.abdomenCm,
           measurement.waistCm,
           measurement.armCm,
+          measurement.forearmCm,
           measurement.thighCm,
+          measurement.calfCm,
           measurement.chestCm,
           measurement.hipCm,
+          measurement.shoulderCm,
+          measurement.neckCm,
         ].any(
           (value) =>
               value != null && (!value.isFinite || value <= 0 || value > 300),
@@ -495,6 +560,231 @@ class NutritionRepository {
       'checkedShoppingItems': _checkedShoppingItems.map(
         (week, items) => MapEntry(week, items.toList()..sort()),
       ),
+      'ingredientPrices': _ingredientPrices,
+      'customIngredients': _customIngredients
+          .map((item) => item.toJson())
+          .toList(),
     });
+  }
+
+  static String detectCategory(String name) {
+    final lower = name.toLowerCase();
+    if (lower.contains('frango') ||
+        lower.contains('carne') ||
+        lower.contains('ovo') ||
+        lower.contains('peixe') ||
+        lower.contains('whey') ||
+        lower.contains('atum') ||
+        lower.contains('proteín') ||
+        lower.contains('protein')) {
+      return 'Frango e proteínas';
+    }
+    if (lower.contains('arroz') ||
+        lower.contains('feijão') ||
+        lower.contains('macarrão') ||
+        lower.contains('aveia') ||
+        lower.contains('farinha') ||
+        lower.contains('pão') ||
+        lower.contains('cereal')) {
+      return 'Grãos e massas';
+    }
+    if ([
+      'abóbora',
+      'abobrinha',
+      'alho',
+      'banana',
+      'batata',
+      'cenoura',
+      'cebola',
+      'legume',
+      'limão',
+      'mandioca',
+      'repolho',
+      'salada',
+      'tomate',
+      'verdura',
+      'fruta',
+      'brócolis',
+      'maçã',
+      'alface',
+    ].any(lower.contains)) {
+      return 'Hortifruti';
+    }
+    return 'Outros itens';
+  }
+
+  Future<void> saveCustomIngredient(IngredientItem item) async {
+    if (item.name.trim().isEmpty) {
+      throw ArgumentError('Nome do ingrediente é obrigatório');
+    }
+    _customIngredients.removeWhere(
+      (c) => c.name.trim().toLowerCase() == item.name.trim().toLowerCase(),
+    );
+    _customIngredients.add(item);
+    await _save();
+  }
+
+  Future<void> deleteCustomIngredient(String name) async {
+    _customIngredients.removeWhere(
+      (c) => c.name.trim().toLowerCase() == name.trim().toLowerCase(),
+    );
+    await _save();
+  }
+
+  MealRecipe recipeForIngredient(IngredientItem item, {double? quantity}) {
+    final qty = quantity ?? item.defaultQuantity;
+    final slug = item.name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '-');
+    final id = 'ing-$slug';
+    final factor = (item.defaultQuantity > 0)
+        ? (qty / item.defaultQuantity)
+        : 1.0;
+    return MealRecipe(
+      id: id,
+      name: item.name,
+      servings: 1,
+      preparationMinutes: 5,
+      calories: item.calories != null ? item.calories! * factor : null,
+      proteinGrams: item.proteinGrams != null
+          ? item.proteinGrams! * factor
+          : null,
+      carbsGrams: item.carbsGrams != null ? item.carbsGrams! * factor : null,
+      fatGrams: item.fatGrams != null ? item.fatGrams! * factor : null,
+      ingredients: [
+        RecipeIngredient(
+          name: item.name,
+          quantity: qty,
+          unit: item.defaultUnit,
+        ),
+      ],
+    );
+  }
+
+  ({double calories, double protein, double carbs, double fat})
+  dayNutritionTotals(DateTime day) {
+    var cals = 0.0;
+    var prot = 0.0;
+    var carbs = 0.0;
+    var fat = 0.0;
+    for (final slot in MealSlot.values) {
+      final meal = mealFor(day, slot);
+      if (meal != null) {
+        final recipe = recipeById(meal.recipeId);
+        if (recipe != null) {
+          final portions = meal.portions;
+          cals += (recipe.calories ?? 0) * portions;
+          prot += (recipe.proteinGrams ?? 0) * portions;
+          carbs += (recipe.carbsGrams ?? 0) * portions;
+          fat += (recipe.fatGrams ?? 0) * portions;
+        }
+      }
+    }
+    return (calories: cals, protein: prot, carbs: carbs, fat: fat);
+  }
+
+  static double defaultUnitPrice(String name, String unit) {
+    final clean = name.trim().toLowerCase();
+    if (unit == 'g') {
+      if (clean.contains('filé de peito') || clean.contains('file de peito')) {
+        return 0.024; // R$ 24,00/kg
+      }
+      if (clean.contains('frango')) return 0.020; // R$ 20,00/kg
+      if (clean.contains('carne') ||
+          clean.contains('patinho') ||
+          clean.contains('alcatra')) {
+        return 0.040; // R$ 40,00/kg
+      }
+      if (clean.contains('peixe') ||
+          clean.contains('tilápia') ||
+          clean.contains('tilapia')) {
+        return 0.036; // R$ 36,00/kg
+      }
+      if (clean.contains('arroz')) return 0.006; // R$ 6,00/kg
+      if (clean.contains('feijão') || clean.contains('feijao')) {
+        return 0.0085; // R$ 8,50/kg
+      }
+      if (clean.contains('macarrão') || clean.contains('macarrao')) {
+        return 0.0075; // R$ 7,50/kg
+      }
+      if (clean.contains('batata') ||
+          clean.contains('mandioca') ||
+          clean.contains('aipim')) {
+        return 0.006; // R$ 6,00/kg
+      }
+      if (clean.contains('banana') ||
+          clean.contains('maçã') ||
+          clean.contains('maca') ||
+          clean.contains('fruta')) {
+        return 0.007; // R$ 7,00/kg
+      }
+      if (clean.contains('cenoura') ||
+          clean.contains('cebola') ||
+          clean.contains('tomate') ||
+          clean.contains('legume')) {
+        return 0.007; // R$ 7,00/kg
+      }
+      if (clean.contains('aveia')) return 0.012; // R$ 12,00/kg
+      if (clean.contains('pão') || clean.contains('pao')) {
+        return 0.014; // R$ 14,00/kg
+      }
+      if (clean.contains('queijo')) return 0.050; // R$ 50,00/kg
+      return 0.015; // padrão R$ 15,00/kg
+    }
+    if (unit == 'ml') {
+      if (clean.contains('azeite')) return 0.080; // R$ 40,00 / 500ml
+      if (clean.contains('óleo') || clean.contains('oleo')) {
+        return 0.010; // R$ 9,00 / 900ml
+      }
+      if (clean.contains('leite')) return 0.0055; // R$ 5,50 / L
+      return 0.010;
+    }
+    if (unit == 'un') {
+      if (clean.contains('ovo')) return 0.85; // ~R$ 0,85 cada
+      if (clean.contains('iogurte')) return 3.50;
+      return 1.50;
+    }
+    return 1.0;
+  }
+
+  double ingredientUnitPrice(ShoppingIngredient item) {
+    final key = shoppingItemKey(item);
+    return _ingredientPrices[key] ?? defaultUnitPrice(item.name, item.unit);
+  }
+
+  double shoppingItemCost(ShoppingIngredient item) {
+    return item.quantity * ingredientUnitPrice(item);
+  }
+
+  Future<void> setIngredientUnitPrice(
+    ShoppingIngredient item,
+    double unitPrice,
+  ) async {
+    final key = shoppingItemKey(item);
+    if (unitPrice <= 0) {
+      _ingredientPrices.remove(key);
+    } else {
+      _ingredientPrices[key] = unitPrice;
+    }
+    await _save();
+  }
+
+  double totalShoppingCost(DateTime weekStart) {
+    final list = shoppingList(weekStart);
+    var total = 0.0;
+    for (final item in list) {
+      total += shoppingItemCost(item);
+    }
+    return total;
+  }
+
+  double checkedShoppingCost(DateTime weekStart) {
+    final list = shoppingList(weekStart);
+    final checked = checkedShoppingKeys(weekStart);
+    var total = 0.0;
+    for (final item in list) {
+      if (checked.contains(shoppingItemKey(item))) {
+        total += shoppingItemCost(item);
+      }
+    }
+    return total;
   }
 }

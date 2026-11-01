@@ -1,4 +1,11 @@
+import 'dart:io';
+import 'package:appwrite/appwrite.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import '../../../services/appwrite_service.dart';
+import '../../../services/auth_service.dart';
 import '../../../theme/app_theme.dart';
 import '../../../repositories/gym_repository.dart';
 import '../../../models/gym_workout.dart';
@@ -7,7 +14,12 @@ import 'exercise_media.dart';
 
 class ExerciseLibraryView extends StatefulWidget {
   final bool selectMode;
-  const ExerciseLibraryView({super.key, this.selectMode = false});
+  final List<GymExercise>? initialSelected;
+  const ExerciseLibraryView({
+    super.key,
+    this.selectMode = false,
+    this.initialSelected,
+  });
 
   @override
   State<ExerciseLibraryView> createState() => _ExerciseLibraryViewState();
@@ -15,6 +27,7 @@ class ExerciseLibraryView extends StatefulWidget {
 
 class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
   final TextEditingController _searchController = TextEditingController();
+  final List<GymExercise> _selectedExercises = [];
   final List<String> _muscleGroups = [
     'Todos',
     'Peito',
@@ -31,13 +44,105 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
   @override
   void initState() {
     super.initState();
+    if (widget.initialSelected != null) {
+      _selectedExercises.addAll(widget.initialSelected!);
+    }
     _searchController.addListener(() => setState(() {}));
+  }
+
+  void _toggleExerciseSelection(GymExercise exercise) {
+    final index = _selectedExercises.indexWhere((e) => e.id == exercise.id);
+    setState(() {
+      if (index >= 0) {
+        _selectedExercises.removeAt(index);
+      } else {
+        _selectedExercises.add(exercise);
+      }
+    });
   }
 
   @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
+  }
+
+  Future<String?> _pickAndUploadExerciseImage(BuildContext context) async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: AppColors.surfaceContainerHigh,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.camera_alt_outlined,
+                  color: AppColors.primaryContainer),
+              title: const Text('Tirar foto',
+                  style: TextStyle(color: AppColors.primary)),
+              onTap: () => Navigator.pop(ctx, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined,
+                  color: AppColors.primaryContainer),
+              title: const Text('Escolher da galeria',
+                  style: TextStyle(color: AppColors.primary)),
+              onTap: () => Navigator.pop(ctx, ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null) return null;
+
+    try {
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(
+        source: source,
+        maxWidth: 1200,
+        maxHeight: 1200,
+        imageQuality: 85,
+      );
+      if (picked == null) return null;
+
+      final appDir = await getApplicationDocumentsDirectory();
+      final ext = p.extension(picked.path).isEmpty ? '.jpg' : p.extension(picked.path);
+      final filename = 'ex_${DateTime.now().millisecondsSinceEpoch}$ext';
+      final savedFile = File('${appDir.path}/$filename');
+      await File(picked.path).copy(savedFile.path);
+
+      final auth = AuthService();
+      if (auth.isAuthenticated && !auth.isOfflineSession) {
+        try {
+          final storage = Storage(AppwriteService.client);
+          final fileId = 'ex_${DateTime.now().millisecondsSinceEpoch}';
+          final res = await storage.createFile(
+            bucketId: 'exercise_media',
+            fileId: fileId,
+            file: InputFile.fromPath(path: savedFile.path, filename: filename),
+          );
+          final fileUrl =
+              '${AppwriteService.endpoint}/storage/buckets/exercise_media/files/${res.$id}/view?project=${AppwriteService.projectId}';
+          return fileUrl;
+        } catch (e) {
+          debugPrint('Upload exercise media error: $e');
+        }
+      }
+      return savedFile.path;
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Erro ao escolher imagem: $e'),
+            backgroundColor: Colors.orangeAccent,
+          ),
+        );
+      }
+      return null;
+    }
   }
 
   void _showAddExerciseDialog() {
@@ -47,6 +152,7 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
     String group = 'Peito';
     String equipment = 'Nenhum';
     String difficulty = 'Iniciante';
+    String? imageUrl;
 
     final equipmentOptions = [
       'Nenhum',
@@ -118,6 +224,81 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                   ],
                 ),
                 const SizedBox(height: 16),
+                InkWell(
+                  onTap: () async {
+                    final picked = await _pickAndUploadExerciseImage(context);
+                    if (picked != null) {
+                      setDialogState(() => imageUrl = picked);
+                    }
+                  },
+                  borderRadius: BorderRadius.circular(14),
+                  child: Container(
+                    height: 64,
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceContainer,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: AppColors.outlineVariant.withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: imageUrl != null
+                        ? Row(
+                            children: [
+                              ClipRRect(
+                                borderRadius: const BorderRadius.horizontal(
+                                  left: Radius.circular(14),
+                                ),
+                                child: SizedBox(
+                                  width: 64,
+                                  height: 64,
+                                  child: imageUrl!.startsWith('http')
+                                      ? Image.network(imageUrl!,
+                                          fit: BoxFit.cover)
+                                      : imageUrl!.startsWith('assets/')
+                                          ? Image.asset(imageUrl!,
+                                              fit: BoxFit.cover)
+                                          : Image.file(File(imageUrl!),
+                                              fit: BoxFit.cover),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              const Expanded(
+                                child: Text(
+                                  'Imagem anexada',
+                                  style: TextStyle(
+                                    color: AppColors.primary,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.delete_outline,
+                                    color: Colors.redAccent, size: 20),
+                                onPressed: () =>
+                                    setDialogState(() => imageUrl = null),
+                              ),
+                            ],
+                          )
+                        : const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.add_photo_alternate_outlined,
+                                  color: AppColors.primaryContainer, size: 20),
+                              SizedBox(width: 8),
+                              Text(
+                                'Adicionar foto do exercício',
+                                style: TextStyle(
+                                  color: AppColors.primaryContainer,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
+                          ),
+                  ),
+                ),
+                const SizedBox(height: 14),
                 TextField(
                   controller: nameController,
                   textCapitalization: TextCapitalization.sentences,
@@ -433,6 +614,7 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                               equipment: equipment,
                               difficulty: difficulty,
                               description: descriptionController.text.trim(),
+                              imageUrl: imageUrl,
                               isCustom: true,
                             );
                             await GymRepository().addCustomExercise(
@@ -477,6 +659,7 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
     String group = exercise.muscleGroup;
     String equipment = exercise.equipment;
     String difficulty = exercise.difficulty;
+    String? imageUrl = exercise.imageUrl;
 
     final equipmentOptions = [
       'Nenhum',
@@ -548,6 +731,81 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                   ],
                 ),
                 const SizedBox(height: 16),
+                InkWell(
+                  onTap: () async {
+                    final picked = await _pickAndUploadExerciseImage(context);
+                    if (picked != null) {
+                      setDialogState(() => imageUrl = picked);
+                    }
+                  },
+                  borderRadius: BorderRadius.circular(14),
+                  child: Container(
+                    height: 64,
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceContainer,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: AppColors.outlineVariant.withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: imageUrl != null
+                        ? Row(
+                            children: [
+                              ClipRRect(
+                                borderRadius: const BorderRadius.horizontal(
+                                  left: Radius.circular(14),
+                                ),
+                                child: SizedBox(
+                                  width: 64,
+                                  height: 64,
+                                  child: imageUrl!.startsWith('http')
+                                      ? Image.network(imageUrl!,
+                                          fit: BoxFit.cover)
+                                      : imageUrl!.startsWith('assets/')
+                                          ? Image.asset(imageUrl!,
+                                              fit: BoxFit.cover)
+                                          : Image.file(File(imageUrl!),
+                                              fit: BoxFit.cover),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              const Expanded(
+                                child: Text(
+                                  'Imagem anexada',
+                                  style: TextStyle(
+                                    color: AppColors.primary,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.delete_outline,
+                                    color: Colors.redAccent, size: 20),
+                                onPressed: () =>
+                                    setDialogState(() => imageUrl = null),
+                              ),
+                            ],
+                          )
+                        : const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.add_photo_alternate_outlined,
+                                  color: AppColors.primaryContainer, size: 20),
+                              SizedBox(width: 8),
+                              Text(
+                                'Alterar foto do exercício',
+                                style: TextStyle(
+                                  color: AppColors.primaryContainer,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
+                          ),
+                  ),
+                ),
+                const SizedBox(height: 14),
                 TextField(
                   controller: nameController,
                   textCapitalization: TextCapitalization.sentences,
@@ -863,6 +1121,7 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                               equipment: equipment,
                               difficulty: difficulty,
                               description: descriptionController.text.trim(),
+                              imageUrl: imageUrl,
                               isCustom: true,
                             );
                             await GymRepository().updateCustomExercise(updated);
@@ -1188,15 +1447,27 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                           ),
                         ),
                         ...groupExercises.map((exercise) {
+                          final selectIndex = _selectedExercises.indexWhere(
+                            (e) => e.id == exercise.id,
+                          );
+                          final isSelected = selectIndex >= 0;
+
                           return Card(
                             margin: const EdgeInsets.symmetric(vertical: 4),
-                            color: AppColors.surfaceContainer,
+                            color: isSelected
+                                ? AppColors.primaryContainer.withValues(
+                                    alpha: 0.12,
+                                  )
+                                : AppColors.surfaceContainer,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12),
                               side: BorderSide(
-                                color: AppColors.outlineVariant.withValues(
-                                  alpha: 0.15,
-                                ),
+                                color: isSelected
+                                    ? AppColors.primaryContainer
+                                    : AppColors.outlineVariant.withValues(
+                                        alpha: 0.15,
+                                      ),
+                                width: isSelected ? 1.8 : 1,
                               ),
                             ),
                             child: ListTile(
@@ -1206,7 +1477,7 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                               ),
                               onTap: () async {
                                 if (widget.selectMode) {
-                                  Navigator.of(context).pop(exercise);
+                                  _toggleExerciseSelection(exercise);
                                 } else {
                                   final result = await showExerciseDetailSheet(
                                     context,
@@ -1257,16 +1528,67 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                                             color: AppColors.primaryContainer,
                                             size: 20,
                                           ),
+                                          tooltip: 'Detalhes do exercício',
                                           onPressed: () =>
                                               showExerciseDetailSheet(
                                                 context,
                                                 exercise,
                                               ),
                                         ),
-                                        const Icon(
-                                          Icons.check_circle_outline,
-                                          color: AppColors.outlineVariant,
-                                          size: 20,
+                                        const SizedBox(width: 2),
+                                        AnimatedContainer(
+                                          duration: const Duration(
+                                            milliseconds: 200,
+                                          ),
+                                          width: 30,
+                                          height: 30,
+                                          decoration: BoxDecoration(
+                                            color: isSelected
+                                                ? AppColors.primaryContainer
+                                                : AppColors.surfaceContainerLow,
+                                            shape: BoxShape.circle,
+                                            border: Border.all(
+                                              color: isSelected
+                                                  ? AppColors.primaryContainer
+                                                  : AppColors.outlineVariant
+                                                        .withValues(alpha: 0.6),
+                                              width: isSelected ? 2 : 1.5,
+                                            ),
+                                            boxShadow: isSelected
+                                                ? [
+                                                    BoxShadow(
+                                                      color: AppColors
+                                                          .primaryContainer
+                                                          .withValues(
+                                                            alpha: 0.4,
+                                                          ),
+                                                      blurRadius: 6,
+                                                      offset: const Offset(
+                                                        0,
+                                                        2,
+                                                      ),
+                                                    ),
+                                                  ]
+                                                : null,
+                                          ),
+                                          alignment: Alignment.center,
+                                          child: isSelected
+                                              ? Text(
+                                                  '${selectIndex + 1}',
+                                                  style: const TextStyle(
+                                                    color: AppColors
+                                                        .onPrimaryFixed,
+                                                    fontWeight: FontWeight.bold,
+                                                    fontSize: 14,
+                                                    fontFamily: 'Anybody',
+                                                  ),
+                                                )
+                                              : const Icon(
+                                                  Icons.add,
+                                                  color: AppColors
+                                                      .onSurfaceVariant,
+                                                  size: 18,
+                                                ),
                                         ),
                                       ],
                                     )
@@ -1283,6 +1605,215 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                   },
                 ),
         ),
+        if (widget.selectMode)
+          Container(
+            padding: EdgeInsets.only(
+              left: 16,
+              right: 16,
+              top: 12,
+              bottom: MediaQuery.of(context).padding.bottom + 12,
+            ),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceContainerHigh,
+              border: Border(
+                top: BorderSide(
+                  color: AppColors.outlineVariant.withValues(alpha: 0.2),
+                ),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.35),
+                  offset: const Offset(0, -4),
+                  blurRadius: 16,
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (_selectedExercises.isNotEmpty) ...[
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.primaryContainer,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              '${_selectedExercises.length}',
+                              style: const TextStyle(
+                                color: AppColors.onPrimaryFixed,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                                fontFamily: 'Anybody',
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          const Text(
+                            'ORDEM DE SELEÇÃO',
+                            style: TextStyle(
+                              color: AppColors.primary,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 0.8,
+                              fontFamily: 'Anybody',
+                            ),
+                          ),
+                        ],
+                      ),
+                      GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            _selectedExercises.clear();
+                          });
+                        },
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 2,
+                          ),
+                          child: Text(
+                            'Limpar',
+                            style: TextStyle(
+                              color: Colors.redAccent,
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 38,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _selectedExercises.length,
+                      separatorBuilder: (context, index) =>
+                          const SizedBox(width: 6),
+                      itemBuilder: (context, index) {
+                        final ex = _selectedExercises[index];
+                        return Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.surfaceContainer,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: AppColors.primaryContainer.withValues(
+                                alpha: 0.5,
+                              ),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 20,
+                                height: 20,
+                                alignment: Alignment.center,
+                                decoration: const BoxDecoration(
+                                  color: AppColors.primaryContainer,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Text(
+                                  '${index + 1}',
+                                  style: const TextStyle(
+                                    color: AppColors.onPrimaryFixed,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    fontFamily: 'Anybody',
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 160,
+                                ),
+                                child: Text(
+                                  ex.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: AppColors.primary,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              GestureDetector(
+                                onTap: () => _toggleExerciseSelection(ex),
+                                child: const Icon(
+                                  Icons.close,
+                                  size: 14,
+                                  color: AppColors.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                ElevatedButton(
+                  onPressed: _selectedExercises.isNotEmpty
+                      ? () => Navigator.of(context).pop(_selectedExercises)
+                      : null,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primaryContainer,
+                    foregroundColor: AppColors.onPrimaryFixed,
+                    disabledBackgroundColor: AppColors.surfaceContainer,
+                    disabledForegroundColor: AppColors.onSurfaceVariant
+                        .withValues(alpha: 0.4),
+                    minimumSize: const Size(double.infinity, 50),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    elevation: 2,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        _selectedExercises.isEmpty
+                            ? Icons.touch_app_outlined
+                            : Icons.check_circle_rounded,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        _selectedExercises.isEmpty
+                            ? 'TOQUE NOS EXERCÍCIOS PARA SELECIONAR'
+                            : 'CONFIRMAR (${_selectedExercises.length}) EXERCÍCIO${_selectedExercises.length > 1 ? 'S' : ''}',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                          letterSpacing: 0.5,
+                          fontFamily: 'Anybody',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
       ],
     );
   }

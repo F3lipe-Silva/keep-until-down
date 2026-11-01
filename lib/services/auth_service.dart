@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:appwrite/appwrite.dart';
 import 'package:flutter/foundation.dart';
 
+import 'app_data_service.dart';
 import 'appwrite_service.dart';
 import 'auth_error.dart';
+import 'cloud_sync_service.dart';
 import 'local_storage_service.dart';
 
 class AppUser {
@@ -65,8 +67,14 @@ class AuthService extends ChangeNotifier {
         name: remoteUser.name,
       );
       _offlineSession = false;
+      final prevScope = local.activeScope;
       await local.setCachedUser(_user!.toJson());
-      await local.switchToUser(_user!.id, mergeDirtyGuest: true);
+      await local.switchToUser(
+        _user!.id,
+        previousScope: prevScope,
+        mergeDirtyGuest: true,
+        mergeLocalData: true,
+      );
     } on AppwriteException catch (error) {
       if (error.code == 401) {
         _user = null;
@@ -98,8 +106,14 @@ class AuthService extends ChangeNotifier {
         name: remoteUser.name,
       );
       _offlineSession = false;
+      final prevScope = local.activeScope;
       await local.setCachedUser(_user!.toJson());
-      await local.switchToUser(_user!.id, mergeDirtyGuest: true);
+      await local.switchToUser(
+        _user!.id,
+        previousScope: prevScope,
+        mergeDirtyGuest: true,
+        mergeLocalData: true,
+      );
       notifyListeners();
       return true;
     } on AppwriteException catch (error) {
@@ -150,11 +164,19 @@ class AuthService extends ChangeNotifier {
     );
 
     final local = LocalStorageService();
+    final prevScope = local.activeScope;
     await local.setCachedUser(user.toJson());
-    await local.switchToUser(user.id, mergeDirtyGuest: true);
+    await local.switchToUser(
+      user.id,
+      previousScope: prevScope,
+      mergeDirtyGuest: true,
+      mergeLocalData: true,
+    );
     _user = user;
     _offlineSession = false;
     notifyListeners();
+    await AppDataService.reloadAll();
+    unawaited(CloudSyncService().syncNow().catchError((Object _) {}));
     return user;
   }
 
@@ -182,12 +204,18 @@ class AuthService extends ChangeNotifier {
   }
 
   Future<void> logout() async {
-    await _account.deleteSession(sessionId: 'current');
+    try {
+      await _account.deleteSession(sessionId: 'current');
+    } catch (_) {
+      // Offline or an expired session must still let the user return to guest
+      // mode locally. The server session will expire on its own.
+    }
     _user = null;
     _offlineSession = false;
     final local = LocalStorageService();
     await local.clearCachedUser();
     await local.switchToGuest();
     notifyListeners();
+    await AppDataService.reloadAll();
   }
 }

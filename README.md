@@ -1,4 +1,4 @@
-# Keep Until Down
+# Stride Pro
 
 Aplicativo Flutter para acompanhar treinos de academia, corrida e cardio, rotina semanal, alimentação, histórico e perfil.
 

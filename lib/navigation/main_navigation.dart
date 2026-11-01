@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import '../screens/dashboard/dashboard_screen.dart';
 import '../screens/planos_de_treino/planos_de_treino_screen.dart';
 import '../screens/academia/academia_screen.dart';
-import '../screens/perfil/perfil_screen.dart';
 import '../screens/nutrition/nutrition_screen.dart';
 import '../screens/rotina/weekly_routine_screen.dart';
 import '../theme/app_theme.dart';
@@ -19,6 +18,21 @@ class MainNavigationState extends State<MainNavigation> {
   int _currentIndex = 0;
   final Set<int> _visitedIndexes = {0};
   final Map<int, int> _tabRevisions = {0: LocalStorageService().revision};
+  late final GlobalKey<WeeklyRoutineScreenState> _routineKey;
+  late final List<Widget> _screens;
+
+  @override
+  void initState() {
+    super.initState();
+    _routineKey = GlobalKey();
+    _screens = [
+      const DashboardScreen(),
+      WeeklyRoutineScreen(key: _routineKey), // Weekly Routine/Calendar
+      const PlanosDeTreinoScreen(), // Cardio: Quick Activity, Plans, Challenges
+      const AcademiaScreen(), // Gym: Workout Sheets, Library, Sessions
+      const NutritionScreen(), // Offline meal planner, recipes and shopping list
+    ];
+  }
 
   void setIndex(int index) {
     if (index < 0 || index >= _screens.length || index == _currentIndex) return;
@@ -27,16 +41,14 @@ class MainNavigationState extends State<MainNavigation> {
       _visitedIndexes.add(index);
       _tabRevisions[index] = LocalStorageService().revision;
     });
+    if (index == 1) {
+      // The Rotina tab should land on today's card every time it is opened,
+      // without an animated scroll.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _routineKey.currentState?.focusToday();
+      });
+    }
   }
-
-  final List<Widget> _screens = [
-    const DashboardScreen(),
-    const WeeklyRoutineScreen(), // Weekly Routine/Calendar
-    const PlanosDeTreinoScreen(), // Cardio: Quick Activity, Plans, Challenges
-    const AcademiaScreen(), // Gym: Workout Sheets, Library, Sessions
-    const NutritionScreen(), // Offline meal planner, recipes and shopping list
-    const PerfilScreen(), // Profile: History, Stats, Personal Records
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -77,9 +89,8 @@ class MainNavigationState extends State<MainNavigation> {
           ),
           NavigationDestination(
             icon: Icon(Icons.restaurant_menu_outlined),
-            label: 'Cardápio',
+            label: 'Nutrição',
           ),
-          NavigationDestination(icon: Icon(Icons.person), label: 'Perfil'),
         ],
       ),
     );

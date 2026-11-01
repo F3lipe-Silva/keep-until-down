@@ -67,7 +67,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(theme: AppTheme.darkTheme, home: const NutritionScreen()),
     );
-    await tester.tap(find.text('Cardápio').first);
+    await tester.tap(find.text('Planejar'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Dia'));
     await tester.pumpAndSettle();

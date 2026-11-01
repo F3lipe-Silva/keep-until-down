@@ -12,6 +12,8 @@ import 'repositories/nutrition_repository.dart';
 import 'services/workout_background_service.dart';
 import 'services/notification_service.dart';
 import 'services/local_storage_service.dart';
+import 'services/auth_service.dart';
+import 'services/cloud_sync_service.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -20,6 +22,9 @@ void main() {
 
 Future<void> _initializeApp() async {
   await LocalStorageService().initialize();
+  // Restore a cached session before loading repositories so the correct local
+  // scope (guest or user:<id>) is active from the first frame.
+  await _safeInitialize('conta', AuthService().initialize);
 
   await Future.wait([
     _safeInitialize('notificações', NotificationService.initialize),
@@ -36,6 +41,16 @@ Future<void> _initializeApp() async {
     ),
     _safeInitialize('alimentação', NutritionRepository().load),
   ]);
+
+  // Local storage stays the source of truth. When an account is connected,
+  // every user-facing change schedules a debounced background sync.
+  LocalStorageService().onLocalWrite = CloudSyncService().scheduleSync;
+  AuthService().addListener(() {
+    if (AuthService().isAuthenticated && !AuthService().isOfflineSession) {
+      CloudSyncService().scheduleSync();
+    }
+  });
+  CloudSyncService().scheduleSync();
 }
 
 Future<void> _safeInitialize(
@@ -57,7 +72,7 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Keep Until Down',
+      title: 'Stride Pro',
       theme: AppTheme.darkTheme,
       debugShowCheckedModeBanner: false,
       home: initialization == null
@@ -110,7 +125,7 @@ class _AppBootstrap extends StatelessWidget {
                   ),
                   SizedBox(height: 18),
                   Text(
-                    'KEEP UNTIL DOWN',
+                    'STRIDE PRO',
                     style: TextStyle(
                       color: AppColors.primary,
                       fontSize: 22,

@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keepuntildown/screens/planos_de_treino/details/data_5km.dart';
 import 'package:keepuntildown/screens/planos_de_treino/details/data_run_5km.dart';
+import 'package:keepuntildown/screens/planos_de_treino/details/data_taf_treadmill.dart';
 import 'package:keepuntildown/screens/planos_de_treino/details/plan_detail_screen.dart';
 import 'package:keepuntildown/models/training_plan.dart';
+import 'package:keepuntildown/models/workout_interval.dart';
 import 'package:keepuntildown/repositories/workout_repository.dart';
 import 'package:keepuntildown/services/local_storage_service.dart';
 import 'package:keepuntildown/services/storage_persistence.dart';
@@ -55,14 +57,67 @@ void main() {
     expect(find.text('BLOCO 2 • REPETIR 6 VEZES'), findsOneWidget);
     expect(find.text('Corrida'), findsOneWidget);
     expect(find.text('Recuperação / caminhada'), findsOneWidget);
-    expect(find.text('Velocidade 6,4 km/h • Inclinação 1,0%'), findsOneWidget);
-    expect(
-      find.text('Velocidade 5,0 km/h • Inclinação 0,5%'),
-      findsNWidgets(2),
-    );
+    expect(find.text('Velocidade 6,4 km/h'), findsOneWidget);
+    expect(find.text('Velocidade 5,0 km/h'), findsNWidgets(2));
     expect(find.text('Desaquecimento'), findsOneWidget);
     expect(find.text('Iniciar treino'), findsOneWidget);
     expect(find.text('Marcar como concluído'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('plano TAF tem 24 semanas, sessões de até 30 min e alvo de 15 km/h', () {
+    expect(planTafTreadmill.weeks.length, 24);
+
+    for (final week in planTafTreadmill.weeks) {
+      for (final session in week.workouts) {
+        final totalSeconds = session.intervals.fold<int>(
+          0,
+          (sum, interval) => sum + interval.plannedDurationSeconds,
+        );
+        expect(
+          totalSeconds,
+          lessThanOrEqualTo(30 * 60),
+          reason:
+              'Semana ${week.weekNumber} / ${session.title} passou de 30 min',
+        );
+        for (final interval in session.intervals) {
+          expect(interval.targetInclinePercent, isNull);
+        }
+      }
+    }
+
+    final finalTest = planTafTreadmill.weeks.last.workouts.last;
+    expect(finalTest.title, contains('Teste TAF'));
+    final testInterval = finalTest.intervals.firstWhere(
+      (interval) => interval.type == ActivityType.run,
+    );
+    expect(testInterval.durationSeconds, 12 * 60);
+    expect(testInterval.targetSpeedKph, 15.0);
+  });
+
+  testWidgets('plano TAF na esteira mostra intervalado sem inclinação', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.darkTheme,
+        home: PlanDetailScreen(plan: planTafTreadmill),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('SEMANA 1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dia 1 - Intervalado de velocidade'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('BLOCO 2 • REPETIR 9 VEZES'), findsOneWidget);
+    expect(find.textContaining('Inclinação'), findsNothing);
+    expect(find.text('Velocidade 10,0 km/h'), findsNWidgets(2));
     expect(tester.takeException(), isNull);
   });
 

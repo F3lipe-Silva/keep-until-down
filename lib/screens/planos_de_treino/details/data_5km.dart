@@ -5,7 +5,7 @@ import '../../../models/activity_modality.dart';
 final TrainingPlan plan5km = TrainingPlan(
   title: '5 km na Esteira',
   description:
-      'Plano progressivo de 8 semanas com 3 sessões diferentes por semana. A tela do treino informa velocidade em km/h, inclinação e o próximo ajuste da esteira.',
+      'Plano progressivo de 8 semanas com 3 sessões diferentes por semana. A tela do treino informa apenas a velocidade em km/h e o próximo ajuste da esteira.',
   weeks: [
     Week(
       weekNumber: 1,
@@ -196,7 +196,6 @@ final TrainingPlan plan5km = TrainingPlan(
           'Dia 3 - Desafio 5 km',
           distanceKm: 5.0,
           runSpeed: 7.2,
-          incline: 0.5,
         ),
       ],
     ),
@@ -222,7 +221,6 @@ WorkoutSession _intervalSession(
             type: ActivityType.run,
             durationSeconds: runSeconds,
             targetSpeedKph: runSpeed,
-            targetInclinePercent: 1.0,
             cue:
                 'Corrida controlada. Ajuste a velocidade se a técnica começar a piorar.',
           ),
@@ -230,7 +228,6 @@ WorkoutSession _intervalSession(
             type: ActivityType.walk,
             durationSeconds: recoverySeconds,
             targetSpeedKph: 5.0,
-            targetInclinePercent: 0.5,
             cue: 'Recupere a respiração sem parar completamente.',
           ),
         ],
@@ -254,7 +251,6 @@ WorkoutSession _steadySession(
         type: ActivityType.run,
         durationSeconds: runSeconds,
         targetSpeedKph: runSpeed,
-        targetInclinePercent: 1.0,
         cue:
             'Mantenha um ritmo em que você consiga sustentar a corrida até o fim.',
       ),
@@ -267,7 +263,6 @@ WorkoutSession _distanceSession(
   String title, {
   required double distanceKm,
   required double runSpeed,
-  double incline = 1.0,
 }) {
   return WorkoutSession(
     title: title,
@@ -278,7 +273,6 @@ WorkoutSession _distanceSession(
         type: ActivityType.run,
         distanceKm: distanceKm,
         targetSpeedKph: runSpeed,
-        targetInclinePercent: incline,
         cue:
             'Use o painel da esteira como referência. O app calcula uma distância estimada durante o treino.',
       ),
@@ -291,7 +285,6 @@ WorkoutInterval _warmup() => WorkoutInterval(
   type: ActivityType.walk,
   durationSeconds: 300,
   targetSpeedKph: 5.0,
-  targetInclinePercent: 0.5,
   cue: 'Aquecimento progressivo.',
 );
 
@@ -299,6 +292,5 @@ WorkoutInterval _cooldown() => WorkoutInterval(
   type: ActivityType.walk,
   durationSeconds: 300,
   targetSpeedKph: 4.5,
-  targetInclinePercent: 0.0,
   cue: 'Reduza o ritmo gradualmente.',
 );

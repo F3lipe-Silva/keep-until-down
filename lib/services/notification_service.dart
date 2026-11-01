@@ -34,8 +34,9 @@ class NotificationService {
   static Future<void> showSundayAlert() async {
     if (!_initialized ||
         kIsWeb ||
-        defaultTargetPlatform != TargetPlatform.android)
+        defaultTargetPlatform != TargetPlatform.android) {
       return;
+    }
 
     await _plugin.show(
       999,

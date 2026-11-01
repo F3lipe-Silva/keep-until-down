@@ -100,4 +100,21 @@ void main() {
     expect(storage.dirtyKeys, contains('goal'));
     expect(storage.revision, previousRevision);
   });
+
+  test('notifies only user-facing writes for cloud sync scheduling', () async {
+    final storage = LocalStorageService();
+    await storage.switchToGuest();
+    var writes = 0;
+    storage.onLocalWrite = () => writes++;
+
+    try {
+      await storage.write('goal', 20);
+      expect(writes, 1);
+
+      await storage.write('goal', 20, markDirty: false);
+      expect(writes, 1);
+    } finally {
+      storage.onLocalWrite = null;
+    }
+  });
 }

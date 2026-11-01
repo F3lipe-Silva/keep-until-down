@@ -21,8 +21,10 @@ void main() {
     expect(find.text('Home'), findsOneWidget);
     expect(find.text('Cardio'), findsOneWidget);
     expect(find.text('Academia'), findsOneWidget);
-    expect(find.text('Perfil'), findsOneWidget);
-    expect(find.text('Cardápio'), findsOneWidget);
+    expect(find.text('Nutrição'), findsOneWidget);
+    // The profile now lives in the top bar, keeping the bottom menu lean.
+    expect(find.text('Perfil'), findsNothing);
+    expect(find.byKey(const ValueKey('profile-avatar')), findsOneWidget);
   });
 
   testWidgets('cardápio opens without overflow on a narrow phone', (
@@ -36,8 +38,8 @@ void main() {
     await tester.pumpWidget(const MyApp());
     await tester.tap(find.byIcon(Icons.restaurant_menu_outlined));
     await tester.pumpAndSettle();
-    expect(find.text('Metas e biometria'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'Cardápio'));
+    expect(find.text('Metas'), findsOneWidget);
+    await tester.tap(find.text('Planejar'));
     await tester.pumpAndSettle();
     expect(find.textContaining('0 de 28 refeições planejadas'), findsOneWidget);
     expect(find.textContaining('Segunda ·'), findsOneWidget);

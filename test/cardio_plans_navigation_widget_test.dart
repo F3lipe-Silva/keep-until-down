@@ -49,12 +49,10 @@ void main() {
       expect(find.text('Editar atalhos'), findsOneWidget);
 
       // The top tabs scroll horizontally on narrow screens.
-      await tester.drag(
-        find.text('INICIAR ATIVIDADE').first,
-        const Offset(-200, 0),
-      );
+      final plansTab = find.byKey(const ValueKey('cardio-tab-1'));
+      await tester.ensureVisible(plansTab);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('PLANOS DE CARDIO'));
+      await tester.tap(plansTab);
       await tester.pumpAndSettle();
       expect(find.text('Fundação 5 km • Corrida'), findsOneWidget);
       expect(find.text('5 km na Esteira'), findsOneWidget);

@@ -28,9 +28,11 @@ class ProfileRepository {
 
   String _name = 'Alex Rivera';
   String? _selectedTitle;
+  String? _photoPath;
 
   String get name => _name;
   String? get selectedTitle => _selectedTitle;
+  String? get photoPath => _photoPath;
 
   Future<void> load() async {
     final local = LocalStorageService();
@@ -40,6 +42,7 @@ class ProfileRepository {
       final data = Map<String, dynamic>.from(value);
       _name = data['name'] as String? ?? 'Alex Rivera';
       _selectedTitle = data['selectedTitle'] as String?;
+      _photoPath = data['photoPath'] as String? ?? data['avatarPath'] as String?;
     } else {
       await _persist(markDirty: false);
     }
@@ -55,10 +58,17 @@ class ProfileRepository {
     await _persist();
   }
 
+  Future<void> setPhotoPath(String? newPath) async {
+    _photoPath = newPath;
+    await _persist();
+  }
+
   Future<void> _persist({bool markDirty = true}) async {
     await LocalStorageService().write('profile', {
       'name': _name,
       'selectedTitle': _selectedTitle,
+      'photoPath': _photoPath,
+      'avatarPath': _photoPath,
     }, markDirty: markDirty);
   }
 

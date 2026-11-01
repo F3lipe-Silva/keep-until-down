@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../models/workout_interval.dart';
 import '../../models/training_plan.dart';
 import '../../models/activity_modality.dart';
+import '../../models/stretching_option.dart';
 import '../../repositories/custom_plan_repository.dart';
 import '../../theme/app_theme.dart';
 
@@ -237,19 +238,14 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
                 required int runSeconds,
                 required int walkSeconds,
                 required int repetitions,
+                required int warmupSeconds,
+                required int cooldownSeconds,
                 required bool includeWarmup,
                 required bool includeCooldown,
               }) {
                 setState(() {
                   final isPushUpModality =
                       _selectedModality == ActivityModality.pushUp;
-                  final warmupSeconds =
-                      _selectedModality == ActivityModality.plank
-                      ? 60
-                      : ((_selectedModality == ActivityModality.jumpRope ||
-                                isPushUpModality)
-                            ? 120
-                            : 300);
                   if (includeWarmup) {
                     _intervals.add(
                       IntervalWrapper(
@@ -294,7 +290,7 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
                       IntervalWrapper(
                         WorkoutInterval(
                           type: ActivityType.walk,
-                          durationSeconds: warmupSeconds,
+                          durationSeconds: cooldownSeconds,
                         ),
                       ),
                     );
@@ -1623,6 +1619,8 @@ class _QuickGeneratorSheet extends StatefulWidget {
     required int runSeconds,
     required int walkSeconds,
     required int repetitions,
+    required int warmupSeconds,
+    required int cooldownSeconds,
     required bool includeWarmup,
     required bool includeCooldown,
   })
@@ -1643,9 +1641,24 @@ class _QuickGeneratorSheetState extends State<_QuickGeneratorSheet> {
   final walkMinController = TextEditingController(text: '1');
   final walkSecController = TextEditingController(text: '00');
   final repsController = TextEditingController(text: '5');
+  late final TextEditingController warmupMinutesController;
+  late final TextEditingController cooldownMinutesController;
 
   bool includeWarmup = true;
   bool includeCooldown = true;
+
+  @override
+  void initState() {
+    super.initState();
+    final defaultStretchMinutes =
+        (defaultStretchSecondsFor(widget.modality) / 60).round().clamp(1, 60);
+    warmupMinutesController = TextEditingController(
+      text: defaultStretchMinutes.toString(),
+    );
+    cooldownMinutesController = TextEditingController(
+      text: defaultStretchMinutes.toString(),
+    );
+  }
 
   @override
   void dispose() {
@@ -1654,6 +1667,8 @@ class _QuickGeneratorSheetState extends State<_QuickGeneratorSheet> {
     walkMinController.dispose();
     walkSecController.dispose();
     repsController.dispose();
+    warmupMinutesController.dispose();
+    cooldownMinutesController.dispose();
     super.dispose();
   }
 
@@ -1736,24 +1751,12 @@ class _QuickGeneratorSheetState extends State<_QuickGeneratorSheet> {
                     : 'Tempo de Descanso'));
 
     final String warmupLabel = isPlank
-        ? 'Incluir Alongamento Inicial (1 min)'
-        : ((isJumpRope || isPushUp)
-              ? 'Incluir Aquecimento (2 min)'
-              : (isBike
-                    ? 'Incluir Aquecimento (5 min Pedalada Leve)'
-                    : (isWalkModality
-                          ? 'Incluir Aquecimento (5 min Caminhada Leve)'
-                          : 'Incluir Aquecimento (5 min Caminhada)')));
+        ? 'Incluir Alongamento Inicial'
+        : 'Incluir Aquecimento';
 
     final String cooldownLabel = isPlank
-        ? 'Incluir Alongamento Final (1 min)'
-        : ((isJumpRope || isPushUp)
-              ? 'Incluir Desaquecimento (2 min)'
-              : (isBike
-                    ? 'Incluir Desaquecimento (5 min Pedalada Leve)'
-                    : (isWalkModality
-                          ? 'Incluir Desaquecimento (5 min Caminhada Leve)'
-                          : 'Incluir Desaquecimento (5 min Caminhada)')));
+        ? 'Incluir Alongamento Final'
+        : 'Incluir Desaquecimento';
 
     return Padding(
       padding: EdgeInsets.only(
@@ -1900,25 +1903,51 @@ class _QuickGeneratorSheetState extends State<_QuickGeneratorSheet> {
           ),
           const SizedBox(height: 16),
 
-          SwitchListTile(
-            activeThumbColor: AppColors.primaryContainer,
-            contentPadding: EdgeInsets.zero,
-            title: Text(
-              warmupLabel,
-              style: const TextStyle(color: AppColors.onSurface, fontSize: 14),
-            ),
-            value: includeWarmup,
-            onChanged: (v) => setState(() => includeWarmup = v),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  warmupLabel,
+                  style: const TextStyle(
+                    color: AppColors.onSurface,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+              _buildNumericField(
+                controller: warmupMinutesController,
+                label: 'MIN',
+                width: 76,
+              ),
+              Switch(
+                activeThumbColor: AppColors.primaryContainer,
+                value: includeWarmup,
+                onChanged: (v) => setState(() => includeWarmup = v),
+              ),
+            ],
           ),
-          SwitchListTile(
-            activeThumbColor: AppColors.primaryContainer,
-            contentPadding: EdgeInsets.zero,
-            title: Text(
-              cooldownLabel,
-              style: const TextStyle(color: AppColors.onSurface, fontSize: 14),
-            ),
-            value: includeCooldown,
-            onChanged: (v) => setState(() => includeCooldown = v),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  cooldownLabel,
+                  style: const TextStyle(
+                    color: AppColors.onSurface,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+              _buildNumericField(
+                controller: cooldownMinutesController,
+                label: 'MIN',
+                width: 76,
+              ),
+              Switch(
+                activeThumbColor: AppColors.primaryContainer,
+                value: includeCooldown,
+                onChanged: (v) => setState(() => includeCooldown = v),
+              ),
+            ],
           ),
 
           const SizedBox(height: 24),
@@ -1951,11 +1980,21 @@ class _QuickGeneratorSheetState extends State<_QuickGeneratorSheet> {
                     final walkMin = int.tryParse(walkMinController.text) ?? 0;
                     final walkSec = int.tryParse(walkSecController.text) ?? 0;
                     final reps = int.tryParse(repsController.text) ?? 1;
+                    final warmupMinutes =
+                        (int.tryParse(warmupMinutesController.text) ?? 5).clamp(
+                          1,
+                          60,
+                        );
+                    final cooldownMinutes =
+                        (int.tryParse(cooldownMinutesController.text) ?? 5)
+                            .clamp(1, 60);
 
                     widget.onGenerate(
                       runSeconds: isPushUp ? runMin : (runMin * 60) + runSec,
                       walkSeconds: (walkMin * 60) + walkSec,
                       repetitions: reps,
+                      warmupSeconds: warmupMinutes * 60,
+                      cooldownSeconds: cooldownMinutes * 60,
                       includeWarmup: includeWarmup,
                       includeCooldown: includeCooldown,
                     );

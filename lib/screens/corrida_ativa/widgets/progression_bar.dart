@@ -21,8 +21,22 @@ class ProgressionBar extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text('TRAINING GOAL: 10K PRO', style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 10, fontWeight: FontWeight.bold)),
-            Text('$percentage%', style: const TextStyle(color: AppColors.primaryContainer, fontSize: 10, fontWeight: FontWeight.bold)),
+            const Text(
+              'TRAINING GOAL: 10K PRO',
+              style: TextStyle(
+                color: AppColors.onSurfaceVariant,
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            Text(
+              '$percentage%',
+              style: const TextStyle(
+                color: AppColors.primaryContainer,
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 8),
@@ -32,7 +46,9 @@ class ProgressionBar extends StatelessWidget {
             value: progress,
             minHeight: 12,
             backgroundColor: AppColors.surfaceContainerHighest,
-            valueColor: const AlwaysStoppedAnimation(AppColors.primaryContainer),
+            valueColor: const AlwaysStoppedAnimation(
+              AppColors.primaryContainer,
+            ),
           ),
         ),
       ],

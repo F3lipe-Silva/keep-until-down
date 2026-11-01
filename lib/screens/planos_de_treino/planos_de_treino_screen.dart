@@ -3,15 +3,20 @@ import '../../theme/app_theme.dart';
 import '../../repositories/custom_plan_repository.dart';
 import '../../repositories/workout_repository.dart';
 import '../../repositories/goal_repository.dart';
+import 'widgets/activity_setup_sheet.dart';
 import 'widgets/training_plan_card.dart';
 import 'create_plan_screen.dart';
 import '../../models/workout_interval.dart';
 import '../../models/training_plan.dart';
 import '../../models/activity_modality.dart';
+import '../../widgets/profile_avatar_button.dart';
+import '../../widgets/value_input_dialog.dart';
 import '../corrida_ativa/corrida_ativa_screen.dart';
 import '../corrida_ativa/widgets/quick_activity_selector.dart';
+import '../corrida_ativa/widgets/stretching_editor.dart';
 import 'details/data_5km.dart';
 import 'details/data_run_5km.dart';
+import 'details/data_taf_treadmill.dart';
 
 class PlanosDeTreinoScreen extends StatefulWidget {
   const PlanosDeTreinoScreen({super.key});
@@ -22,7 +27,7 @@ class PlanosDeTreinoScreen extends StatefulWidget {
 
 class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
   int _activeTab =
-      0; // 0 for Iniciar Atividade, 1 for Planos de Cardio, 2 for Desafios
+      0; // 0 for Iniciar Atividade, 1 for Planos de Cardio, 2 for Todos os Exercícios, 3 for Desafios
   ActivityModality? _selectedModalityFilter;
   String? _selectedPlanTitle;
 
@@ -54,6 +59,7 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
     _selectedPlanTitle = GoalRepository().selectedPlanTitle;
     await CustomPlanRepository().loadCustomWorkouts();
     await WorkoutRepository().loadWorkouts();
+    if (!mounted) return;
     setState(() {});
   }
 
@@ -62,6 +68,7 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
     _selectedPlanTitle = GoalRepository().selectedPlanTitle;
     await CustomPlanRepository().loadCustomWorkouts();
     await WorkoutRepository().loadWorkouts();
+    if (!mounted) return;
     setState(() {});
   }
 
@@ -87,22 +94,25 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
     int index,
     int total,
     WorkoutInterval interval,
-    ActivityModality modality,
-  ) {
+    ActivityModality modality, {
+    int? initialStretchSeconds,
+    int? finalStretchSeconds,
+  }) {
     final isFirst = index == 0;
     final isLast = index == total - 1;
     final isJumpRope = modality == ActivityModality.jumpRope;
-    final isPlank = modality == ActivityModality.plank;
-    final int stretchTime = isPlank ? 60 : (isJumpRope ? 120 : 300);
+    final fallbackStretch = defaultStretchSecondsFor(modality);
+    final warmupSeconds = initialStretchSeconds ?? fallbackStretch;
+    final cooldownSeconds = finalStretchSeconds ?? fallbackStretch;
 
     final isWarmup =
         isFirst &&
         interval.type == ActivityType.walk &&
-        interval.durationSeconds == stretchTime;
+        interval.durationSeconds == warmupSeconds;
     final isCooldown =
         isLast &&
         interval.type == ActivityType.walk &&
-        interval.durationSeconds == stretchTime;
+        interval.durationSeconds == cooldownSeconds;
     final isRun = interval.type == ActivityType.run;
 
     final String label;
@@ -314,13 +324,31 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
           showDialog(
             context: context,
             builder: (context) {
-              StretchingOption selectedOption = StretchingOption.both;
+              final defaultStretchMinutes =
+                  (defaultStretchSecondsFor(workout.modality) / 60)
+                      .round()
+                      .clamp(1, 60);
+              final detectedInitial = hasInitialStretching(workout.intervals)
+                  ? workout.intervals.first.durationSeconds
+                  : null;
+              final detectedFinal = hasFinalStretching(workout.intervals)
+                  ? workout.intervals.last.durationSeconds
+                  : null;
+              var selectedOption = StretchingOption.both;
+              var initialMinutes = detectedInitial != null
+                  ? (detectedInitial / 60).round().clamp(1, 60)
+                  : defaultStretchMinutes;
+              var finalMinutes = detectedFinal != null
+                  ? (detectedFinal / 60).round().clamp(1, 60)
+                  : defaultStretchMinutes;
               return StatefulBuilder(
                 builder: (context, setDialogState) {
-                  final adjustedIntervals = _setupIntervalsForOption(
+                  final adjustedIntervals = applyStretchingOption(
                     workout.intervals,
                     selectedOption,
                     workout.modality,
+                    initialStretchSeconds: initialMinutes * 60,
+                    finalStretchSeconds: finalMinutes * 60,
                   );
                   final totalMin =
                       (_calculateTotalSeconds(adjustedIntervals) / 60)
@@ -456,63 +484,16 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
                             ),
                           ),
                           const SizedBox(height: 10),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              _buildStretchingSegment(
-                                context,
-                                setDialogState,
-                                'Ambos',
-                                StretchingOption.both,
-                                selectedOption,
-                                () {
-                                  setDialogState(
-                                    () =>
-                                        selectedOption = StretchingOption.both,
-                                  );
-                                },
-                              ),
-                              _buildStretchingSegment(
-                                context,
-                                setDialogState,
-                                'Inicial',
-                                StretchingOption.onlyInitial,
-                                selectedOption,
-                                () {
-                                  setDialogState(
-                                    () => selectedOption =
-                                        StretchingOption.onlyInitial,
-                                  );
-                                },
-                              ),
-                              _buildStretchingSegment(
-                                context,
-                                setDialogState,
-                                'Final',
-                                StretchingOption.onlyFinal,
-                                selectedOption,
-                                () {
-                                  setDialogState(
-                                    () => selectedOption =
-                                        StretchingOption.onlyFinal,
-                                  );
-                                },
-                              ),
-                              _buildStretchingSegment(
-                                context,
-                                setDialogState,
-                                'Nenhum',
-                                StretchingOption.none,
-                                selectedOption,
-                                () {
-                                  setDialogState(
-                                    () =>
-                                        selectedOption = StretchingOption.none,
-                                  );
-                                },
-                              ),
-                            ],
+                          StretchingEditor(
+                            option: selectedOption,
+                            initialMinutes: initialMinutes,
+                            finalMinutes: finalMinutes,
+                            onOptionChanged: (option) =>
+                                setDialogState(() => selectedOption = option),
+                            onInitialMinutesChanged: (minutes) =>
+                                setDialogState(() => initialMinutes = minutes),
+                            onFinalMinutesChanged: (minutes) =>
+                                setDialogState(() => finalMinutes = minutes),
                           ),
                           const SizedBox(height: 20),
 
@@ -537,6 +518,9 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
                                       adjustedIntervals.length,
                                       entry.value,
                                       workout.modality,
+                                      initialStretchSeconds:
+                                          initialMinutes * 60,
+                                      finalStretchSeconds: finalMinutes * 60,
                                     );
                                   },
                                 ).toList(),
@@ -724,9 +708,11 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
         children: [
           _buildTabButton(0, 'INICIAR ATIVIDADE'),
           const SizedBox(width: 8),
+          _buildTabButton(2, 'TODOS OS EXERCÍCIOS'),
+          const SizedBox(width: 8),
           _buildTabButton(1, 'PLANOS DE CARDIO'),
           const SizedBox(width: 8),
-          _buildTabButton(2, 'DESAFIOS DO MÊS'),
+          _buildTabButton(3, 'DESAFIOS DO MÊS'),
         ],
       ),
     );
@@ -735,6 +721,7 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
   Widget _buildTabButton(int index, String title) {
     final isActive = _activeTab == index;
     return GestureDetector(
+      key: ValueKey('cardio-tab-$index'),
       onTap: () => setState(() {
         _activeTab = index;
         _selectedModalityFilter = null; // Clear filter when changing tab
@@ -762,6 +749,288 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
             fontSize: 12,
             letterSpacing: 0.5,
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAllExercisesView() {
+    final exercises = [
+      (
+        modality: ActivityModality.run,
+        title: 'Corrida ao Ar Livre',
+        badge: 'GPS ATIVO',
+        description:
+            'Corrida externa com rastreamento GPS em tempo real, ritmo e calorias.',
+        icon: Icons.directions_run,
+        isTimeOnly: false,
+        defaultMinutes: 30.0,
+      ),
+      (
+        modality: ActivityModality.walk,
+        title: 'Caminhada',
+        badge: 'GPS ATIVO',
+        description:
+            'Caminhada externa monitorada com distância por satélite e queima de calorias.',
+        icon: Icons.directions_walk,
+        isTimeOnly: false,
+        defaultMinutes: 30.0,
+      ),
+      (
+        modality: ActivityModality.treadmill,
+        title: 'Esteira',
+        badge: 'INDOOR • TEMPO',
+        description:
+            'Treino indoor por tempo sem GPS. Informe a distância do painel ao concluir.',
+        icon: Icons.speed,
+        isTimeOnly: true,
+        defaultMinutes: 30.0,
+      ),
+      (
+        modality: ActivityModality.stationaryBike,
+        title: 'Bicicleta Ergométrica',
+        badge: 'INDOOR • TEMPO',
+        description:
+            'Ciclismo indoor ou spinning por tempo para condicionamento e queima calórica.',
+        icon: Icons.directions_bike,
+        isTimeOnly: true,
+        defaultMinutes: 30.0,
+      ),
+      (
+        modality: ActivityModality.jumpRope,
+        title: 'Pular Corda',
+        badge: 'INDOOR • TEMPO',
+        description:
+            'Cardio de alta intensidade, agilidade e coordenação motora.',
+        icon: Icons.bolt,
+        isTimeOnly: true,
+        defaultMinutes: 15.0,
+      ),
+      (
+        modality: ActivityModality.plank,
+        title: 'Prancha Isométrica',
+        badge: 'ISOMETRIA • TEMPO',
+        description:
+            'Fortalecimento profundo do core, abdômen e estabilização postural.',
+        icon: Icons.hourglass_bottom,
+        isTimeOnly: true,
+        defaultMinutes: 5.0,
+      ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'TODOS OS EXERCÍCIOS',
+          style: TextStyle(
+            fontSize: 26,
+            fontWeight: FontWeight.w800,
+            fontFamily: 'Anybody',
+            color: AppColors.primary,
+          ),
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'Escolha uma modalidade. Você ajusta tempo, distância e alongamento antes de começar.',
+          style: TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant),
+        ),
+        const SizedBox(height: 18),
+        GridView(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+            mainAxisExtent: 205,
+          ),
+          children: [
+            for (final item in exercises)
+              _buildActivityCatalogCard(
+                key: ValueKey('activity-card-${item.modality.name}'),
+                title: item.title,
+                badge: item.badge,
+                description: item.description,
+                icon: item.icon,
+                isTimeOnly: item.isTimeOnly,
+                defaultMinutes: item.defaultMinutes,
+                modality: item.modality,
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildActivityCatalogCard({
+    Key? key,
+    required String title,
+    required String badge,
+    required String description,
+    required IconData icon,
+    required bool isTimeOnly,
+    required double defaultMinutes,
+    required ActivityModality modality,
+  }) {
+    return Material(
+      key: key,
+      color: AppColors.surfaceContainer,
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _startCatalogActivity(
+          title: title,
+          badge: badge,
+          description: description,
+          modality: modality,
+          isTimeOnly: isTimeOnly,
+          defaultMinutes: defaultMinutes,
+        ),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: AppColors.outlineVariant.withValues(alpha: 0.15),
+            ),
+          ),
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(9),
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryContainer.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      icon,
+                      color: AppColors.primaryContainer,
+                      size: 22,
+                    ),
+                  ),
+                  const Spacer(),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: AppColors.onSurfaceVariant,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: AppColors.primary,
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  fontFamily: 'Anybody',
+                  height: 1.15,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                badge,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: AppColors.primaryContainer,
+                  fontSize: 9,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 0.5,
+                ),
+              ),
+              const Spacer(),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.timer_outlined,
+                    size: 14,
+                    color: AppColors.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      isTimeOnly ? '${defaultMinutes.toInt()} min' : 'Livre',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.onSurfaceVariant,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 9),
+                decoration: BoxDecoration(
+                  color: AppColors.primaryContainer,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.play_arrow_rounded,
+                      size: 16,
+                      color: AppColors.onPrimaryFixed,
+                    ),
+                    SizedBox(width: 4),
+                    Text(
+                      'INICIAR',
+                      style: TextStyle(
+                        color: AppColors.onPrimaryFixed,
+                        fontFamily: 'Anybody',
+                        fontWeight: FontWeight.bold,
+                        fontSize: 11,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _startCatalogActivity({
+    required String title,
+    required String badge,
+    required String description,
+    required ActivityModality modality,
+    required bool isTimeOnly,
+    required double defaultMinutes,
+  }) async {
+    final intervals = await showActivitySetupSheet(
+      context,
+      title: title,
+      description: description,
+      badge: badge,
+      modality: modality,
+      isTimeOnly: isTimeOnly,
+      defaultMinutes: defaultMinutes,
+    );
+    if (intervals == null || !mounted) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => CorridaAtivaScreen(
+          title: title,
+          modality: modality,
+          intervals: intervals,
+          askStretching: false,
         ),
       ),
     );
@@ -1129,6 +1398,9 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
   Widget _buildQuickSetupView() {
     final isBike = _quickModality == ActivityModality.stationaryBike;
     final isTreadmill = _quickModality == ActivityModality.treadmill;
+    final valueLabel = _quickIsDistanceMode
+        ? '${_quickValue.toStringAsFixed(_quickValue % 1 == 0 ? 0 : 1)} KM'
+        : '${_quickValue.toInt()} MIN';
     String btnText = 'INICIAR CORRIDA';
     IconData headerIcon = Icons.directions_run;
 
@@ -1178,20 +1450,56 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
             }
           }),
         ),
-        const SizedBox(height: 48),
+        const SizedBox(height: 36),
 
         Center(
           child: Column(
             children: [
               Icon(headerIcon, size: 80, color: AppColors.onSurfaceVariant),
               const SizedBox(height: 24),
-              Text(
-                '${_quickValue.toInt()} ${_quickIsDistanceMode ? 'KM' : 'MIN'}',
-                style: const TextStyle(
-                  color: AppColors.primary,
-                  fontSize: 52,
-                  fontWeight: FontWeight.bold,
-                  fontFamily: 'JetBrains Mono',
+              InkWell(
+                key: const ValueKey('quick-value-editor'),
+                borderRadius: BorderRadius.circular(16),
+                onTap: () async {
+                  final next = await showValueInputDialog(
+                    context,
+                    title: _quickIsDistanceMode
+                        ? 'Distância alvo'
+                        : 'Duração da atividade',
+                    initialValue: _quickValue,
+                    isDistance: _quickIsDistanceMode,
+                  );
+                  if (next == null || !mounted) return;
+                  setState(() => _quickValue = next);
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          valueLabel,
+                          style: const TextStyle(
+                            color: AppColors.primary,
+                            fontSize: 52,
+                            fontWeight: FontWeight.bold,
+                            fontFamily: 'JetBrains Mono',
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        const Icon(
+                          Icons.edit_outlined,
+                          size: 20,
+                          color: AppColors.onSurfaceVariant,
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -1242,7 +1550,10 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
           ),
         const SizedBox(height: 16),
         Slider(
-          value: _quickValue,
+          value: _quickValue.clamp(
+            _quickIsDistanceMode ? 1.0 : 5.0,
+            _quickIsDistanceMode ? 42.0 : 120.0,
+          ),
           min: _quickIsDistanceMode ? 1 : 5,
           max: _quickIsDistanceMode ? 42 : 120,
           divisions: _quickIsDistanceMode ? 41 : 23,
@@ -1373,7 +1684,7 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  'STRIDE_PRO',
+                  'STRIDE PRO',
                   style: TextStyle(
                     fontFamily: 'Anybody',
                     fontWeight: FontWeight.w900,
@@ -1386,9 +1697,7 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
             ),
           ],
         ),
-        actions: [
-          IconButton(icon: const Icon(Icons.notifications), onPressed: () {}),
-        ],
+        actions: const [ProfileAvatarButton()],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
@@ -1459,18 +1768,32 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
                         !(_collapsedSections['plan_esteira'] ?? false),
                   ),
                 ),
-                if (!(_collapsedSections['plan_esteira'] ?? false))
+                if (!(_collapsedSections['plan_esteira'] ?? false)) ...[
                   TrainingPlanCard(
                     title: '5 km na Esteira',
                     level: 'INICIANTE → INTERMEDIÁRIO',
                     description:
-                        'Plano progressivo de 8 semanas. O app informa velocidade em km/h, inclinação, próximo ajuste e permite confirmar a distância real mostrada no painel da esteira.',
+                        'Plano progressivo de 8 semanas, sem inclinação. O app informa apenas a velocidade em km/h, o próximo ajuste e permite confirmar a distância real mostrada no painel da esteira.',
                     duration: '8 SEM',
                     isActive: true,
                     plan: plan5km,
                     isFollowed: _selectedPlanTitle == plan5km.title,
                     onToggleFollow: () => _toggleFollowPlan(plan5km.title),
                   ),
+                  const SizedBox(height: 12),
+                  TrainingPlanCard(
+                    title: 'TAF na Esteira',
+                    level: 'INICIANTE → AVANÇADO',
+                    description:
+                        'Plano de 24 semanas para chegar aos 3 km em 12 min (15 km/h) no TAF. Três sessões por semana, todas com no máximo 30 min e sem inclinação.',
+                    duration: '24 SEM',
+                    isActive: true,
+                    plan: planTafTreadmill,
+                    isFollowed: _selectedPlanTitle == planTafTreadmill.title,
+                    onToggleFollow: () =>
+                        _toggleFollowPlan(planTafTreadmill.title),
+                  ),
+                ],
               ],
 
               const SizedBox(height: 32),
@@ -1586,6 +1909,8 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
                   ],
                 ],
               ],
+            ] else if (_activeTab == 2) ...[
+              _buildAllExercisesView(),
             ] else
               _buildChallengesView(),
           ],
@@ -1605,98 +1930,6 @@ class _PlanosDeTreinoScreenState extends State<PlanosDeTreinoScreen> {
               child: const Icon(Icons.add),
             )
           : null,
-    );
-  }
-
-  bool _hasInitialStretching(List<WorkoutInterval> intervals) {
-    if (intervals.isEmpty) return false;
-    final first = intervals.first;
-    return first.type == ActivityType.walk &&
-        (first.durationSeconds == 300 ||
-            first.durationSeconds == 60 ||
-            first.durationSeconds == 120);
-  }
-
-  bool _hasFinalStretching(List<WorkoutInterval> intervals) {
-    if (intervals.length < 2) return false;
-    final last = intervals.last;
-    return last.type == ActivityType.walk &&
-        (last.durationSeconds == 300 ||
-            last.durationSeconds == 60 ||
-            last.durationSeconds == 120);
-  }
-
-  List<WorkoutInterval> _setupIntervalsForOption(
-    List<WorkoutInterval> originalIntervals,
-    StretchingOption option,
-    ActivityModality modality,
-  ) {
-    List<WorkoutInterval> list = List.from(originalIntervals);
-    final bool hasInitial = _hasInitialStretching(list);
-    final bool hasFinal = _hasFinalStretching(list);
-
-    if (hasInitial &&
-        (option == StretchingOption.onlyFinal ||
-            option == StretchingOption.none)) {
-      list.removeAt(0);
-    }
-    if (hasFinal &&
-        (option == StretchingOption.onlyInitial ||
-            option == StretchingOption.none)) {
-      list.removeLast();
-    }
-
-    final stretchDuration = modality == ActivityModality.plank
-        ? 60
-        : (modality == ActivityModality.jumpRope ? 120 : 300);
-    final bool nowHasInitial = _hasInitialStretching(list);
-    final bool nowHasFinal = _hasFinalStretching(list);
-
-    if (!nowHasInitial &&
-        (option == StretchingOption.both ||
-            option == StretchingOption.onlyInitial)) {
-      list.insert(
-        0,
-        WorkoutInterval(
-          type: ActivityType.walk,
-          durationSeconds: stretchDuration,
-        ),
-      );
-    }
-    if (!nowHasFinal &&
-        (option == StretchingOption.both ||
-            option == StretchingOption.onlyFinal)) {
-      list.add(
-        WorkoutInterval(
-          type: ActivityType.walk,
-          durationSeconds: stretchDuration,
-        ),
-      );
-    }
-
-    return list;
-  }
-
-  Widget _buildStretchingSegment(
-    BuildContext context,
-    StateSetter setDialogState,
-    String label,
-    StretchingOption option,
-    StretchingOption selectedOption,
-    VoidCallback onTap,
-  ) {
-    final isSelected = option == selectedOption;
-    return ChoiceChip(
-      label: Text(label),
-      selected: isSelected,
-      onSelected: (_) => onTap(),
-      labelStyle: TextStyle(
-        color: isSelected
-            ? AppColors.onPrimaryFixed
-            : AppColors.onSurfaceVariant,
-        fontSize: 12,
-        fontWeight: FontWeight.bold,
-      ),
     );
   }
 }

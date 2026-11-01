@@ -218,32 +218,61 @@ class NutritionTargets {
 class BodyMeasurement {
   final String day;
   final double weightKg;
+  final double? abdomenCm;
   final double? waistCm;
   final double? armCm;
+  final double? forearmCm;
   final double? thighCm;
+  final double? calfCm;
   final double? chestCm;
   final double? hipCm;
+  final double? shoulderCm;
+  final double? neckCm;
   final String note;
 
   const BodyMeasurement({
     required this.day,
     required this.weightKg,
+    this.abdomenCm,
     this.waistCm,
     this.armCm,
+    this.forearmCm,
     this.thighCm,
+    this.calfCm,
     this.chestCm,
     this.hipCm,
+    this.shoulderCm,
+    this.neckCm,
     this.note = '',
   });
+
+  /// Medidas de fita métrica na ordem exibida na interface.
+  List<(String, double?)> get tapeMeasures => [
+    ('Abdômen', abdomenCm),
+    ('Cintura', waistCm),
+    ('Peito', chestCm),
+    ('Bíceps', armCm),
+    ('Antebraço', forearmCm),
+    ('Coxa', thighCm),
+    ('Panturrilha', calfCm),
+    ('Quadril', hipCm),
+    ('Ombro', shoulderCm),
+    ('Pescoço', neckCm),
+  ];
 
   Map<String, dynamic> toJson() => {
     'day': day,
     'weightKg': weightKg,
+    'abdomenCm': abdomenCm,
     'waistCm': waistCm,
     'armCm': armCm,
+    'forearmCm': forearmCm,
     'thighCm': thighCm,
+    'calfCm': calfCm,
     'chestCm': chestCm,
     'hipCm': hipCm,
+    'shoulderCm': shoulderCm,
+    'neckCm': neckCm,
     'note': note,
   };
 
@@ -261,11 +290,16 @@ class BodyMeasurement {
     return BodyMeasurement(
       day: day,
       weightKg: weight,
+      abdomenCm: _finiteNumber(json['abdomenCm']),
       waistCm: _finiteNumber(json['waistCm']),
       armCm: _finiteNumber(json['armCm']),
+      forearmCm: _finiteNumber(json['forearmCm']),
       thighCm: _finiteNumber(json['thighCm']),
+      calfCm: _finiteNumber(json['calfCm']),
       chestCm: _finiteNumber(json['chestCm']),
       hipCm: _finiteNumber(json['hipCm']),
+      shoulderCm: _finiteNumber(json['shoulderCm']),
+      neckCm: _finiteNumber(json['neckCm']),
       note: (json['note'] as String?) ?? '',
     );
   }

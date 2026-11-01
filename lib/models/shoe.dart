@@ -16,20 +16,20 @@ class Shoe {
   });
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'brand': brand,
-        'mileageKm': mileageKm,
-        'maxMileageKm': maxMileageKm,
-        'isActive': isActive,
-      };
+    'id': id,
+    'name': name,
+    'brand': brand,
+    'mileageKm': mileageKm,
+    'maxMileageKm': maxMileageKm,
+    'isActive': isActive,
+  };
 
   factory Shoe.fromJson(Map<String, dynamic> json) => Shoe(
-        id: json['id'],
-        name: json['name'],
-        brand: json['brand'],
-        mileageKm: (json['mileageKm'] as num).toDouble(),
-        maxMileageKm: (json['maxMileageKm'] as num).toDouble(),
-        isActive: json['isActive'] ?? false,
-      );
+    id: json['id'],
+    name: json['name'],
+    brand: json['brand'],
+    mileageKm: (json['mileageKm'] as num).toDouble(),
+    maxMileageKm: (json['maxMileageKm'] as num).toDouble(),
+    isActive: json['isActive'] ?? false,
+  );
 }

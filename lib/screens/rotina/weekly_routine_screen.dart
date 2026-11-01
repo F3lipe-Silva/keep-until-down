@@ -10,16 +10,17 @@ import '../../models/activity_modality.dart';
 import '../../models/workout_interval.dart';
 import '../corrida_ativa/corrida_ativa_screen.dart';
 import '../academia/active_gym_screen.dart';
+import '../../widgets/profile_avatar_button.dart';
 import 'cardio_plan_helper.dart';
 
 class WeeklyRoutineScreen extends StatefulWidget {
   const WeeklyRoutineScreen({super.key});
 
   @override
-  State<WeeklyRoutineScreen> createState() => _WeeklyRoutineScreenState();
+  State<WeeklyRoutineScreen> createState() => WeeklyRoutineScreenState();
 }
 
-class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
+class WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
   final List<String> _weekdays = [
     'Domingo',
     'Segunda-feira',
@@ -40,6 +41,12 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
     'SAB',
   ];
 
+  final Map<int, GlobalKey> _dayKeys = {
+    for (var index = 0; index < 7; index++) index: GlobalKey(),
+  };
+  bool _positionedOnToday = false;
+  bool _focusScheduled = false;
+
   @override
   void initState() {
     super.initState();
@@ -49,7 +56,40 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
   Future<void> _loadData() async {
     await WeeklyRoutineRepository().load();
     await GymRepository().loadAll();
+    if (!mounted) return;
     setState(() {});
+    _scheduleFocusToday();
+  }
+
+  /// Called by the main navigation every time the Rotina tab is selected.
+  /// Uses a zero-duration jump so the day is already in place when the tab
+  /// becomes visible, without an animation.
+  void focusToday() {
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focusTodayNow();
+    });
+  }
+
+  void _scheduleFocusToday() {
+    if (_positionedOnToday || _focusScheduled) return;
+    _focusScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _focusScheduled = false;
+      if (mounted) _focusTodayNow();
+    });
+  }
+
+  void _focusTodayNow() {
+    final dayContext = _dayKeys[_todayDayIndex]?.currentContext;
+    if (dayContext == null) return;
+    _positionedOnToday = true;
+    Scrollable.ensureVisible(
+      dayContext,
+      duration: Duration.zero,
+      alignment: 0.04,
+      alignmentPolicy: ScrollPositionAlignmentPolicy.explicit,
+    );
   }
 
   int get _todayDayIndex {
@@ -1149,6 +1189,7 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
   Widget build(BuildContext context) {
     final routineDays = WeeklyRoutineRepository().routineDays;
     final todayIdx = _todayDayIndex;
+    if (routineDays.isNotEmpty) _scheduleFocusToday();
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -1166,6 +1207,7 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
             fontStyle: FontStyle.italic,
           ),
         ),
+        actions: const [ProfileAvatarButton()],
       ),
       body: routineDays.isEmpty
           ? const Center(
@@ -1173,10 +1215,9 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
                 color: AppColors.primaryContainer,
               ),
             )
-          : ListView.builder(
+          : ListView(
               padding: const EdgeInsets.all(16),
-              itemCount: 7,
-              itemBuilder: (context, index) {
+              children: List.generate(7, (index) {
                 final day = routineDays[index];
                 final isToday = day.dayIndex == todayIdx;
                 final typeColor = _getTypeColor(day.type, day.cardioType);
@@ -1184,6 +1225,7 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
                 final typeLabel = _getTypeLabel(day.type, day.cardioType);
 
                 return Container(
+                  key: _dayKeys[index],
                   margin: const EdgeInsets.only(bottom: 16),
                   decoration: BoxDecoration(
                     color: isToday
@@ -1274,14 +1316,18 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
                                 children: [
                                   Icon(typeIcon, size: 14, color: typeColor),
                                   const SizedBox(width: 6),
-                                  Text(
-                                    typeLabel.toUpperCase(),
-                                    style: TextStyle(
-                                      color: typeColor,
-                                      fontSize: 10,
-                                      fontFamily: 'JetBrains Mono',
-                                      fontWeight: FontWeight.bold,
-                                      letterSpacing: 0.5,
+                                  Expanded(
+                                    child: Text(
+                                      typeLabel.toUpperCase(),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: typeColor,
+                                        fontSize: 10,
+                                        fontFamily: 'JetBrains Mono',
+                                        fontWeight: FontWeight.bold,
+                                        letterSpacing: 0.5,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -1423,7 +1469,7 @@ class _WeeklyRoutineScreenState extends State<WeeklyRoutineScreen> {
                     ),
                   ),
                 );
-              },
+              }),
             ),
     );
   }

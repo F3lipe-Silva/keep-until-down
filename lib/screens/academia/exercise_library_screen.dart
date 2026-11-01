@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
+import '../../models/gym_workout.dart';
 import '../../theme/app_theme.dart';
 import 'widgets/exercise_library_view.dart';
 
 class ExerciseLibraryScreen extends StatelessWidget {
   final bool selectMode;
-  const ExerciseLibraryScreen({super.key, this.selectMode = false});
+  final List<GymExercise>? initialSelected;
+  const ExerciseLibraryScreen({
+    super.key,
+    this.selectMode = false,
+    this.initialSelected,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -15,7 +21,7 @@ class ExerciseLibraryScreen extends StatelessWidget {
         elevation: 0,
         iconTheme: const IconThemeData(color: AppColors.primary),
         title: Text(
-          selectMode ? 'SELECIONAR EXERCÍCIO' : 'BIBLIOTECA DE EXERCÍCIOS',
+          selectMode ? 'SELECIONAR EXERCÍCIOS' : 'BIBLIOTECA DE EXERCÍCIOS',
           style: const TextStyle(
             fontFamily: 'Anybody',
             fontSize: 16,
@@ -24,7 +30,10 @@ class ExerciseLibraryScreen extends StatelessWidget {
           ),
         ),
       ),
-      body: ExerciseLibraryView(selectMode: selectMode),
+      body: ExerciseLibraryView(
+        selectMode: selectMode,
+        initialSelected: initialSelected,
+      ),
     );
   }
 }

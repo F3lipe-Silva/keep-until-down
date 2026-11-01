@@ -10,10 +10,14 @@ import '../../repositories/workout_repository.dart';
 import '../../repositories/shoe_repository.dart';
 import '../../models/workout_interval.dart';
 import '../../models/activity_modality.dart';
+import '../../models/stretching_option.dart';
 import '../../services/workout_background_service.dart';
+import 'widgets/stretching_editor.dart';
 import 'widgets/workout_controls.dart';
 import 'workout_completed_screen.dart';
 import 'widgets/live_map_view.dart';
+
+export '../../models/stretching_option.dart';
 
 class CorridaAtivaScreen extends StatefulWidget {
   final List<WorkoutInterval> intervals;
@@ -41,17 +45,31 @@ class CorridaAtivaScreen extends StatefulWidget {
     List<WorkoutInterval> intervals,
     ActivityModality modality,
   ) {
+    final fallbackStretch = defaultStretchSecondsFor(modality);
+    final initialDetected = hasInitialStretching(intervals)
+        ? intervals.first.durationSeconds ?? fallbackStretch
+        : fallbackStretch;
+    final finalDetected = hasFinalStretching(intervals)
+        ? intervals.last.durationSeconds ?? fallbackStretch
+        : fallbackStretch;
+    final initialMinutesDefault = (initialDetected / 60).round().clamp(1, 60);
+    final finalMinutesDefault = (finalDetected / 60).round().clamp(1, 60);
+
     return showDialog<List<WorkoutInterval>>(
       context: context,
       barrierDismissible: false,
       builder: (ctx) {
-        StretchingOption selected = StretchingOption.both;
+        var selected = StretchingOption.both;
+        var initialMinutes = initialMinutesDefault;
+        var finalMinutes = finalMinutesDefault;
         return StatefulBuilder(
           builder: (context, setDialogState) {
             final adjusted = applyStretchingOption(
               intervals,
               selected,
               modality,
+              initialStretchSeconds: initialMinutes * 60,
+              finalStretchSeconds: finalMinutes * 60,
             );
             final adjTotalMin = (_totalSeconds(adjusted) / 60).toStringAsFixed(
               0,
@@ -204,7 +222,7 @@ class CorridaAtivaScreen extends StatefulWidget {
                             SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                'MODO ESTEIRA • siga a velocidade em km/h e a inclinação mostradas em cada intervalo.',
+                                'MODO ESTEIRA • siga apenas a velocidade em km/h mostrada em cada intervalo.',
                                 style: TextStyle(
                                   color: AppColors.primary,
                                   fontSize: 12,
@@ -228,51 +246,16 @@ class CorridaAtivaScreen extends StatefulWidget {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        _stretchingChip(
-                          context,
-                          setDialogState,
-                          'Ambos',
-                          StretchingOption.both,
-                          selected,
-                          () => setDialogState(
-                            () => selected = StretchingOption.both,
-                          ),
-                        ),
-                        _stretchingChip(
-                          context,
-                          setDialogState,
-                          'Inicial',
-                          StretchingOption.onlyInitial,
-                          selected,
-                          () => setDialogState(
-                            () => selected = StretchingOption.onlyInitial,
-                          ),
-                        ),
-                        _stretchingChip(
-                          context,
-                          setDialogState,
-                          'Final',
-                          StretchingOption.onlyFinal,
-                          selected,
-                          () => setDialogState(
-                            () => selected = StretchingOption.onlyFinal,
-                          ),
-                        ),
-                        _stretchingChip(
-                          context,
-                          setDialogState,
-                          'Nenhum',
-                          StretchingOption.none,
-                          selected,
-                          () => setDialogState(
-                            () => selected = StretchingOption.none,
-                          ),
-                        ),
-                      ],
+                    StretchingEditor(
+                      option: selected,
+                      initialMinutes: initialMinutes,
+                      finalMinutes: finalMinutes,
+                      onOptionChanged: (option) =>
+                          setDialogState(() => selected = option),
+                      onInitialMinutesChanged: (minutes) =>
+                          setDialogState(() => initialMinutes = minutes),
+                      onFinalMinutesChanged: (minutes) =>
+                          setDialogState(() => finalMinutes = minutes),
                     ),
                     const SizedBox(height: 20),
                     const Text(
@@ -295,6 +278,8 @@ class CorridaAtivaScreen extends StatefulWidget {
                                 adjusted.length,
                                 adjusted[i],
                                 modality,
+                                initialStretchSeconds: initialMinutes * 60,
+                                finalStretchSeconds: finalMinutes * 60,
                               ),
                           ],
                         ),
@@ -356,57 +341,31 @@ class CorridaAtivaScreen extends StatefulWidget {
     );
   }
 
-  static Widget _stretchingChip(
-    BuildContext context,
-    StateSetter setState,
-    String label,
-    StretchingOption option,
-    StretchingOption selected,
-    VoidCallback onTap,
-  ) {
-    final isSelected = option == selected;
-    return ChoiceChip(
-      label: Text(label),
-      selected: isSelected,
-      onSelected: (_) => onTap(),
-      labelStyle: TextStyle(
-        color: isSelected
-            ? AppColors.onPrimaryFixed
-            : AppColors.onSurfaceVariant,
-        fontSize: 12,
-        fontWeight: FontWeight.bold,
-      ),
-    );
-  }
-
   static Widget _timelineItem(
     int index,
     int total,
     WorkoutInterval interval,
-    ActivityModality modality,
-  ) {
+    ActivityModality modality, {
+    int? initialStretchSeconds,
+    int? finalStretchSeconds,
+  }) {
     final isFirst = index == 0;
     final isLast = index == total - 1;
     final isPlank = modality == ActivityModality.plank;
     final isJumpRope = modality == ActivityModality.jumpRope;
     final isPushUp = modality == ActivityModality.pushUp;
+    final fallbackStretch = defaultStretchSecondsFor(modality);
+    final initialSeconds = initialStretchSeconds ?? fallbackStretch;
+    final finalSeconds = finalStretchSeconds ?? fallbackStretch;
 
     final isWarmup =
         isFirst &&
         interval.type == ActivityType.walk &&
-        (isPlank
-            ? interval.durationSeconds == 60
-            : ((isJumpRope || isPushUp)
-                  ? interval.durationSeconds == 120
-                  : interval.durationSeconds == 300));
+        interval.durationSeconds == initialSeconds;
     final isCooldown =
         isLast &&
         interval.type == ActivityType.walk &&
-        (isPlank
-            ? interval.durationSeconds == 60
-            : ((isJumpRope || isPushUp)
-                  ? interval.durationSeconds == 120
-                  : interval.durationSeconds == 300));
+        interval.durationSeconds == finalSeconds;
     final isRun = interval.type == ActivityType.run;
 
     final String label;
@@ -555,80 +514,6 @@ class CorridaAtivaScreen extends StatefulWidget {
 
   @override
   State<CorridaAtivaScreen> createState() => _CorridaAtivaScreenState();
-}
-
-enum StretchingOption { both, onlyInitial, onlyFinal, none }
-
-List<WorkoutInterval> applyStretchingOption(
-  List<WorkoutInterval> intervals,
-  StretchingOption option,
-  ActivityModality modality,
-) {
-  List<WorkoutInterval> list = List.from(intervals);
-  final bool hasInitial = _hasInitialStretchingStatic(list);
-  final bool hasFinal = _hasFinalStretchingStatic(list);
-
-  if (hasInitial &&
-      (option == StretchingOption.onlyFinal ||
-          option == StretchingOption.none)) {
-    list.removeAt(0);
-  }
-  if (hasFinal &&
-      (option == StretchingOption.onlyInitial ||
-          option == StretchingOption.none)) {
-    list.removeLast();
-  }
-
-  final stretchDuration = modality == ActivityModality.plank
-      ? 60
-      : (modality == ActivityModality.jumpRope ||
-                modality == ActivityModality.pushUp
-            ? 120
-            : 300);
-  final bool nowHasInitial = _hasInitialStretchingStatic(list);
-  final bool nowHasFinal = _hasFinalStretchingStatic(list);
-
-  if (!nowHasInitial &&
-      (option == StretchingOption.both ||
-          option == StretchingOption.onlyInitial)) {
-    list.insert(
-      0,
-      WorkoutInterval(
-        type: ActivityType.walk,
-        durationSeconds: stretchDuration,
-      ),
-    );
-  }
-  if (!nowHasFinal &&
-      (option == StretchingOption.both ||
-          option == StretchingOption.onlyFinal)) {
-    list.add(
-      WorkoutInterval(
-        type: ActivityType.walk,
-        durationSeconds: stretchDuration,
-      ),
-    );
-  }
-
-  return list;
-}
-
-bool _hasInitialStretchingStatic(List<WorkoutInterval> intervals) {
-  if (intervals.isEmpty) return false;
-  final first = intervals.first;
-  return first.type == ActivityType.walk &&
-      (first.durationSeconds == 300 ||
-          first.durationSeconds == 60 ||
-          first.durationSeconds == 120);
-}
-
-bool _hasFinalStretchingStatic(List<WorkoutInterval> intervals) {
-  if (intervals.length < 2) return false;
-  final last = intervals.last;
-  return last.type == ActivityType.walk &&
-      (last.durationSeconds == 300 ||
-          last.durationSeconds == 60 ||
-          last.durationSeconds == 120);
 }
 
 class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
@@ -2108,28 +1993,31 @@ class _CorridaAtivaScreenState extends State<CorridaAtivaScreen> {
                                     ),
                                   ],
                                 ),
-                                const SizedBox(width: 24),
-                                Column(
-                                  children: [
-                                    const Text(
-                                      'INCLINAÇÃO',
-                                      style: TextStyle(
-                                        color: AppColors.onSurfaceVariant,
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.bold,
+                                if (currentInterval.targetInclinePercent !=
+                                    null) ...[
+                                  const SizedBox(width: 24),
+                                  Column(
+                                    children: [
+                                      const Text(
+                                        'INCLINAÇÃO',
+                                        style: TextStyle(
+                                          color: AppColors.onSurfaceVariant,
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold,
+                                        ),
                                       ),
-                                    ),
-                                    Text(
-                                      '${(currentInterval.targetInclinePercent ?? 0).toStringAsFixed(1)}%',
-                                      style: const TextStyle(
-                                        color: AppColors.primary,
-                                        fontSize: 22,
-                                        fontWeight: FontWeight.bold,
-                                        fontFamily: 'JetBrains Mono',
+                                      Text(
+                                        '${currentInterval.targetInclinePercent!.toStringAsFixed(1)}%',
+                                        style: const TextStyle(
+                                          color: AppColors.primary,
+                                          fontSize: 22,
+                                          fontWeight: FontWeight.bold,
+                                          fontFamily: 'JetBrains Mono',
+                                        ),
                                       ),
-                                    ),
-                                  ],
-                                ),
+                                    ],
+                                  ),
+                                ],
                               ],
                             ),
                           ),

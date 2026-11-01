@@ -24,15 +24,23 @@ class TrainingSession {
     'exercises': exercises.map((e) => e.toJson()).toList(),
   };
 
-  factory TrainingSession.fromJson(Map<String, dynamic> json) => TrainingSession(
-    sheetId: json['sheetId'] as String,
-    sheetName: json['sheetName'] as String,
-    completedAt: DateTime.parse(json['completedAt'] as String),
-    durationSeconds: json['durationSeconds'] as int,
-    exercises: (json['exercises'] as List)
-        .map((e) => SessionExerciseData.fromJson(e as Map<String, dynamic>))
-        .toList(),
-  );
+  factory TrainingSession.fromJson(Map<String, dynamic> json) =>
+      TrainingSession(
+        sheetId: (json['sheetId'] as String?) ?? '',
+        sheetName: (json['sheetName'] as String?) ?? '',
+        completedAt: json['completedAt'] != null
+            ? DateTime.tryParse(json['completedAt'].toString()) ??
+                DateTime.now()
+            : DateTime.now(),
+        durationSeconds: (json['durationSeconds'] as num?)?.toInt() ?? 0,
+        exercises: json['exercises'] is List
+            ? (json['exercises'] as List)
+                .whereType<Map>()
+                .map((e) =>
+                    SessionExerciseData.fromJson(Map<String, dynamic>.from(e)))
+                .toList()
+            : [],
+      );
 }
 
 /// Data captured for a single exercise during a completed session.
@@ -61,12 +69,15 @@ class SessionExerciseData {
 
   factory SessionExerciseData.fromJson(Map<String, dynamic> json) =>
       SessionExerciseData(
-        exerciseId: json['exerciseId'] as String,
-        exerciseName: json['exerciseName'] as String,
-        muscleGroup: json['muscleGroup'] as String,
-        equipment: json['equipment'] as String,
-        sets: (json['sets'] as List)
-            .map((s) => GymSet.fromJson(s as Map<String, dynamic>))
-            .toList(),
+        exerciseId: (json['exerciseId'] as String?) ?? '',
+        exerciseName: (json['exerciseName'] as String?) ?? '',
+        muscleGroup: (json['muscleGroup'] as String?) ?? '',
+        equipment: (json['equipment'] as String?) ?? '',
+        sets: json['sets'] is List
+            ? (json['sets'] as List)
+                .whereType<Map>()
+                .map((s) => GymSet.fromJson(Map<String, dynamic>.from(s)))
+                .toList()
+            : [],
       );
 }

@@ -3,7 +3,7 @@ import '../../../theme/app_theme.dart';
 
 class IntervalProgressBar extends StatelessWidget {
   final List<double> intervals; // minutes per segment
-  
+
   const IntervalProgressBar({super.key, required this.intervals});
 
   @override
@@ -25,7 +25,11 @@ class IntervalProgressBar extends StatelessWidget {
               child: Center(
                 child: Text(
                   duration.toString().replaceAll('.0', ''),
-                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.onPrimaryFixed),
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.onPrimaryFixed,
+                  ),
                 ),
               ),
             ),

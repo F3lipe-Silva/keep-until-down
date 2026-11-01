@@ -7,24 +7,62 @@ class AchievementsGallery extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        const Row(
           children: [
-            const Text('Conquistas', style: TextStyle(color: AppColors.primary, fontSize: 20, fontWeight: FontWeight.bold)),
-            TextButton(onPressed: () {}, child: const Text('VER TODAS', style: TextStyle(color: AppColors.primaryContainer))),
+            Icon(
+              Icons.workspace_premium_outlined,
+              color: AppColors.primaryContainer,
+              size: 18,
+            ),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'CONQUISTAS',
+                style: TextStyle(
+                  color: AppColors.onSurfaceVariant,
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1.0,
+                ),
+              ),
+            ),
+            Text(
+              'TODAS DESBLOQUEADAS',
+              style: TextStyle(
+                color: AppColors.primaryContainer,
+                fontSize: 9,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 0.4,
+              ),
+            ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         GridView.count(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           crossAxisCount: 3,
-          childAspectRatio: 0.8,
-          children: [
-            _AchievementItem(label: 'PRIMEIROS 3KM', icon: Icons.workspace_premium),
-            _AchievementItem(label: 'VELOCISTA', icon: Icons.bolt),
-            _AchievementItem(label: '5KM CONCLUÍDO', icon: Icons.timer),
+          crossAxisSpacing: 10,
+          mainAxisSpacing: 10,
+          childAspectRatio: 0.66,
+          children: const [
+            _AchievementItem(
+              label: 'PRIMEIROS 3KM',
+              description: 'Primeira corrida de 3 km',
+              icon: Icons.workspace_premium,
+            ),
+            _AchievementItem(
+              label: 'VELOCISTA',
+              description: 'Pace abaixo de 5:00/km',
+              icon: Icons.bolt,
+            ),
+            _AchievementItem(
+              label: '5KM CONCLUÍDO',
+              description: 'Uma atividade de 5 km',
+              icon: Icons.timer,
+            ),
           ],
         ),
       ],
@@ -33,22 +71,64 @@ class AchievementsGallery extends StatelessWidget {
 }
 
 class _AchievementItem extends StatelessWidget {
+  const _AchievementItem({
+    required this.label,
+    required this.description,
+    required this.icon,
+  });
+
   final String label;
+  final String description;
   final IconData icon;
-  const _AchievementItem({required this.label, required this.icon});
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.surfaceContainer),
-          child: Icon(icon, color: AppColors.primaryContainer, size: 32),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainer,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: AppColors.primaryContainer.withValues(alpha: 0.18),
         ),
-        const SizedBox(height: 8),
-        Text(label, style: const TextStyle(color: AppColors.onSurface, fontSize: 10, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
-      ],
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppColors.primaryContainer.withValues(alpha: 0.12),
+            ),
+            child: Icon(icon, color: AppColors.primaryContainer, size: 24),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            label,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppColors.primary,
+              fontSize: 9,
+              fontWeight: FontWeight.bold,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            description,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppColors.onSurfaceVariant,
+              fontSize: 8,
+              height: 1.2,
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
     );
   }
 }

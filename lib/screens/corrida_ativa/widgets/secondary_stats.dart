@@ -9,9 +9,21 @@ class SecondaryStats extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Expanded(child: _StatCard(label: 'DURATION', value: duration, icon: Icons.timer)),
+        Expanded(
+          child: _StatCard(
+            label: 'DURATION',
+            value: duration,
+            icon: Icons.timer,
+          ),
+        ),
         const SizedBox(width: 16),
-        const Expanded(child: _StatCard(label: 'AVG PACE', value: "4'28\"", icon: Icons.speed)),
+        const Expanded(
+          child: _StatCard(
+            label: 'AVG PACE',
+            value: "4'28\"",
+            icon: Icons.speed,
+          ),
+        ),
       ],
     );
   }
@@ -22,7 +34,11 @@ class _StatCard extends StatelessWidget {
   final String value;
   final IconData icon;
 
-  const _StatCard({required this.label, required this.value, required this.icon});
+  const _StatCard({
+    required this.label,
+    required this.value,
+    required this.icon,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +47,9 @@ class _StatCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surfaceContainer,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.outlineVariant.withValues(alpha: 0.2)),
+        border: Border.all(
+          color: AppColors.outlineVariant.withValues(alpha: 0.2),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -44,7 +62,15 @@ class _StatCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 4),
-          Text(value, style: const TextStyle(color: AppColors.primary, fontSize: 24, fontWeight: FontWeight.bold, fontFamily: 'JetBrains Mono')),
+          Text(
+            value,
+            style: const TextStyle(
+              color: AppColors.primary,
+              fontSize: 24,
+              fontWeight: FontWeight.bold,
+              fontFamily: 'JetBrains Mono',
+            ),
+          ),
         ],
       ),
     );

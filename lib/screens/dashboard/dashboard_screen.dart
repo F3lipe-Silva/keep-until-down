@@ -17,6 +17,8 @@ import '../../theme/app_theme.dart';
 import '../academia/active_gym_screen.dart';
 import '../corrida_ativa/corrida_ativa_screen.dart';
 import '../rotina/cardio_plan_helper.dart';
+import '../../widgets/profile_avatar_button.dart';
+import '../../widgets/sync_status_indicator.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -114,24 +116,46 @@ class _DashboardScreenState extends State<DashboardScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(20, 22, 20, 32),
             children: [
-              Text(
-                '${days[now.weekday - 1]}, ${now.day} de ${months[now.month - 1]}',
-                style: const TextStyle(
-                  color: AppColors.onSurfaceVariant,
-                  fontSize: 13,
-                ),
-              ),
-              const SizedBox(height: 5),
-              Text(
-                name.isEmpty ? 'Seu treino, seu ritmo.' : 'Olá, $name',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: AppColors.primary,
-                  fontFamily: 'Anybody',
-                  fontSize: 28,
-                  fontWeight: FontWeight.w800,
-                ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${days[now.weekday - 1]}, ${now.day} de ${months[now.month - 1]}',
+                          style: const TextStyle(
+                            color: AppColors.onSurfaceVariant,
+                            fontSize: 13,
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          name.isEmpty
+                              ? 'Seu treino, seu ritmo.'
+                              : 'Olá, $name',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppColors.primary,
+                            fontFamily: 'Anybody',
+                            fontSize: 28,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SyncStatusIndicator(),
+                      ProfileAvatarButton(),
+                    ],
+                  ),
+                ],
               ),
               const SizedBox(height: 28),
               _buildTodayCard(),
@@ -159,8 +183,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              _buildGoalCard(weeklyKm),
+              if (GoalRepository().isDistanceGoalEnabled) ...[
+                const SizedBox(height: 12),
+                _buildGoalCard(weeklyKm),
+              ],
               const SizedBox(height: 28),
               const _SectionLabel('Acesso rápido'),
               const SizedBox(height: 12),
@@ -612,6 +638,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
         actions: [
           TextButton(
+            onPressed: () async {
+              await GoalRepository().setDistanceGoalEnabled(false);
+              if (context.mounted) {
+                Navigator.of(context).pop();
+                setState(() {});
+              }
+            },
+            child: const Text(
+              'DESATIVAR META',
+              style: TextStyle(color: Colors.redAccent),
+            ),
+          ),
+          TextButton(
             onPressed: () => Navigator.of(context).pop(),
             child: const Text(
               'CANCELAR',
@@ -623,6 +662,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               final newGoal = double.tryParse(controller.text);
               if (newGoal != null && newGoal > 0) {
                 await GoalRepository().setWeeklyGoal(newGoal);
+                await GoalRepository().setDistanceGoalEnabled(true);
                 if (context.mounted) {
                   Navigator.of(context).pop();
                   setState(() {});

@@ -62,7 +62,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(theme: AppTheme.darkTheme, home: const NutritionScreen()),
     );
-    await tester.tap(find.text('Cardápio').first);
+    await tester.tap(find.text('Planejar'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Receitas'));
     await tester.pumpAndSettle();
@@ -85,6 +85,8 @@ void main() {
     await tester.tap(find.text('Cardápio').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Dia'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Escolher receita').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Escolher receita').first);
     await tester.pumpAndSettle();
@@ -117,11 +119,11 @@ void main() {
     expect(NutritionRepository().plannedMeals, hasLength(1));
     expect(find.text('• 75 g de Arroz'), findsOneWidget);
     expect(find.text('Levar marmita'), findsOneWidget);
-    expect(find.text('Ver receita completa'), findsOneWidget);
+    expect(find.text('Ver receita'), findsOneWidget);
     expect(find.textContaining('Planejado ('), findsNothing);
-    await tester.ensureVisible(find.text('Ver receita completa'));
+    await tester.ensureVisible(find.text('Ver receita'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Ver receita completa'));
+    await tester.tap(find.text('Ver receita'));
     await tester.pumpAndSettle();
     expect(find.text('INGREDIENTES'), findsOneWidget);
     expect(find.text('MODO DE PREPARO'), findsOneWidget);
@@ -132,7 +134,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(theme: AppTheme.darkTheme, home: const NutritionScreen()),
     );
-    await tester.tap(find.text('Cardápio').first);
+    await tester.tap(find.text('Planejar'));
     await tester.pumpAndSettle();
     expect(find.text('Marmita caseira'), findsOneWidget);
     expect(find.text('Levar marmita'), findsOneWidget);
@@ -148,7 +150,13 @@ void main() {
         ],
       ),
     );
+    await tester.ensureVisible(find.text('Marmita caseira'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Marmita caseira'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.widgetWithText(TextField, 'Buscar receita'),
+    );
     await tester.pumpAndSettle();
     await tester.enterText(
       find.widgetWithText(TextField, 'Buscar receita'),
@@ -173,7 +181,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(theme: AppTheme.darkTheme, home: const NutritionScreen()),
     );
-    await tester.tap(find.text('Cardápio').first);
+    await tester.tap(find.text('Planejar'));
     await tester.pumpAndSettle();
     expect(find.text('Salada colorida'), findsOneWidget);
     expect(find.text('Levar marmita'), findsOneWidget);

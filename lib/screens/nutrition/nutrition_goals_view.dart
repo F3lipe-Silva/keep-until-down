@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../../models/nutrition.dart';
 import '../../models/nutrition_goals.dart';
 import '../../repositories/nutrition_repository.dart';
 import '../../theme/app_theme.dart';
 import 'nutrition_profile_editor.dart';
+import 'widgets/body_measurement_dialog.dart';
 
 class NutritionGoalsView extends StatefulWidget {
   const NutritionGoalsView({super.key});
@@ -44,9 +44,11 @@ class _NutritionGoalsViewState extends State<NutritionGoalsView> {
   }
 
   Widget _tile(String label, String value, {String? caption}) => Card(
+    margin: EdgeInsets.zero,
     color: AppColors.surfaceContainer,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     child: Padding(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -54,22 +56,25 @@ class _NutritionGoalsViewState extends State<NutritionGoalsView> {
             label,
             style: const TextStyle(
               color: AppColors.onSurfaceVariant,
-              fontSize: 12,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
             ),
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 3),
           Text(
             value,
-            style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
           ),
-          if (caption != null)
+          if (caption != null) ...[
+            const SizedBox(height: 1),
             Text(
               caption,
               style: const TextStyle(
                 color: AppColors.onSurfaceVariant,
-                fontSize: 11,
+                fontSize: 10,
               ),
             ),
+          ],
         ],
       ),
     ),
@@ -78,7 +83,7 @@ class _NutritionGoalsViewState extends State<NutritionGoalsView> {
   Widget _grid(List<(String, String, String?)> values) => LayoutBuilder(
     builder: (context, constraints) => Wrap(
       spacing: 8,
-      runSpacing: 4,
+      runSpacing: 8,
       children: [
         for (final value in values)
           SizedBox(
@@ -92,131 +97,43 @@ class _NutritionGoalsViewState extends State<NutritionGoalsView> {
   String _decimal(double? value) =>
       value == null ? '—' : value.toStringAsFixed(1).replaceAll('.', ',');
 
-  Future<void> _editMeasurement([BodyMeasurement? existing]) async {
-    var day = DateTime.tryParse(existing?.day ?? '') ?? DateTime.now();
-    final fields = <String, TextEditingController>{
-      'weight': TextEditingController(
-        text:
-            existing?.weightKg.toString() ??
-            _repository.profile?.weightKg.toString() ??
-            '',
-      ),
-      'waist': TextEditingController(text: existing?.waistCm?.toString() ?? ''),
-      'arm': TextEditingController(text: existing?.armCm?.toString() ?? ''),
-      'thigh': TextEditingController(text: existing?.thighCm?.toString() ?? ''),
-      'chest': TextEditingController(text: existing?.chestCm?.toString() ?? ''),
-      'hip': TextEditingController(text: existing?.hipCm?.toString() ?? ''),
-      'note': TextEditingController(text: existing?.note ?? ''),
-    };
-    final form = GlobalKey<FormState>();
-    double? parse(String key) =>
-        double.tryParse(fields[key]!.text.replaceAll(',', '.').trim());
-    final result = await showDialog<BodyMeasurement>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, update) => AlertDialog(
-          title: Text(
-            existing == null ? 'Registrar medidas' : 'Editar medidas',
-          ),
-          content: SizedBox(
-            width: 370,
-            child: SingleChildScrollView(
-              child: Form(
-                key: form,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: () async {
-                        final selected = await showDatePicker(
-                          context: context,
-                          initialDate: day,
-                          firstDate: DateTime(2000),
-                          lastDate: DateTime.now(),
-                        );
-                        if (selected != null) update(() => day = selected);
-                      },
-                      icon: const Icon(Icons.today_outlined),
-                      label: Text('Data: ${day.day}/${day.month}/${day.year}'),
-                    ),
-                    const SizedBox(height: 8),
-                    for (final entry in [
-                      ('weight', 'Peso (kg)', true),
-                      ('waist', 'Cintura (cm)', false),
-                      ('arm', 'Braço (cm)', false),
-                      ('thigh', 'Coxa (cm)', false),
-                      ('chest', 'Peito (cm)', false),
-                      ('hip', 'Quadril (cm)', false),
-                    ])
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: TextFormField(
-                          controller: fields[entry.$1],
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          decoration: InputDecoration(
-                            labelText: entry.$2,
-                            isDense: true,
-                          ),
-                          validator: (value) {
-                            if (!entry.$3 &&
-                                (value == null || value.trim().isEmpty)) {
-                              return null;
-                            }
-                            final number = parse(entry.$1);
-                            return number == null ||
-                                    !number.isFinite ||
-                                    number <= 0 ||
-                                    number > (entry.$3 ? 400 : 300)
-                                ? 'Confira esta medida'
-                                : null;
-                          },
-                        ),
-                      ),
-                    TextFormField(
-                      controller: fields['note'],
-                      maxLength: 180,
-                      decoration: const InputDecoration(
-                        labelText: 'Observação',
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(
-              onPressed: () {
-                if (!form.currentState!.validate()) return;
-                Navigator.pop(
-                  dialogContext,
-                  BodyMeasurement(
-                    day: mealDateKey(day),
-                    weightKg: parse('weight')!,
-                    waistCm: parse('waist'),
-                    armCm: parse('arm'),
-                    thighCm: parse('thigh'),
-                    chestCm: parse('chest'),
-                    hipCm: parse('hip'),
-                    note: fields['note']!.text.trim(),
-                  ),
-                );
-              },
-              child: const Text('Salvar'),
-            ),
-          ],
-        ),
-      ),
-    );
-    for (final controller in fields.values) {
-      controller.dispose();
+  String _recommendedMeasurementText() {
+    final measurements = _repository.measurements;
+    if (measurements.isEmpty) {
+      return 'Próxima medição recomendada: hoje (primeiro registro).';
     }
+    final latestDate = DateTime.tryParse(measurements.first.day);
+    if (latestDate == null) {
+      return 'Próxima medição recomendada: hoje.';
+    }
+    final next = latestDate.add(const Duration(days: 7));
+    final today = DateTime.now();
+    final todayDate = DateTime(today.year, today.month, today.day);
+    if (!next.isAfter(todayDate)) {
+      return 'Próxima medição recomendada: hoje.';
+    }
+    final days = next.difference(todayDate).inDays;
+    return 'Próxima medição recomendada em $days dia(s): '
+        '${next.day.toString().padLeft(2, '0')}/'
+        '${next.month.toString().padLeft(2, '0')}/${next.year}.';
+  }
+
+  String _measurementDetails(BodyMeasurement measurement) {
+    final parts = measurement.tapeMeasures
+        .where((entry) => entry.$2 != null)
+        .map((entry) => '${entry.$1}: ${_decimal(entry.$2)} cm')
+        .toList();
+    final note = measurement.note.trim();
+    if (note.isEmpty) return parts.join(' · ');
+    return '${parts.join(' · ')}${parts.isEmpty ? '' : ' · '}$note';
+  }
+
+  Future<void> _editMeasurement([BodyMeasurement? existing]) async {
+    final result = await showBodyMeasurementDialog(
+      context,
+      initial: existing,
+      defaultWeightKg: _repository.profile?.weightKg,
+    );
     if (result == null) return;
     try {
       await _repository.saveMeasurement(result);
@@ -303,29 +220,32 @@ class _NutritionGoalsViewState extends State<NutritionGoalsView> {
             const Expanded(
               child: Text(
                 'Perfil e objetivo',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
               ),
             ),
             TextButton.icon(
               onPressed: _editProfile,
-              icon: const Icon(Icons.edit_outlined, size: 18),
+              icon: const Icon(Icons.edit_outlined, size: 16),
               label: const Text('Editar'),
             ),
           ],
         ),
         Text(
           '${profile.age} anos · ${_decimal(profile.heightCm)} cm · ${_decimal(profile.weightKg)} kg · ${profile.goal.label}',
-          style: const TextStyle(color: AppColors.onSurfaceVariant),
+          style: const TextStyle(
+            color: AppColors.onSurfaceVariant,
+            fontSize: 13,
+          ),
         ),
-        const SizedBox(height: 5),
+        const SizedBox(height: 4),
         Text(
           '${profile.activity.label} · ${profile.strengthDays}× musculação (${profile.strengthMinutes} min) · ${profile.runDays}× corrida (${profile.runMinutes} min)',
           style: const TextStyle(
             color: AppColors.onSurfaceVariant,
-            fontSize: 12,
+            fontSize: 11,
           ),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 12),
         _grid([
           (
             'TMB basal',
@@ -352,10 +272,10 @@ class _NutritionGoalsViewState extends State<NutritionGoalsView> {
             'Peso / altura²',
           ),
         ]),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         const Text(
           'Macronutrientes diários',
-          style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
+          style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 8),
         _grid([
@@ -367,46 +287,55 @@ class _NutritionGoalsViewState extends State<NutritionGoalsView> {
         const SizedBox(height: 6),
         const Text(
           'Valores aproximados para planejar a dieta, não uma medição do seu metabolismo. A rotina já está incluída no fator de atividade; ajuste após acompanhar a evolução por algumas semanas.',
-          style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 12),
+          style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 11),
         ),
-        const SizedBox(height: 23),
+        const SizedBox(height: 16),
         const Text(
           'Hidratação · hoje',
-          style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
+          style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
         ),
-        const SizedBox(height: 9),
+        const SizedBox(height: 8),
         Card(
           color: AppColors.surfaceContainer,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   '$water / ${targets.waterMl} ml',
                   style: const TextStyle(
-                    fontSize: 22,
+                    fontSize: 19,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                const SizedBox(height: 10),
-                LinearProgressIndicator(
-                  value: (water / targets.waterMl).clamp(0, 1),
-                  minHeight: 9,
-                  borderRadius: BorderRadius.circular(12),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: (water / targets.waterMl).clamp(0, 1),
+                    minHeight: 6,
+                    backgroundColor: AppColors.surfaceContainerHigh,
+                    valueColor: const AlwaysStoppedAnimation(
+                      AppColors.primaryContainer,
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 Wrap(
                   spacing: 8,
                   children: [
                     OutlinedButton.icon(
                       onPressed: water == 0 ? null : () => _changeWater(-250),
-                      icon: const Icon(Icons.remove),
+                      icon: const Icon(Icons.remove, size: 16),
                       label: const Text('250 ml'),
                     ),
                     FilledButton.icon(
                       onPressed: () => _changeWater(250),
-                      icon: const Icon(Icons.add),
+                      icon: const Icon(Icons.add, size: 16),
                       label: const Text('250 ml'),
                     ),
                   ],
@@ -415,7 +344,7 @@ class _NutritionGoalsViewState extends State<NutritionGoalsView> {
             ),
           ),
         ),
-        const SizedBox(height: 22),
+        const SizedBox(height: 16),
         Row(
           children: [
             const Expanded(
@@ -431,18 +360,40 @@ class _NutritionGoalsViewState extends State<NutritionGoalsView> {
             ),
           ],
         ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.event_repeat_rounded,
+                size: 16,
+                color: AppColors.primaryContainer,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  _recommendedMeasurementText(),
+                  style: const TextStyle(
+                    color: AppColors.onSurfaceVariant,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
         if (latest != null) ...[
           _grid([
             ('Peso registrado', '${_decimal(latest.weightKg)} kg', latest.day),
-            (
-              'Cintura',
-              '${_decimal(waist)} cm',
-              waist == null
-                  ? 'Não informada'
-                  : 'Cintura / altura: ${(waist / profile.heightCm).toStringAsFixed(2)}',
-            ),
-            ('Braço', '${_decimal(latest.armCm)} cm', null),
-            ('Coxa', '${_decimal(latest.thighCm)} cm', null),
+            for (final measure in latest.tapeMeasures)
+              if (measure.$2 != null)
+                (
+                  measure.$1,
+                  '${_decimal(measure.$2)} cm',
+                  measure.$1 == 'Cintura'
+                      ? 'Cintura / altura: ${(measure.$2! / profile.heightCm).toStringAsFixed(2)}'
+                      : null,
+                ),
           ]),
           if (oldest != null && oldest != latest)
             Padding(
@@ -460,6 +411,19 @@ class _NutritionGoalsViewState extends State<NutritionGoalsView> {
               style: TextStyle(color: AppColors.onSurfaceVariant),
             ),
           ),
+        if (history.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          const Text(
+            'RASTREIO POR DATA',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+              color: AppColors.primaryContainer,
+              letterSpacing: 0.8,
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
         for (final entry in history)
           Card(
             color: AppColors.surfaceContainer,
@@ -467,9 +431,13 @@ class _NutritionGoalsViewState extends State<NutritionGoalsView> {
               dense: true,
               title: Text('${entry.day} · ${_decimal(entry.weightKg)} kg'),
               subtitle: Text(
-                'Cintura: ${_decimal(entry.waistCm)} cm · Braço: ${_decimal(entry.armCm)} cm${entry.note.isNotEmpty ? '\n${entry.note}' : ''}',
+                _measurementDetails(entry),
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
               ),
-              isThreeLine: entry.note.isNotEmpty,
+              isThreeLine:
+                  entry.note.isNotEmpty ||
+                  _measurementDetails(entry).length > 48,
               onTap: () => _editMeasurement(entry),
               trailing: IconButton(
                 icon: const Icon(Icons.delete_outline),

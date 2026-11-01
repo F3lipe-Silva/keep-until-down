@@ -20,7 +20,7 @@ class ProgressionLevel extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surfaceContainerLow, 
+        color: AppColors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
@@ -29,12 +29,20 @@ class ProgressionLevel extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'PROGRESSÃO PARA NÍVEL ${levelInfo.level + 1}', 
-                style: const TextStyle(color: AppColors.onSurface, fontSize: 12, fontWeight: FontWeight.bold),
+                'PROGRESSÃO PARA NÍVEL ${levelInfo.level + 1}',
+                style: const TextStyle(
+                  color: AppColors.onSurface,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               Text(
-                '${_formatXP(levelInfo.currentLevelXP)} / ${_formatXP(levelInfo.nextLevelXP)} XP', 
-                style: const TextStyle(color: AppColors.primaryContainer, fontSize: 12, fontWeight: FontWeight.bold),
+                '${_formatXP(levelInfo.currentLevelXP)} / ${_formatXP(levelInfo.nextLevelXP)} XP',
+                style: const TextStyle(
+                  color: AppColors.primaryContainer,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ],
           ),
@@ -45,7 +53,9 @@ class ProgressionLevel extends StatelessWidget {
               value: levelInfo.progress,
               minHeight: 6,
               backgroundColor: AppColors.surfaceVariant,
-              valueColor: const AlwaysStoppedAnimation(AppColors.primaryContainer),
+              valueColor: const AlwaysStoppedAnimation(
+                AppColors.primaryContainer,
+              ),
             ),
           ),
         ],

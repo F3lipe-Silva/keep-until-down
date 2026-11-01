@@ -26,5 +26,9 @@ class TrainingPlan {
   final String description;
   final List<Week> weeks;
 
-  TrainingPlan({required this.title, required this.description, required this.weeks});
+  TrainingPlan({
+    required this.title,
+    required this.description,
+    required this.weeks,
+  });
 }

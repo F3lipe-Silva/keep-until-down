@@ -756,7 +756,20 @@ class GymRepository {
   ];
 
   List<GymExercise> getAllExercises() {
-    return [..._defaultExercises, ..._customExercises];
+    final seenIds = <String>{};
+    final seenNames = <String>{};
+    final list = <GymExercise>[];
+    for (final e in _defaultExercises) {
+      if (seenIds.add(e.id) && seenNames.add(e.name.trim().toLowerCase())) {
+        list.add(e);
+      }
+    }
+    for (final e in _customExercises) {
+      if (seenIds.add(e.id) && seenNames.add(e.name.trim().toLowerCase())) {
+        list.add(e);
+      }
+    }
+    return list;
   }
 
   Future<void> loadAll() async {
@@ -771,12 +784,15 @@ class GymRepository {
     await local.initialize();
     final gym = local.read('gym');
     _sheets.clear();
+    final seenIds = <String>{};
     if (gym is Map && gym['sheets'] is List) {
       for (final item in gym['sheets'] as List) {
         if (item is Map) {
-          _sheets.add(
-            GymWorkoutSheet.fromJson(Map<String, dynamic>.from(item)),
-          );
+          final sheet =
+              GymWorkoutSheet.fromJson(Map<String, dynamic>.from(item));
+          if (seenIds.add(sheet.id)) {
+            _sheets.add(sheet);
+          }
         }
       }
     }
@@ -787,12 +803,20 @@ class GymRepository {
     await local.initialize();
     final gym = local.read('gym');
     _customExercises.clear();
+    final seenIds = <String>{};
+    final seenNames = <String>{};
+    for (final def in _defaultExercises) {
+      seenNames.add(def.name.trim().toLowerCase());
+    }
     if (gym is Map && gym['customExercises'] is List) {
       for (final item in gym['customExercises'] as List) {
         if (item is Map) {
-          _customExercises.add(
-            GymExercise.fromJson(Map<String, dynamic>.from(item)),
-          );
+          final exercise =
+              GymExercise.fromJson(Map<String, dynamic>.from(item));
+          final normName = exercise.name.trim().toLowerCase();
+          if (seenIds.add(exercise.id) && seenNames.add(normName)) {
+            _customExercises.add(exercise);
+          }
         }
       }
     }
@@ -842,12 +866,17 @@ class GymRepository {
     await local.initialize();
     final gym = local.read('gym');
     _history.clear();
+    final seenSignatures = <String>{};
     if (gym is Map && gym['history'] is List) {
       for (final item in gym['history'] as List) {
         if (item is Map) {
-          _history.add(
-            TrainingSession.fromJson(Map<String, dynamic>.from(item)),
-          );
+          final session =
+              TrainingSession.fromJson(Map<String, dynamic>.from(item));
+          final sig =
+              '${session.sheetId}|${session.completedAt.toIso8601String()}|${session.durationSeconds}';
+          if (seenSignatures.add(sig)) {
+            _history.add(session);
+          }
         }
       }
       _history.sort((a, b) => b.completedAt.compareTo(a.completedAt));

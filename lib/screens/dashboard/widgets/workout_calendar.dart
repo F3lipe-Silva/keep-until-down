@@ -277,11 +277,15 @@ class _WorkoutCalendarState extends State<WorkoutCalendar> {
                     color: AppColors.onSurfaceVariant,
                   ),
                   const SizedBox(width: 6),
-                  Text(
-                    'Nenhuma atividade neste dia',
-                    style: TextStyle(
-                      color: AppColors.onSurfaceVariant.withValues(alpha: 0.7),
-                      fontSize: 12,
+                  Expanded(
+                    child: Text(
+                      'Nenhuma atividade neste dia',
+                      style: TextStyle(
+                        color: AppColors.onSurfaceVariant.withValues(
+                          alpha: 0.7,
+                        ),
+                        fontSize: 12,
+                      ),
                     ),
                   ),
                 ],

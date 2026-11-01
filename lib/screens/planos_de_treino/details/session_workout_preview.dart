@@ -214,7 +214,7 @@ class SessionWorkoutPreview extends StatelessWidget {
         const SizedBox(height: 5),
         Text(
           isTreadmill
-              ? 'Ajuste a velocidade e a inclinação no painel da esteira em cada etapa.'
+              ? 'Ajuste a velocidade no painel da esteira em cada etapa.'
               : 'Siga esta sequência antes de encerrar a atividade.',
           style: const TextStyle(
             color: AppColors.onSurfaceVariant,

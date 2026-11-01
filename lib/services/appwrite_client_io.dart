@@ -3,7 +3,8 @@ import 'dart:io';
 import 'package:appwrite/client_io.dart';
 import 'package:http/http.dart' as http;
 
-ClientIO createAppwriteClient() => PersistentSessionClient();
+ClientIO createAppwriteClient({bool selfSigned = false}) =>
+    PersistentSessionClient(selfSigned: selfSigned);
 
 List<Cookie> parseSessionCookies(
   String header,
@@ -16,6 +17,8 @@ List<Cookie> parseSessionCookies(
 }).toList();
 
 class PersistentSessionClient extends ClientIO {
+  PersistentSessionClient({super.selfSigned});
+
   @override
   Future<http.Response> toResponse(
     http.StreamedResponse streamedResponse,

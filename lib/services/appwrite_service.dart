@@ -3,22 +3,35 @@ import 'package:appwrite/appwrite.dart';
 import 'appwrite_client_web.dart'
     if (dart.library.io) 'appwrite_client_io.dart';
 
-/// Central Appwrite configuration for the Keep Until Down app.
+/// Central Appwrite configuration for the Stride Pro app.
 ///
-/// Endpoint and project ID point to the self-hosted Appwrite instance.
-/// The Databases service is used against the legacy collections created
-/// for this app (see the `keepuntildown` database).
+/// The defaults point at the self-hosted Appwrite instance used during
+/// development. For a production build, override them with:
+///
+/// `flutter build ... --dart-define=APPWRITE_ENDPOINT=https://... \
+///   --dart-define=APPWRITE_PROJECT_ID=...`
+///
+/// App data is stored record by record in the `user_entities` table, with
+/// chunked payloads and row-level permissions per account.
 class AppwriteService {
-  static const String endpoint = 'https://api.nozdog.xyz/v1';
-  static const String projectId = '6a6f43510000095d6773';
+  static const String endpoint = String.fromEnvironment(
+    'APPWRITE_ENDPOINT',
+    defaultValue: 'https://192.168.1.109/v1',
+  );
+  static const String projectId = String.fromEnvironment(
+    'APPWRITE_PROJECT_ID',
+    defaultValue: '6ae61143000585bdedde',
+  );
+  static const bool selfSigned = bool.fromEnvironment(
+    'APPWRITE_SELF_SIGNED',
+    defaultValue: true,
+  );
   static const String databaseId = 'keepuntildown';
 
-  static final Client client = createAppwriteClient()
-      .setEndpoint(endpoint)
-      .setProject(projectId);
+  static final Client client = createAppwriteClient(
+    selfSigned: selfSigned,
+  ).setEndpoint(endpoint).setProject(projectId);
 
-  // The SDK deprecates Databases in favor of TablesDB, but this instance
-  // stores app data in the legacy collections created via the MCP.
-  // ignore: deprecated_member_use
-  static final Databases database = Databases(client);
+  /// TablesDB is the current Appwrite API for databases, tables and rows.
+  static final TablesDB tables = TablesDB(client);
 }

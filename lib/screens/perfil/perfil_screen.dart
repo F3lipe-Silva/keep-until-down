@@ -9,9 +9,10 @@ import '../planos_de_treino/details/workout_detail_screen.dart';
 import '../dashboard/widgets/workout_calendar.dart';
 import 'widgets/profile_header.dart';
 import 'widgets/stats_bento.dart';
-import 'widgets/progression_level.dart';
 import 'widgets/achievements_gallery.dart';
 import 'athlete_rank_tree_screen.dart';
+import 'workout_history_screen.dart';
+import '../settings/settings_screen.dart';
 
 class PerfilScreen extends StatefulWidget {
   const PerfilScreen({super.key});
@@ -21,6 +22,9 @@ class PerfilScreen extends StatefulWidget {
 }
 
 class _PerfilScreenState extends State<PerfilScreen> {
+  final ScrollController _scrollController = ScrollController();
+  int _section = 0;
+
   Workout? _best1kWorkout;
   double _best1kPace = double.infinity;
 
@@ -37,6 +41,12 @@ class _PerfilScreenState extends State<PerfilScreen> {
   void initState() {
     super.initState();
     _loadShoes();
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadShoes() async {
@@ -505,13 +515,15 @@ class _PerfilScreenState extends State<PerfilScreen> {
       children: [
         const Row(
           children: [
-            Text(
-              'RECORDES PESSOAIS',
-              style: TextStyle(
-                color: AppColors.onSurfaceVariant,
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 1.2,
+            Expanded(
+              child: Text(
+                'RECORDES PESSOAIS',
+                style: TextStyle(
+                  color: AppColors.onSurfaceVariant,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1.2,
+                ),
               ),
             ),
             SizedBox(width: 8),
@@ -842,57 +854,184 @@ class _PerfilScreenState extends State<PerfilScreen> {
     );
   }
 
+  Widget _buildSectionSelector() {
+    return SegmentedButton<int>(
+      segments: const [
+        ButtonSegment(value: 0, label: Text('Resumo')),
+        ButtonSegment(value: 1, label: Text('Atividades')),
+        ButtonSegment(value: 2, label: Text('Tênis')),
+      ],
+      selected: {_section},
+      showSelectedIcon: false,
+      style: SegmentedButton.styleFrom(
+        visualDensity: VisualDensity.compact,
+        backgroundColor: AppColors.surfaceContainer,
+        foregroundColor: AppColors.onSurfaceVariant,
+        selectedBackgroundColor: AppColors.primaryContainer,
+        selectedForegroundColor: AppColors.onPrimaryFixed,
+        side: BorderSide.none,
+        textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+      ),
+      onSelectionChanged: (value) {
+        setState(() => _section = value.first);
+        if (_scrollController.hasClients) {
+          _scrollController.jumpTo(0);
+        }
+      },
+    );
+  }
+
+  Widget _buildHistorySection() {
+    final workouts = WorkoutRepository().workouts;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'HISTÓRICO DE ATIVIDADES',
+                maxLines: 2,
+                style: TextStyle(
+                  color: AppColors.onSurfaceVariant,
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1.0,
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Ver histórico completo',
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (context) => const WorkoutHistoryScreen(),
+                  ),
+                );
+              },
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(
+                Icons.list_alt_rounded,
+                color: AppColors.primaryContainer,
+                size: 20,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        WorkoutCalendar(workouts: workouts),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final workouts = WorkoutRepository().workouts;
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: AppColors.background,
         elevation: 0,
+        iconTheme: const IconThemeData(color: AppColors.primary),
         title: const Text(
-          'STRIDE_PRO',
+          'PERFIL',
           style: TextStyle(
             fontFamily: 'Anybody',
             fontWeight: FontWeight.w900,
-            fontSize: 24,
-            color: AppColors.primaryContainer,
-            fontStyle: FontStyle.italic,
+            fontSize: 22,
+            color: AppColors.primary,
+            letterSpacing: 0.5,
           ),
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh, color: Colors.redAccent),
-            tooltip: 'Resetar Progresso',
-            onPressed: () => _showResetProgressDialog(context),
+            tooltip: 'Configurações e Sincronização',
+            icon: const Icon(Icons.settings_outlined, color: AppColors.primary),
+            onPressed: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const SettingsScreen()),
+              );
+              if (mounted) _loadShoes();
+            },
           ),
-          IconButton(icon: const Icon(Icons.notifications), onPressed: () {}),
+          IconButton(
+            tooltip: 'Histórico de atividades',
+            icon: const Icon(Icons.history, color: AppColors.primary),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (context) => const WorkoutHistoryScreen(),
+                ),
+              );
+            },
+          ),
+          PopupMenuButton<String>(
+            tooltip: 'Mais opções',
+            icon: const Icon(Icons.more_vert, color: AppColors.primary),
+            onSelected: (value) async {
+              if (value == 'settings') {
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const SettingsScreen()),
+                );
+                if (mounted) _loadShoes();
+              } else if (value == 'reset') {
+                _showResetProgressDialog(context);
+              }
+            },
+            itemBuilder: (context) => const [
+              PopupMenuItem(
+                value: 'settings',
+                child: Row(
+                  children: [
+                    Icon(Icons.settings_outlined, size: 20),
+                    SizedBox(width: 12),
+                    Text('Configurações'),
+                  ],
+                ),
+              ),
+              PopupMenuItem(
+                value: 'reset',
+                child: Row(
+                  children: [
+                    Icon(Icons.restart_alt, size: 20, color: Colors.redAccent),
+                    SizedBox(width: 12),
+                    Text(
+                      'Resetar progresso',
+                      style: TextStyle(color: Colors.redAccent),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          children: [
-            const ProfileHeader(),
-            const SizedBox(height: 24),
-            _buildAccountSyncSection(),
-            const SizedBox(height: 24),
+      body: ListView(
+        controller: _scrollController,
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+        children: [
+          const ProfileHeader(),
+          const SizedBox(height: 20),
+          _buildSectionSelector(),
+          const SizedBox(height: 24),
+          if (_section == 0) ...[
             const StatsBento(),
-            const SizedBox(height: 24),
-            const ProgressionLevel(),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
             _buildRankTreeCard(context),
-            const SizedBox(height: 24),
-            _buildShoesSection(),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
             _buildRecordsSection(),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
             const AchievementsGallery(),
-            const SizedBox(height: 24),
-            WorkoutCalendar(workouts: workouts),
-            const SizedBox(height: 40),
+          ] else if (_section == 1) ...[
+            _buildHistorySection(),
+          ] else ...[
+            _buildShoesSection(),
+            const SizedBox(height: 20),
+            _buildAccountSyncSection(),
           ],
-        ),
+          const SizedBox(height: 20),
+        ],
       ),
     );
   }

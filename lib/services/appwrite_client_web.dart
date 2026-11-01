@@ -1,3 +1,3 @@
 import 'package:appwrite/appwrite.dart';
 
-Client createAppwriteClient() => Client();
+Client createAppwriteClient({bool selfSigned = false}) => Client();

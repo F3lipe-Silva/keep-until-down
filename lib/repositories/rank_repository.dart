@@ -9,7 +9,8 @@ class RankNode {
   final double x;
   final double y;
   final Map<ActivityModality, int> requirements;
-  final String category; // 'run', 'walk', 'bike', 'plank', 'jumprope', 'calis', 'gym', 'hybrid', 'start'
+  final String
+  category; // 'run', 'walk', 'bike', 'plank', 'jumprope', 'calis', 'gym', 'hybrid', 'start'
   final List<String> connections;
 
   RankNode({
@@ -65,12 +66,21 @@ class RankRepository {
       RankNode(
         id: 'start',
         title: 'Novato',
-        description: 'Ponto de partida da sua jornada como atleta. Conclua treinos para ramificar.',
+        description:
+            'Ponto de partida da sua jornada como atleta. Conclua treinos para ramificar.',
         x: 0,
         y: 0,
         requirements: {},
         category: 'start',
-        connections: ['run_t1', 'walk_t1', 'bike_t1', 'jumprope_t1', 'plank_t1', 'calis_t1', 'gym_t1'],
+        connections: [
+          'run_t1',
+          'walk_t1',
+          'bike_t1',
+          'jumprope_t1',
+          'plank_t1',
+          'calis_t1',
+          'gym_t1',
+        ],
       ),
 
       // BRANCH 1: Corredor (Run)
@@ -82,7 +92,12 @@ class RankRepository {
         y: -200,
         requirements: {ActivityModality.run: 200},
         category: 'run',
-        connections: ['start', 'run_t2', 'hybrid_run_gym_t1', 'hybrid_run_walk_t1'],
+        connections: [
+          'start',
+          'run_t2',
+          'hybrid_run_gym_t1',
+          'hybrid_run_walk_t1',
+        ],
       ),
       RankNode(
         id: 'run_t2',
@@ -92,7 +107,12 @@ class RankRepository {
         y: -400,
         requirements: {ActivityModality.run: 800},
         category: 'run',
-        connections: ['run_t1', 'run_t3', 'hybrid_run_gym_t2', 'hybrid_run_walk_t2'],
+        connections: [
+          'run_t1',
+          'run_t3',
+          'hybrid_run_gym_t2',
+          'hybrid_run_walk_t2',
+        ],
       ),
       RankNode(
         id: 'run_t3',
@@ -102,7 +122,12 @@ class RankRepository {
         y: -600,
         requirements: {ActivityModality.run: 2500},
         category: 'run',
-        connections: ['run_t2', 'run_t4', 'hybrid_run_gym_t3', 'hybrid_run_walk_t3'],
+        connections: [
+          'run_t2',
+          'run_t4',
+          'hybrid_run_gym_t3',
+          'hybrid_run_walk_t3',
+        ],
       ),
       RankNode(
         id: 'run_t4',
@@ -134,7 +159,12 @@ class RankRepository {
         y: -124,
         requirements: {ActivityModality.walk: 200},
         category: 'walk',
-        connections: ['start', 'walk_t2', 'hybrid_run_walk_t1', 'hybrid_walk_bike_t1'],
+        connections: [
+          'start',
+          'walk_t2',
+          'hybrid_run_walk_t1',
+          'hybrid_walk_bike_t1',
+        ],
       ),
       RankNode(
         id: 'walk_t2',
@@ -144,7 +174,12 @@ class RankRepository {
         y: -248,
         requirements: {ActivityModality.walk: 800},
         category: 'walk',
-        connections: ['walk_t1', 'walk_t3', 'hybrid_run_walk_t2', 'hybrid_walk_bike_t2'],
+        connections: [
+          'walk_t1',
+          'walk_t3',
+          'hybrid_run_walk_t2',
+          'hybrid_walk_bike_t2',
+        ],
       ),
       RankNode(
         id: 'walk_t3',
@@ -154,7 +189,12 @@ class RankRepository {
         y: -372,
         requirements: {ActivityModality.walk: 2500},
         category: 'walk',
-        connections: ['walk_t2', 'walk_t4', 'hybrid_run_walk_t3', 'hybrid_walk_bike_t3'],
+        connections: [
+          'walk_t2',
+          'walk_t4',
+          'hybrid_run_walk_t3',
+          'hybrid_walk_bike_t3',
+        ],
       ),
       RankNode(
         id: 'walk_t4',
@@ -186,7 +226,12 @@ class RankRepository {
         y: 44,
         requirements: {ActivityModality.stationaryBike: 200},
         category: 'bike',
-        connections: ['start', 'bike_t2', 'hybrid_walk_bike_t1', 'hybrid_bike_jump_t1'],
+        connections: [
+          'start',
+          'bike_t2',
+          'hybrid_walk_bike_t1',
+          'hybrid_bike_jump_t1',
+        ],
       ),
       RankNode(
         id: 'bike_t2',
@@ -196,7 +241,12 @@ class RankRepository {
         y: 88,
         requirements: {ActivityModality.stationaryBike: 800},
         category: 'bike',
-        connections: ['bike_t1', 'bike_t3', 'hybrid_walk_bike_t2', 'hybrid_bike_jump_t2'],
+        connections: [
+          'bike_t1',
+          'bike_t3',
+          'hybrid_walk_bike_t2',
+          'hybrid_bike_jump_t2',
+        ],
       ),
       RankNode(
         id: 'bike_t3',
@@ -206,7 +256,12 @@ class RankRepository {
         y: 132,
         requirements: {ActivityModality.stationaryBike: 2500},
         category: 'bike',
-        connections: ['bike_t2', 'bike_t4', 'hybrid_walk_bike_t3', 'hybrid_bike_jump_t3'],
+        connections: [
+          'bike_t2',
+          'bike_t4',
+          'hybrid_walk_bike_t3',
+          'hybrid_bike_jump_t3',
+        ],
       ),
       RankNode(
         id: 'bike_t4',
@@ -238,7 +293,12 @@ class RankRepository {
         y: 180,
         requirements: {ActivityModality.jumpRope: 200},
         category: 'jumprope',
-        connections: ['start', 'jumprope_t2', 'hybrid_bike_jump_t1', 'hybrid_jump_plank_t1'],
+        connections: [
+          'start',
+          'jumprope_t2',
+          'hybrid_bike_jump_t1',
+          'hybrid_jump_plank_t1',
+        ],
       ),
       RankNode(
         id: 'jumprope_t2',
@@ -248,7 +308,12 @@ class RankRepository {
         y: 360,
         requirements: {ActivityModality.jumpRope: 800},
         category: 'jumprope',
-        connections: ['jumprope_t1', 'jumprope_t3', 'hybrid_bike_jump_t2', 'hybrid_jump_plank_t2'],
+        connections: [
+          'jumprope_t1',
+          'jumprope_t3',
+          'hybrid_bike_jump_t2',
+          'hybrid_jump_plank_t2',
+        ],
       ),
       RankNode(
         id: 'jumprope_t3',
@@ -258,7 +323,12 @@ class RankRepository {
         y: 540,
         requirements: {ActivityModality.jumpRope: 2500},
         category: 'jumprope',
-        connections: ['jumprope_t2', 'jumprope_t4', 'hybrid_bike_jump_t3', 'hybrid_jump_plank_t3'],
+        connections: [
+          'jumprope_t2',
+          'jumprope_t4',
+          'hybrid_bike_jump_t3',
+          'hybrid_jump_plank_t3',
+        ],
       ),
       RankNode(
         id: 'jumprope_t4',
@@ -290,7 +360,12 @@ class RankRepository {
         y: 180,
         requirements: {ActivityModality.plank: 200},
         category: 'plank',
-        connections: ['start', 'plank_t2', 'hybrid_jump_plank_t1', 'hybrid_plank_calis_t1'],
+        connections: [
+          'start',
+          'plank_t2',
+          'hybrid_jump_plank_t1',
+          'hybrid_plank_calis_t1',
+        ],
       ),
       RankNode(
         id: 'plank_t2',
@@ -300,7 +375,12 @@ class RankRepository {
         y: 360,
         requirements: {ActivityModality.plank: 800},
         category: 'plank',
-        connections: ['plank_t1', 'plank_t3', 'hybrid_jump_plank_t2', 'hybrid_plank_calis_t2'],
+        connections: [
+          'plank_t1',
+          'plank_t3',
+          'hybrid_jump_plank_t2',
+          'hybrid_plank_calis_t2',
+        ],
       ),
       RankNode(
         id: 'plank_t3',
@@ -310,7 +390,12 @@ class RankRepository {
         y: 540,
         requirements: {ActivityModality.plank: 2500},
         category: 'plank',
-        connections: ['plank_t2', 'plank_t4', 'hybrid_jump_plank_t3', 'hybrid_plank_calis_t3'],
+        connections: [
+          'plank_t2',
+          'plank_t4',
+          'hybrid_jump_plank_t3',
+          'hybrid_plank_calis_t3',
+        ],
       ),
       RankNode(
         id: 'plank_t4',
@@ -342,7 +427,12 @@ class RankRepository {
         y: 44,
         requirements: {ActivityModality.pushUp: 200},
         category: 'calis',
-        connections: ['start', 'calis_t2', 'hybrid_plank_calis_t1', 'hybrid_calis_gym_t1'],
+        connections: [
+          'start',
+          'calis_t2',
+          'hybrid_plank_calis_t1',
+          'hybrid_calis_gym_t1',
+        ],
       ),
       RankNode(
         id: 'calis_t2',
@@ -352,7 +442,12 @@ class RankRepository {
         y: 88,
         requirements: {ActivityModality.pushUp: 800},
         category: 'calis',
-        connections: ['calis_t1', 'calis_t3', 'hybrid_plank_calis_t2', 'hybrid_calis_gym_t2'],
+        connections: [
+          'calis_t1',
+          'calis_t3',
+          'hybrid_plank_calis_t2',
+          'hybrid_calis_gym_t2',
+        ],
       ),
       RankNode(
         id: 'calis_t3',
@@ -362,7 +457,12 @@ class RankRepository {
         y: 132,
         requirements: {ActivityModality.pushUp: 2500},
         category: 'calis',
-        connections: ['calis_t2', 'calis_t4', 'hybrid_plank_calis_t3', 'hybrid_calis_gym_t3'],
+        connections: [
+          'calis_t2',
+          'calis_t4',
+          'hybrid_plank_calis_t3',
+          'hybrid_calis_gym_t3',
+        ],
       ),
       RankNode(
         id: 'calis_t4',
@@ -394,7 +494,12 @@ class RankRepository {
         y: -124,
         requirements: {ActivityModality.gym: 200},
         category: 'gym',
-        connections: ['start', 'gym_t2', 'hybrid_calis_gym_t1', 'hybrid_run_gym_t1'],
+        connections: [
+          'start',
+          'gym_t2',
+          'hybrid_calis_gym_t1',
+          'hybrid_run_gym_t1',
+        ],
       ),
       RankNode(
         id: 'gym_t2',
@@ -404,7 +509,12 @@ class RankRepository {
         y: -248,
         requirements: {ActivityModality.gym: 800},
         category: 'gym',
-        connections: ['gym_t1', 'gym_t3', 'hybrid_calis_gym_t2', 'hybrid_run_gym_t2'],
+        connections: [
+          'gym_t1',
+          'gym_t3',
+          'hybrid_calis_gym_t2',
+          'hybrid_run_gym_t2',
+        ],
       ),
       RankNode(
         id: 'gym_t3',
@@ -414,7 +524,12 @@ class RankRepository {
         y: -372,
         requirements: {ActivityModality.gym: 2500},
         category: 'gym',
-        connections: ['gym_t2', 'gym_t4', 'hybrid_calis_gym_t3', 'hybrid_run_gym_t3'],
+        connections: [
+          'gym_t2',
+          'gym_t4',
+          'hybrid_calis_gym_t3',
+          'hybrid_run_gym_t3',
+        ],
       ),
       RankNode(
         id: 'gym_t4',
@@ -453,17 +568,24 @@ class RankRepository {
       RankNode(
         id: 'hybrid_run_gym_t2',
         title: 'Predador Funcional',
-        description: 'Forte o suficiente para levantar pesos, rápido o suficiente para correr.',
+        description:
+            'Forte o suficiente para levantar pesos, rápido o suficiente para correr.',
         x: -156,
         y: -324,
         requirements: {ActivityModality.run: 1500, ActivityModality.gym: 1500},
         category: 'hybrid',
-        connections: ['run_t2', 'gym_t2', 'hybrid_run_gym_t1', 'hybrid_run_gym_t3'],
+        connections: [
+          'run_t2',
+          'gym_t2',
+          'hybrid_run_gym_t1',
+          'hybrid_run_gym_t3',
+        ],
       ),
       RankNode(
         id: 'hybrid_run_gym_t3',
         title: 'Guerreiro de Ferro e Asfalto',
-        description: 'Um tanque com motor de carro esportivo. Capacidade física absoluta.',
+        description:
+            'Um tanque com motor de carro esportivo. Capacidade física absoluta.',
         x: -234,
         y: -486,
         requirements: {ActivityModality.run: 4000, ActivityModality.gym: 4000},
@@ -485,17 +607,24 @@ class RankRepository {
       RankNode(
         id: 'hybrid_run_walk_t2',
         title: 'Guia de Trilhas Rápidas',
-        description: 'Explora florestas e montanhas alternando entre corrida e marcha.',
+        description:
+            'Explora florestas e montanhas alternando entre corrida e marcha.',
         x: 156,
         y: -324,
         requirements: {ActivityModality.run: 1500, ActivityModality.walk: 1500},
         category: 'hybrid',
-        connections: ['run_t2', 'walk_t2', 'hybrid_run_walk_t1', 'hybrid_run_walk_t3'],
+        connections: [
+          'run_t2',
+          'walk_t2',
+          'hybrid_run_walk_t1',
+          'hybrid_run_walk_t3',
+        ],
       ),
       RankNode(
         id: 'hybrid_run_walk_t3',
         title: 'Guardião da Estrada Sem Fim',
-        description: 'O cansaço simplesmente não faz sentido para você na estrada.',
+        description:
+            'O cansaço simplesmente não faz sentido para você na estrada.',
         x: 234,
         y: -486,
         requirements: {ActivityModality.run: 4000, ActivityModality.walk: 4000},
@@ -510,19 +639,31 @@ class RankRepository {
         description: 'Mobilidade verde ativa. Pés e pedais em harmonia.',
         x: 176,
         y: -40,
-        requirements: {ActivityModality.walk: 300, ActivityModality.stationaryBike: 300},
+        requirements: {
+          ActivityModality.walk: 300,
+          ActivityModality.stationaryBike: 300,
+        },
         category: 'hybrid',
         connections: ['walk_t1', 'bike_t1', 'hybrid_walk_bike_t2'],
       ),
       RankNode(
         id: 'hybrid_walk_bike_t2',
         title: 'Viajante Verde',
-        description: 'Fôlego incomparável em marchas e pedais de longa duração.',
+        description:
+            'Fôlego incomparável em marchas e pedais de longa duração.',
         x: 352,
         y: -80,
-        requirements: {ActivityModality.walk: 1500, ActivityModality.stationaryBike: 1500},
+        requirements: {
+          ActivityModality.walk: 1500,
+          ActivityModality.stationaryBike: 1500,
+        },
         category: 'hybrid',
-        connections: ['walk_t2', 'bike_t2', 'hybrid_walk_bike_t1', 'hybrid_walk_bike_t3'],
+        connections: [
+          'walk_t2',
+          'bike_t2',
+          'hybrid_walk_bike_t1',
+          'hybrid_walk_bike_t3',
+        ],
       ),
       RankNode(
         id: 'hybrid_walk_bike_t3',
@@ -530,7 +671,10 @@ class RankRepository {
         description: 'Você cruza continentes inteiros a pé ou sobre rodas.',
         x: 528,
         y: -120,
-        requirements: {ActivityModality.walk: 4000, ActivityModality.stationaryBike: 4000},
+        requirements: {
+          ActivityModality.walk: 4000,
+          ActivityModality.stationaryBike: 4000,
+        },
         category: 'hybrid',
         connections: ['walk_t3', 'bike_t3', 'hybrid_walk_bike_t2'],
       ),
@@ -542,7 +686,10 @@ class RankRepository {
         description: 'O giro das pernas acompanha o ritmo de salto.',
         x: 141,
         y: 112,
-        requirements: {ActivityModality.stationaryBike: 300, ActivityModality.jumpRope: 300},
+        requirements: {
+          ActivityModality.stationaryBike: 300,
+          ActivityModality.jumpRope: 300,
+        },
         category: 'hybrid',
         connections: ['bike_t1', 'jumprope_t1', 'hybrid_bike_jump_t2'],
       ),
@@ -552,9 +699,17 @@ class RankRepository {
         description: 'Capacidade pulmonar expandida. Salta e pedala sem suar.',
         x: 282,
         y: 224,
-        requirements: {ActivityModality.stationaryBike: 1500, ActivityModality.jumpRope: 1500},
+        requirements: {
+          ActivityModality.stationaryBike: 1500,
+          ActivityModality.jumpRope: 1500,
+        },
         category: 'hybrid',
-        connections: ['bike_t2', 'jumprope_t2', 'hybrid_bike_jump_t1', 'hybrid_bike_jump_t3'],
+        connections: [
+          'bike_t2',
+          'jumprope_t2',
+          'hybrid_bike_jump_t1',
+          'hybrid_bike_jump_t3',
+        ],
       ),
       RankNode(
         id: 'hybrid_bike_jump_t3',
@@ -562,7 +717,10 @@ class RankRepository {
         description: 'Sua frequência cardíaca é uma máquina estável perfeita.',
         x: 423,
         y: 336,
-        requirements: {ActivityModality.stationaryBike: 4000, ActivityModality.jumpRope: 4000},
+        requirements: {
+          ActivityModality.stationaryBike: 4000,
+          ActivityModality.jumpRope: 4000,
+        },
         category: 'hybrid',
         connections: ['bike_t3', 'jumprope_t3', 'hybrid_bike_jump_t2'],
       ),
@@ -574,7 +732,10 @@ class RankRepository {
         description: 'Absorvendo impacto do salto com um core super estável.',
         x: 0,
         y: 180,
-        requirements: {ActivityModality.jumpRope: 300, ActivityModality.plank: 300},
+        requirements: {
+          ActivityModality.jumpRope: 300,
+          ActivityModality.plank: 300,
+        },
         category: 'hybrid',
         connections: ['jumprope_t1', 'plank_t1', 'hybrid_jump_plank_t2'],
       ),
@@ -584,17 +745,29 @@ class RankRepository {
         description: 'Tensão isométrica com explosão de saltos sincronizada.',
         x: 0,
         y: 360,
-        requirements: {ActivityModality.jumpRope: 1500, ActivityModality.plank: 1500},
+        requirements: {
+          ActivityModality.jumpRope: 1500,
+          ActivityModality.plank: 1500,
+        },
         category: 'hybrid',
-        connections: ['jumprope_t2', 'plank_t2', 'hybrid_jump_plank_t1', 'hybrid_jump_plank_t3'],
+        connections: [
+          'jumprope_t2',
+          'plank_t2',
+          'hybrid_jump_plank_t1',
+          'hybrid_jump_plank_t3',
+        ],
       ),
       RankNode(
         id: 'hybrid_jump_plank_t3',
         title: 'Metrônomo Inquebrável',
-        description: 'Seu core e pernas trabalham como relógio suíço de titânio.',
+        description:
+            'Seu core e pernas trabalham como relógio suíço de titânio.',
         x: 0,
         y: 540,
-        requirements: {ActivityModality.jumpRope: 4000, ActivityModality.plank: 4000},
+        requirements: {
+          ActivityModality.jumpRope: 4000,
+          ActivityModality.plank: 4000,
+        },
         category: 'hybrid',
         connections: ['jumprope_t3', 'plank_t3', 'hybrid_jump_plank_t2'],
       ),
@@ -606,7 +779,10 @@ class RankRepository {
         description: 'A base sólida para qualquer movimento com peso corporal.',
         x: -141,
         y: 112,
-        requirements: {ActivityModality.plank: 300, ActivityModality.pushUp: 300},
+        requirements: {
+          ActivityModality.plank: 300,
+          ActivityModality.pushUp: 300,
+        },
         category: 'hybrid',
         connections: ['plank_t1', 'calis_t1', 'hybrid_plank_calis_t2'],
       ),
@@ -616,17 +792,29 @@ class RankRepository {
         description: 'Postura inabalável in prancha e flexões ultra pesadas.',
         x: -282,
         y: 224,
-        requirements: {ActivityModality.plank: 1500, ActivityModality.pushUp: 1500},
+        requirements: {
+          ActivityModality.plank: 1500,
+          ActivityModality.pushUp: 1500,
+        },
         category: 'hybrid',
-        connections: ['plank_t2', 'calis_t2', 'hybrid_plank_calis_t1', 'hybrid_plank_calis_t3'],
+        connections: [
+          'plank_t2',
+          'calis_t2',
+          'hybrid_plank_calis_t1',
+          'hybrid_plank_calis_t3',
+        ],
       ),
       RankNode(
         id: 'hybrid_plank_calis_t3',
         title: 'Gravidade Zero Absoluta',
-        description: 'Sua estabilidade corporal permite manter qualquer posição no espaço.',
+        description:
+            'Sua estabilidade corporal permite manter qualquer posição no espaço.',
         x: -423,
         y: 336,
-        requirements: {ActivityModality.plank: 4000, ActivityModality.pushUp: 4000},
+        requirements: {
+          ActivityModality.plank: 4000,
+          ActivityModality.pushUp: 4000,
+        },
         category: 'hybrid',
         connections: ['plank_t3', 'calis_t3', 'hybrid_plank_calis_t2'],
       ),
@@ -635,7 +823,8 @@ class RankRepository {
       RankNode(
         id: 'hybrid_calis_gym_t1',
         title: 'Escultor Corporal',
-        description: 'Combinando pesos de academia com o controle do peso corporal.',
+        description:
+            'Combinando pesos de academia com o controle do peso corporal.',
         x: -176,
         y: -40,
         requirements: {ActivityModality.pushUp: 300, ActivityModality.gym: 300},
@@ -645,20 +834,33 @@ class RankRepository {
       RankNode(
         id: 'hybrid_calis_gym_t2',
         title: 'Mestre da Sobrecarga',
-        description: 'Força e controle estético trabalham juntos de forma explosiva.',
+        description:
+            'Força e controle estético trabalham juntos de forma explosiva.',
         x: -352,
         y: -80,
-        requirements: {ActivityModality.pushUp: 1500, ActivityModality.gym: 1500},
+        requirements: {
+          ActivityModality.pushUp: 1500,
+          ActivityModality.gym: 1500,
+        },
         category: 'hybrid',
-        connections: ['calis_t2', 'gym_t2', 'hybrid_calis_gym_t1', 'hybrid_calis_gym_t3'],
+        connections: [
+          'calis_t2',
+          'gym_t2',
+          'hybrid_calis_gym_t1',
+          'hybrid_calis_gym_t3',
+        ],
       ),
       RankNode(
         id: 'hybrid_calis_gym_t3',
         title: 'Colosso Estético Absoluto',
-        description: 'O físico perfeito que alia a flexibilidade com força bruta insana.',
+        description:
+            'O físico perfeito que alia a flexibilidade com força bruta insana.',
         x: -528,
         y: -120,
-        requirements: {ActivityModality.pushUp: 4000, ActivityModality.gym: 4000},
+        requirements: {
+          ActivityModality.pushUp: 4000,
+          ActivityModality.gym: 4000,
+        },
         category: 'hybrid',
         connections: ['calis_t3', 'gym_t3', 'hybrid_calis_gym_t2'],
       ),

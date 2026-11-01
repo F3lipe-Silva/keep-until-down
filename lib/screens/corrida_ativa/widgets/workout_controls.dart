@@ -32,11 +32,24 @@ class WorkoutControls extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              IconButton(onPressed: onSkipPrevious, icon: const Icon(Icons.skip_previous), color: AppColors.primary),
+              IconButton(
+                onPressed: onSkipPrevious,
+                icon: const Icon(Icons.skip_previous),
+                color: AppColors.primary,
+              ),
               const SizedBox(width: 20),
-              IconButton(onPressed: onTogglePause, icon: Icon(isPaused ? Icons.play_arrow : Icons.pause), color: AppColors.primary, iconSize: 40,),
+              IconButton(
+                onPressed: onTogglePause,
+                icon: Icon(isPaused ? Icons.play_arrow : Icons.pause),
+                color: AppColors.primary,
+                iconSize: 40,
+              ),
               const SizedBox(width: 20),
-              IconButton(onPressed: onSkipNext, icon: const Icon(Icons.skip_next), color: AppColors.primary),
+              IconButton(
+                onPressed: onSkipNext,
+                icon: const Icon(Icons.skip_next),
+                color: AppColors.primary,
+              ),
             ],
           ),
           const SizedBox(height: 10),

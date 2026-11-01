@@ -21,7 +21,10 @@ class LiveMapView extends StatelessWidget {
               SizedBox(height: 16),
               Text(
                 "Aguardando sinal de GPS...",
-                style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 13),
+                style: TextStyle(
+                  color: AppColors.onSurfaceVariant,
+                  fontSize: 13,
+                ),
               ),
             ],
           ),
@@ -33,13 +36,11 @@ class LiveMapView extends StatelessWidget {
     final currentPoint = LatLng(path.last['lat']!, path.last['lng']!);
 
     return FlutterMap(
-      options: MapOptions(
-        initialCenter: currentPoint,
-        initialZoom: 16,
-      ),
+      options: MapOptions(initialCenter: currentPoint, initialZoom: 16),
       children: [
         TileLayer(
-          urlTemplate: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+          urlTemplate:
+              'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
           subdomains: const ['a', 'b', 'c', 'd'],
           userAgentPackageName: 'com.example.keepuntildown',
         ),
@@ -78,7 +79,7 @@ class LiveMapView extends StatelessWidget {
                       color: AppColors.primaryContainer.withValues(alpha: 0.5),
                       blurRadius: 10,
                       spreadRadius: 3,
-                    )
+                    ),
                   ],
                 ),
               ),
