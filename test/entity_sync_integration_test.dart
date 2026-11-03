@@ -68,7 +68,7 @@ void main() {
 
         await local.replaceActiveData({
           'profile': {'name': 'Sync Test'},
-          'goal': {'weeklyGoalKm': 25.0},
+          'goal': {'weeklyGoalKm': 25.0, 'weeklyTrainingDays': 5},
           'quickActivityShortcuts': ['run', 'walk', 'treadmill'],
           'weeklyRoutine': [
             {'dayIndex': 0, 'title': 'Descanso', 'type': 'rest'},
@@ -157,6 +157,9 @@ void main() {
         final restored = await NormalizedDataProjector().sync();
         expect(restored, isTrue);
         expect((local.read('profile') as Map?)?['name'], 'Sync Test');
+        final restoredGoal = local.read('goal') as Map?;
+        expect(restoredGoal?['weeklyGoalKm'], 25.0);
+        expect(restoredGoal?['weeklyTrainingDays'], 5);
         expect(local.read('workouts'), hasLength(1));
         expect(local.read('shoes'), hasLength(1));
         expect((local.read('gym') as Map?)?['sheets'], hasLength(1));
@@ -173,7 +176,12 @@ void main() {
         expect(afterDelete, isTrue);
         expect(local.read('workouts'), isEmpty);
       } finally {
-        for (final table in const ['workouts', 'shoes', 'goals', 'user_profile']) {
+        for (final table in const [
+          'workouts',
+          'shoes',
+          'goals',
+          'user_profile',
+        ]) {
           for (final row in await _listRows(table)) {
             try {
               await AppwriteService.tables.deleteRow(
@@ -205,5 +213,3 @@ Future<List<Row>> _listRows(String tableId) async {
     return const [];
   }
 }
-
-

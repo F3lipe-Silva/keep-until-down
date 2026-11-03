@@ -47,7 +47,11 @@ void main() {
     );
     expect(scrollable.position.pixels, greaterThan(0));
 
-    final todayLabel = tester.getRect(find.text('SAB'));
+    final now = DateTime.now();
+    const weekdayLabels = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SAB'];
+    final todayLabel = tester.getRect(
+      find.text(weekdayLabels[now.weekday % 7]),
+    );
     expect(todayLabel.top, greaterThanOrEqualTo(0));
     expect(todayLabel.bottom, lessThanOrEqualTo(640));
     expect(tester.takeException(), isNull);

@@ -5,7 +5,7 @@ void main() {
   test('projects each domain into stable, unique entity keys', () {
     final data = <String, dynamic>{
       'profile': {'name': 'Felipe', 'selectedTitle': null},
-      'goal': {'weeklyGoalKm': 30.0},
+      'goal': {'weeklyGoalKm': 30.0, 'weeklyTrainingDays': 5},
       'quickActivityShortcuts': ['run', 'walk', 'treadmill'],
       'weeklyRoutine': [
         {'dayIndex': 0, 'title': 'Descanso', 'type': 'rest'},
@@ -111,6 +111,7 @@ void main() {
 
     final merged = mergeProjectedEntities({}, first);
     expect((merged['profile'] as Map)['name'], 'Felipe');
+    expect((merged['goal'] as Map)['weeklyTrainingDays'], 5);
     expect(merged['weeklyRoutine'], hasLength(2));
     expect(merged['workouts'], hasLength(1));
     expect(merged['shoes'], hasLength(1));
@@ -137,5 +138,30 @@ void main() {
       ),
     ]);
     expect(deleted['workouts'], isEmpty);
+  });
+
+  test('goal merge preserves settings that are local-only', () {
+    final merged = mergeProjectedEntities(
+      {
+        'goal': {
+          'weeklyGoalKm': 20.0,
+          'weeklyTrainingDays': 3,
+          'isDistanceGoalEnabled': true,
+          'selectedPlanTitle': 'Plano 5K',
+        },
+      },
+      [
+        ProjectedEntity(
+          type: 'goal',
+          key: 'goal',
+          payload: {'weeklyGoalKm': 20.0, 'weeklyTrainingDays': 5},
+        ),
+      ],
+    );
+
+    final goal = merged['goal'] as Map;
+    expect(goal['weeklyTrainingDays'], 5);
+    expect(goal['isDistanceGoalEnabled'], isTrue);
+    expect(goal['selectedPlanTitle'], 'Plano 5K');
   });
 }

@@ -24,9 +24,12 @@ Future<List<GymExercise>?> showExercisePickerSheet({
     backgroundColor: Colors.transparent,
     builder: (ctx) {
       final media = MediaQuery.of(ctx);
-      final height = (media.size.height - media.viewInsets.bottom) * 0.92;
+      final keyboard = media.viewInsets.bottom;
+      // Com o teclado aberto o sheet aproveita quase toda a área livre.
+      final available = media.size.height - keyboard;
+      final height = available * (keyboard > 0 ? 0.99 : 0.92);
       return Padding(
-        padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
+        padding: EdgeInsets.only(bottom: keyboard),
         child: SizedBox(
           height: height,
           child: ExercisePickerSheet(
@@ -64,10 +67,15 @@ class ExercisePickerSheet extends StatefulWidget {
 
 class _ExercisePickerSheetState extends State<ExercisePickerSheet> {
   final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocus = FocusNode();
   final List<GymExercise> _selected = [];
 
   late List<String> _groups;
   String _selectedGroup = 'Todos';
+
+  /// Com o teclado aberto os filtros ficam recolhidos por padrão para sobrar
+  /// espaço para a lista de exercícios.
+  bool _filtersExpanded = false;
 
   @override
   void initState() {
@@ -98,11 +106,15 @@ class _ExercisePickerSheetState extends State<ExercisePickerSheet> {
     }
 
     _searchController.addListener(() => setState(() {}));
+    _searchFocus.addListener(() {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
   void dispose() {
     _searchController.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
@@ -176,6 +188,103 @@ class _ExercisePickerSheetState extends State<ExercisePickerSheet> {
                 : AppColors.outlineVariant.withValues(alpha: 0.3),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildCompactToggleChip({required bool expanded}) {
+    final hasFilter = _selectedGroup != 'Todos';
+    final highlighted = hasFilter || expanded;
+
+    return InkWell(
+      onTap: () => setState(() => _filtersExpanded = !expanded),
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        decoration: BoxDecoration(
+          color: highlighted
+              ? AppColors.primaryContainer.withValues(alpha: 0.15)
+              : AppColors.surfaceContainer,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: highlighted
+                ? AppColors.primaryContainer
+                : AppColors.outlineVariant.withValues(alpha: 0.3),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.tune,
+              size: 15,
+              color: highlighted
+                  ? AppColors.primaryContainer
+                  : AppColors.onSurfaceVariant,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              expanded ? 'OCULTAR' : 'FILTROS',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 0.6,
+                fontFamily: 'Anybody',
+                color: highlighted
+                    ? AppColors.primary
+                    : AppColors.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Versão de uma linha dos filtros, usada enquanto o teclado está aberto.
+  Widget _buildCompactFilterBar() {
+    if (!_filtersExpanded) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 2),
+        child: Row(
+          children: [
+            _buildCompactToggleChip(expanded: false),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                _selectedGroup == 'Todos'
+                    ? 'Nenhum filtro aplicado'
+                    : _selectedGroup,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: _selectedGroup == 'Todos'
+                      ? AppColors.onSurfaceVariant.withValues(alpha: 0.6)
+                      : AppColors.primary,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 2),
+      child: Row(
+        children: [
+          _buildCompactToggleChip(expanded: true),
+          const SizedBox(width: 10),
+          for (final group in _groups)
+            _buildChip(
+              label: group,
+              isSelected: _selectedGroup == group,
+              onTap: () => setState(() => _selectedGroup = group),
+            ),
+        ],
       ),
     );
   }
@@ -444,6 +553,8 @@ class _ExercisePickerSheetState extends State<ExercisePickerSheet> {
 
   Widget _buildFooter() {
     final hasSelection = _selected.isNotEmpty;
+    final keyboardOpen =
+        _searchFocus.hasFocus || MediaQuery.viewInsetsOf(context).bottom > 0;
     final label = widget.multiSelect
         ? (hasSelection
               ? 'ADICIONAR (${_selected.length}) EXERCÍCIO${_selected.length > 1 ? 'S' : ''}'
@@ -451,7 +562,12 @@ class _ExercisePickerSheetState extends State<ExercisePickerSheet> {
         : (hasSelection ? 'SUBSTITUIR EXERCÍCIO' : 'SELECIONE UM EXERCÍCIO');
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        keyboardOpen ? 8 : 12,
+        16,
+        keyboardOpen ? 8 : 14,
+      ),
       decoration: BoxDecoration(
         color: AppColors.surfaceContainerHigh,
         border: Border(
@@ -471,7 +587,7 @@ class _ExercisePickerSheetState extends State<ExercisePickerSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildSelectedPreview(),
+          if (!keyboardOpen) _buildSelectedPreview(),
           ElevatedButton(
             onPressed: hasSelection
                 ? () =>
@@ -484,7 +600,7 @@ class _ExercisePickerSheetState extends State<ExercisePickerSheet> {
               disabledForegroundColor: AppColors.onSurfaceVariant.withValues(
                 alpha: 0.4,
               ),
-              minimumSize: const Size(double.infinity, 50),
+              minimumSize: Size(double.infinity, keyboardOpen ? 46 : 50),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -500,13 +616,18 @@ class _ExercisePickerSheetState extends State<ExercisePickerSheet> {
                   size: 20,
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  label,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                    letterSpacing: 0.5,
-                    fontFamily: 'Anybody',
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                      letterSpacing: 0.5,
+                      fontFamily: 'Anybody',
+                    ),
                   ),
                 ),
               ],
@@ -526,6 +647,12 @@ class _ExercisePickerSheetState extends State<ExercisePickerSheet> {
       grouped.putIfAbsent(exercise.muscleGroup, () => []).add(exercise);
     }
 
+    // Com o teclado aberto o cabeçalho fica mais baixo e os filtros são
+    // recolhidos, garantindo área útil para a lista.
+    final keyboardOpen =
+        _searchFocus.hasFocus || MediaQuery.viewInsetsOf(context).bottom > 0;
+    final compactFilters = keyboardOpen && !_filtersExpanded;
+
     return Container(
       decoration: const BoxDecoration(
         color: AppColors.surfaceContainerHigh,
@@ -534,126 +661,175 @@ class _ExercisePickerSheetState extends State<ExercisePickerSheet> {
       clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
-          // Alça de arraste
-          Padding(
-            padding: const EdgeInsets.only(top: 10, bottom: 4),
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppColors.outlineVariant.withValues(alpha: 0.4),
-                borderRadius: BorderRadius.circular(2),
+          // Com o teclado aberto, alça e título são ocultados; o fechar vai
+          // para o lado da busca e sobra mais espaço para a lista.
+          if (!keyboardOpen) ...[
+            // Alça de arraste
+            Padding(
+              padding: const EdgeInsets.only(top: 10, bottom: 2),
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.outlineVariant.withValues(alpha: 0.4),
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
             ),
-          ),
 
-          // Cabeçalho
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 12, 4),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        widget.title,
-                        style: const TextStyle(
-                          fontFamily: 'Anybody',
-                          fontSize: 17,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.primary,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                      if (widget.subtitle != null) ...[
-                        const SizedBox(height: 2),
+            // Cabeçalho
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 12, 0),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         Text(
-                          'Substituindo "${widget.subtitle}"',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: AppColors.onSurfaceVariant.withValues(
-                              alpha: 0.8,
-                            ),
-                            fontSize: 12,
+                          widget.title,
+                          style: const TextStyle(
+                            fontFamily: 'Anybody',
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.primary,
+                            letterSpacing: 0.5,
                           ),
                         ),
+                        if (widget.subtitle != null) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            'Substituindo "${widget.subtitle}"',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: AppColors.onSurfaceVariant.withValues(
+                                alpha: 0.8,
+                              ),
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
-                IconButton(
-                  icon: const Icon(
-                    Icons.close,
-                    color: AppColors.onSurfaceVariant,
+                  IconButton(
+                    icon: const Icon(
+                      Icons.close,
+                      color: AppColors.onSurfaceVariant,
+                      size: 20,
+                    ),
+                    tooltip: 'Fechar',
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: 36,
+                      minHeight: 36,
+                    ),
+                    onPressed: () => Navigator.pop(context),
                   ),
-                  tooltip: 'Fechar',
-                  onPressed: () => Navigator.pop(context),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
+          ],
 
           // Busca
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-            child: TextField(
-              controller: _searchController,
-              style: const TextStyle(color: AppColors.primary),
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                hintText: 'Buscar exercício...',
-                hintStyle: const TextStyle(color: AppColors.onSurfaceVariant),
-                prefixIcon: const Icon(
-                  Icons.search,
-                  color: AppColors.onSurfaceVariant,
-                ),
-                suffixIcon: _searchController.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(
-                          Icons.clear,
-                          color: AppColors.onSurfaceVariant,
+            padding: EdgeInsets.fromLTRB(
+              16,
+              8,
+              keyboardOpen ? 6 : 16,
+              keyboardOpen ? 4 : 8,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _searchController,
+                    focusNode: _searchFocus,
+                    style: const TextStyle(color: AppColors.primary),
+                    textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(
+                      hintText: 'Buscar exercício...',
+                      hintStyle: const TextStyle(
+                        color: AppColors.onSurfaceVariant,
+                      ),
+                      isDense: keyboardOpen,
+                      prefixIcon: const Icon(
+                        Icons.search,
+                        color: AppColors.onSurfaceVariant,
+                      ),
+                      suffixIcon: _searchController.text.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(
+                                Icons.clear,
+                                color: AppColors.onSurfaceVariant,
+                              ),
+                              onPressed: _searchController.clear,
+                            )
+                          : null,
+                      filled: true,
+                      fillColor: AppColors.surfaceContainer,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 0),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(
+                          color: AppColors.outlineVariant.withValues(
+                            alpha: 0.3,
+                          ),
                         ),
-                        onPressed: _searchController.clear,
-                      )
-                    : null,
-                filled: true,
-                fillColor: AppColors.surfaceContainer,
-                contentPadding: const EdgeInsets.symmetric(vertical: 0),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(
-                    color: AppColors.outlineVariant.withValues(alpha: 0.3),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(
+                          color: AppColors.primaryContainer,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(
-                    color: AppColors.primaryContainer,
+                if (keyboardOpen) ...[
+                  const SizedBox(width: 2),
+                  IconButton(
+                    icon: const Icon(
+                      Icons.keyboard_arrow_down,
+                      color: AppColors.onSurfaceVariant,
+                      size: 26,
+                    ),
+                    tooltip: 'Fechar',
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: 40,
+                      minHeight: 40,
+                    ),
+                    onPressed: () => Navigator.pop(context),
                   ),
-                ),
-              ),
+                ],
+              ],
             ),
           ),
 
           // Filtros
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
-            child: Row(
-              children: [
-                for (final group in _groups)
-                  _buildChip(
-                    label: group,
-                    isSelected: _selectedGroup == group,
-                    onTap: () => setState(() => _selectedGroup = group),
-                  ),
-              ],
+          if (compactFilters)
+            _buildCompactFilterBar()
+          else
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+              child: Row(
+                children: [
+                  for (final group in _groups)
+                    _buildChip(
+                      label: group,
+                      isSelected: _selectedGroup == group,
+                      onTap: () => setState(() => _selectedGroup = group),
+                    ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
+          SizedBox(height: keyboardOpen ? 4 : 8),
 
           // Lista
           Expanded(
@@ -664,9 +840,9 @@ class _ExercisePickerSheetState extends State<ExercisePickerSheet> {
                       Icon(
                         Icons.search_off,
                         color: AppColors.outlineVariant.withValues(alpha: 0.8),
-                        size: 56,
+                        size: keyboardOpen ? 36 : 56,
                       ),
-                      const SizedBox(height: 12),
+                      SizedBox(height: keyboardOpen ? 6 : 12),
                       const Text(
                         'Nenhum exercício encontrado',
                         style: TextStyle(
@@ -676,20 +852,29 @@ class _ExercisePickerSheetState extends State<ExercisePickerSheet> {
                           fontFamily: 'Anybody',
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Tente outro termo ou filtro.',
-                        style: TextStyle(
-                          color: AppColors.onSurfaceVariant.withValues(
-                            alpha: 0.7,
+                      if (!keyboardOpen) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          'Tente outro termo ou filtro.',
+                          style: TextStyle(
+                            color: AppColors.onSurfaceVariant.withValues(
+                              alpha: 0.7,
+                            ),
+                            fontSize: 12,
                           ),
-                          fontSize: 12,
                         ),
-                      ),
+                      ],
                     ],
                   )
                 : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      0,
+                      16,
+                      keyboardOpen ? 4 : 12,
+                    ),
                     itemCount: grouped.keys.length,
                     itemBuilder: (context, idx) {
                       final groupName = grouped.keys.elementAt(idx);

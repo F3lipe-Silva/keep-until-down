@@ -19,6 +19,7 @@ import '../corrida_ativa/corrida_ativa_screen.dart';
 import '../rotina/cardio_plan_helper.dart';
 import '../../widgets/profile_avatar_button.dart';
 import '../../widgets/sync_status_indicator.dart';
+import 'widgets/weekly_streak_card.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -33,6 +34,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void initState() {
     super.initState();
+    GoalRepository().addListener(_handleGoalChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted &&
           !_sundayAlertShown &&
@@ -41,6 +43,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
         NotificationService.showSundayAlert();
       }
     });
+  }
+
+  void _handleGoalChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    GoalRepository().removeListener(_handleGoalChanged);
+    super.dispose();
   }
 
   Future<void> _loadData() async {
@@ -78,6 +90,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
       (sum, w) => sum + (w.distance ?? 0),
     );
     final weeklySeconds = weekly.fold<int>(0, (sum, w) => sum + w.totalSeconds);
+    // Rotina usa 0 = domingo; DateTime usa 7 = domingo.
+    final restWeekdays = WeeklyRoutineRepository().routineDays
+        .where((day) => day.type == 'rest')
+        .map((day) => day.dayIndex == 0 ? DateTime.sunday : day.dayIndex)
+        .toSet();
     final latest = workouts.isEmpty
         ? null
         : (workouts.toList()..sort((a, b) => b.date.compareTo(a.date))).first;
@@ -150,10 +167,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                   const Row(
                     mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SyncStatusIndicator(),
-                      ProfileAvatarButton(),
-                    ],
+                    children: [SyncStatusIndicator(), ProfileAvatarButton()],
                   ),
                 ],
               ),
@@ -182,6 +196,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     icon: Icons.schedule_outlined,
                   ),
                 ],
+              ),
+              const SizedBox(height: 12),
+              WeeklyStreakCard(
+                workouts: weekly,
+                today: now,
+                restWeekdays: restWeekdays,
+                weeklyTarget: GoalRepository().weeklyTrainingDays,
               ),
               if (GoalRepository().isDistanceGoalEnabled) ...[
                 const SizedBox(height: 12),

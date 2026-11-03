@@ -19,6 +19,7 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   late bool _distanceGoalEnabled;
   late double _weeklyGoalKm;
+  late int _weeklyTrainingDays;
   late String _userName;
 
   @override
@@ -30,6 +31,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void _loadValues() {
     _distanceGoalEnabled = GoalRepository().isDistanceGoalEnabled;
     _weeklyGoalKm = GoalRepository().weeklyGoalKm;
+    _weeklyTrainingDays = GoalRepository().weeklyTrainingDays;
     _userName = ProfileRepository().name;
   }
 
@@ -119,6 +121,94 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: const Text('SALVAR'),
           ),
         ],
+      ),
+    );
+  }
+
+  void _showEditWeeklyTrainingDaysDialog() {
+    var selected = _weeklyTrainingDays;
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          backgroundColor: AppColors.surfaceContainerHigh,
+          title: const Text(
+            'Meta semanal de treinos',
+            style: TextStyle(
+              color: AppColors.primary,
+              fontFamily: 'Anybody',
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Quantos dias você vai treinar por semana?',
+                style: TextStyle(color: AppColors.onSurfaceVariant),
+              ),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (var days = 1; days <= 7; days++)
+                    ChoiceChip(
+                      label: Text('$days'),
+                      selected: selected == days,
+                      onSelected: (_) => setDialogState(() => selected = days),
+                      selectedColor: AppColors.primaryContainer,
+                      backgroundColor: AppColors.surfaceContainer,
+                      labelStyle: TextStyle(
+                        color: selected == days
+                            ? AppColors.onPrimaryFixed
+                            : AppColors.primary,
+                        fontWeight: FontWeight.bold,
+                        fontFamily: 'JetBrains Mono',
+                      ),
+                      side: BorderSide(
+                        color: selected == days
+                            ? AppColors.primaryContainer
+                            : AppColors.outlineVariant.withValues(alpha: 0.4),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(
+                '${7 - selected} dia(s) de descanso por semana. '
+                'Se passar desse limite, a sequência da semana zera.',
+                style: const TextStyle(
+                  color: AppColors.onSurfaceVariant,
+                  fontSize: 12,
+                  height: 1.35,
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text(
+                'CANCELAR',
+                style: TextStyle(color: AppColors.onSurfaceVariant),
+              ),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                setState(() => _weeklyTrainingDays = selected);
+                if (ctx.mounted) Navigator.pop(ctx);
+                await GoalRepository().setWeeklyTrainingDays(selected);
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primaryContainer,
+                foregroundColor: AppColors.onPrimaryFixed,
+              ),
+              child: const Text('SALVAR'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -489,6 +579,43 @@ class _SettingsScreenState extends State<SettingsScreen> {
             clipBehavior: Clip.antiAlias,
             child: Column(
               children: [
+                ListTile(
+                  leading: const Icon(
+                    Icons.calendar_month_outlined,
+                    size: 20,
+                    color: AppColors.primaryContainer,
+                  ),
+                  title: const Text(
+                    'Meta semanal de treinos',
+                    style: TextStyle(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 15,
+                    ),
+                  ),
+                  subtitle: Text(
+                    '$_weeklyTrainingDays dias por semana • '
+                    '${7 - _weeklyTrainingDays} de descanso',
+                    style: const TextStyle(
+                      color: AppColors.primaryContainer,
+                      fontWeight: FontWeight.bold,
+                      fontFamily: 'JetBrains Mono',
+                      fontSize: 12,
+                    ),
+                  ),
+                  trailing: const Icon(
+                    Icons.edit_outlined,
+                    size: 20,
+                    color: AppColors.onSurfaceVariant,
+                  ),
+                  onTap: _showEditWeeklyTrainingDaysDialog,
+                ),
+                const Divider(
+                  height: 1,
+                  indent: 16,
+                  endIndent: 16,
+                  color: AppColors.surfaceContainerHigh,
+                ),
                 SwitchListTile(
                   title: const Text(
                     'Meta semanal de distância',

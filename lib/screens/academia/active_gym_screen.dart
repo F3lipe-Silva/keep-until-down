@@ -634,6 +634,10 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
   Widget build(BuildContext context) {
     final elapsedTimeStr = _formatDuration(_stopwatch.elapsed);
 
+    // Detectado no contexto da tela (fora do Scaffold), porque o Scaffold
+    // remove o viewInsets do corpo quando redimensiona para o teclado.
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+
     int completedSetsCount = 0;
     int totalSetsCount = 0;
     int completedExercisesCount = 0;
@@ -664,164 +668,169 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
       },
       child: Scaffold(
         backgroundColor: AppColors.background,
-        appBar: AppBar(
-          backgroundColor: AppColors.background,
-          elevation: 0,
-          leading: IconButton(
-            icon: const Icon(Icons.close, color: AppColors.primary),
-            onPressed: () async {
-              final navigator = Navigator.of(context);
-              final shouldPop = await _onWillPop();
-              if (shouldPop) {
-                navigator.pop();
-              }
-            },
-          ),
-          title: Text(
-            widget.sheet.name.toUpperCase(),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontFamily: 'Anybody',
-              fontWeight: FontWeight.w900,
-              color: AppColors.primaryContainer,
-              fontSize: 16,
-            ),
-          ),
-          actions: _isRestTimerActive
-              ? null
-              : [
-                  IconButton(
-                    icon: const Icon(
-                      Icons.add,
-                      color: AppColors.primaryContainer,
-                    ),
-                    tooltip: 'Adicionar exercício',
-                    onPressed: _addExercise,
+        // Durante o descanso o AppBar some para o overlay ocupar a tela toda.
+        appBar: _isRestTimerActive
+            ? null
+            : AppBar(
+                backgroundColor: AppColors.background,
+                elevation: 0,
+                leading: IconButton(
+                  icon: const Icon(Icons.close, color: AppColors.primary),
+                  onPressed: () async {
+                    final navigator = Navigator.of(context);
+                    final shouldPop = await _onWillPop();
+                    if (shouldPop) {
+                      navigator.pop();
+                    }
+                  },
+                ),
+                title: Text(
+                  widget.sheet.name.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: 'Anybody',
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.primaryContainer,
+                    fontSize: 16,
                   ),
-                  const SizedBox(width: 8),
-                  IconButton(
-                    icon: const Icon(
-                      Icons.swap_horiz_rounded,
-                      color: AppColors.primaryContainer,
-                    ),
-                    tooltip: 'Substituir exercício',
-                    onPressed: _showReplaceExercisePicker,
-                  ),
-                  const SizedBox(width: 8),
-                  PopupMenuButton<String>(
-                    icon: const Icon(
-                      Icons.more_vert,
-                      color: AppColors.onSurfaceVariant,
-                    ),
-                    tooltip: 'Mais opções',
-                    onSelected: (value) {
-                      if (value == 'remove_exercise') {
-                        _showRemoveExerciseDialog();
-                      }
-                    },
-                    itemBuilder: (_) => [
-                      const PopupMenuItem(
-                        value: 'remove_exercise',
-                        child: Text('Remover exercício atual'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(width: 4),
-                ],
-        ),
+                ),
+                actions: _isRestTimerActive
+                    ? null
+                    : [
+                        IconButton(
+                          icon: const Icon(
+                            Icons.add,
+                            color: AppColors.primaryContainer,
+                          ),
+                          tooltip: 'Adicionar exercício',
+                          onPressed: _addExercise,
+                        ),
+                        const SizedBox(width: 8),
+                        IconButton(
+                          icon: const Icon(
+                            Icons.swap_horiz_rounded,
+                            color: AppColors.primaryContainer,
+                          ),
+                          tooltip: 'Substituir exercício',
+                          onPressed: _showReplaceExercisePicker,
+                        ),
+                        const SizedBox(width: 8),
+                        PopupMenuButton<String>(
+                          icon: const Icon(
+                            Icons.more_vert,
+                            color: AppColors.onSurfaceVariant,
+                          ),
+                          tooltip: 'Mais opções',
+                          onSelected: (value) {
+                            if (value == 'remove_exercise') {
+                              _showRemoveExerciseDialog();
+                            }
+                          },
+                          itemBuilder: (_) => [
+                            const PopupMenuItem(
+                              value: 'remove_exercise',
+                              child: Text('Remover exercício atual'),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(width: 4),
+                      ],
+              ),
         body: Stack(
           children: [
             Column(
               children: [
-                // Timer & Volume Header
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 8,
-                    horizontal: 12,
-                  ),
-                  color: AppColors.surfaceContainerLow,
-                  child: Wrap(
-                    alignment: WrapAlignment.spaceAround,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    runSpacing: 4,
-                    children: [
-                      _buildHeaderStat(
-                        'TEMPO',
-                        elapsedTimeStr,
-                        _isWorkoutPaused
-                            ? Icons.pause_circle_filled
-                            : Icons.timer_outlined,
-                        valueColor: AppColors.primary,
-                      ),
-                      if (!_isRestTimerActive)
-                        IconButton(
-                          icon: Icon(
-                            _isWorkoutPaused ? Icons.play_arrow : Icons.pause,
-                            color: AppColors.onSurfaceVariant,
-                            size: 18,
-                          ),
-                          onPressed: _toggleWorkoutPause,
-                          tooltip: _isWorkoutPaused
-                              ? 'Retomar treino'
-                              : 'Pausar treino',
+                // Timer & Volume Header (oculto com o teclado aberto para
+                // liberar espaço para as séries)
+                if (!keyboardOpen)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 8,
+                      horizontal: 12,
+                    ),
+                    color: AppColors.surfaceContainerLow,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceAround,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      runSpacing: 4,
+                      children: [
+                        _buildHeaderStat(
+                          'TEMPO',
+                          elapsedTimeStr,
+                          _isWorkoutPaused
+                              ? Icons.pause_circle_filled
+                              : Icons.timer_outlined,
+                          valueColor: AppColors.primary,
                         ),
-                      _buildHeaderStat(
-                        'EXERCÍCIOS',
-                        '$completedExercisesCount/$totalExercisesCount',
-                        Icons.done_all_rounded,
-                        valueColor: AppColors.primaryContainer,
-                      ),
-                      _buildHeaderStat(
-                        'VOLUME',
-                        '${_calculateTotalVolume().toStringAsFixed(0)} kg',
-                        Icons.fitness_center_rounded,
-                        valueColor: Colors.amberAccent,
-                      ),
-                      Tooltip(
-                        message: 'Descanso entre séries e exercícios',
-                        child: GestureDetector(
-                          onTap: _showRestSettings,
-                          behavior: HitTestBehavior.opaque,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.timer_outlined,
-                                color: AppColors.onSurfaceVariant,
-                                size: 20,
-                              ),
-                              const SizedBox(width: 4),
-                              Column(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'S ${_restBetweenSetsSeconds}s',
-                                    style: const TextStyle(
-                                      color: AppColors.onSurfaceVariant,
-                                      fontSize: 8,
-                                      fontWeight: FontWeight.bold,
+                        if (!_isRestTimerActive)
+                          IconButton(
+                            icon: Icon(
+                              _isWorkoutPaused ? Icons.play_arrow : Icons.pause,
+                              color: AppColors.onSurfaceVariant,
+                              size: 18,
+                            ),
+                            onPressed: _toggleWorkoutPause,
+                            tooltip: _isWorkoutPaused
+                                ? 'Retomar treino'
+                                : 'Pausar treino',
+                          ),
+                        _buildHeaderStat(
+                          'EXERCÍCIOS',
+                          '$completedExercisesCount/$totalExercisesCount',
+                          Icons.done_all_rounded,
+                          valueColor: AppColors.primaryContainer,
+                        ),
+                        _buildHeaderStat(
+                          'VOLUME',
+                          '${_calculateTotalVolume().toStringAsFixed(0)} kg',
+                          Icons.fitness_center_rounded,
+                          valueColor: Colors.amberAccent,
+                        ),
+                        Tooltip(
+                          message: 'Descanso entre séries e exercícios',
+                          child: GestureDetector(
+                            onTap: _showRestSettings,
+                            behavior: HitTestBehavior.opaque,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.timer_outlined,
+                                  color: AppColors.onSurfaceVariant,
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 4),
+                                Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'S ${_restBetweenSetsSeconds}s',
+                                      style: const TextStyle(
+                                        color: AppColors.onSurfaceVariant,
+                                        fontSize: 8,
+                                        fontWeight: FontWeight.bold,
+                                      ),
                                     ),
-                                  ),
-                                  Text(
-                                    'E ${_restBetweenExercisesSeconds}s',
-                                    style: const TextStyle(
-                                      color: AppColors.onSurfaceVariant,
-                                      fontSize: 8,
-                                      fontWeight: FontWeight.bold,
+                                    Text(
+                                      'E ${_restBetweenExercisesSeconds}s',
+                                      style: const TextStyle(
+                                        color: AppColors.onSurfaceVariant,
+                                        fontSize: 8,
+                                        fontWeight: FontWeight.bold,
+                                      ),
                                     ),
-                                  ),
-                                ],
-                              ),
-                            ],
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
 
                 // Progress Bar
                 Container(
@@ -844,178 +853,168 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
                   ),
                 ),
 
-                // Interactive horizontal exercise pill selector (melhora visibilidade e foco sem perder o restante)
-                Container(
-                  height: 38,
-                  margin: const EdgeInsets.only(top: 4, bottom: 8),
-                  child: ListView.separated(
-                    controller: _exercisePillScrollController,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    scrollDirection: Axis.horizontal,
-                    itemCount: _exercises.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 6),
-                    itemBuilder: (context, i) {
-                      final isActive = i == _currentExerciseIndex;
-                      final isDone = _exercises[i].sets.every(
-                        (s) => s.isCompleted,
-                      );
-                      final ex = _exercises[i];
-                      return InkWell(
-                        key: _exercisePillKeys.putIfAbsent(
-                          i,
-                          () => GlobalKey(),
-                        ),
-                        onTap: () => _goToExercise(i),
-                        borderRadius: BorderRadius.circular(8),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
+                // Interactive horizontal exercise pill selector (some com o
+                // teclado aberto; o nome do exercício continua no card)
+                if (!keyboardOpen)
+                  Container(
+                    height: 38,
+                    margin: const EdgeInsets.only(top: 4, bottom: 8),
+                    child: ListView.separated(
+                      controller: _exercisePillScrollController,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _exercises.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 6),
+                      itemBuilder: (context, i) {
+                        final isActive = i == _currentExerciseIndex;
+                        final isDone = _exercises[i].sets.every(
+                          (s) => s.isCompleted,
+                        );
+                        final ex = _exercises[i];
+                        return InkWell(
+                          key: _exercisePillKeys.putIfAbsent(
+                            i,
+                            () => GlobalKey(),
                           ),
-                          decoration: BoxDecoration(
-                            color: isActive
-                                ? AppColors.primaryContainer.withValues(
-                                    alpha: 0.22,
-                                  )
-                                : (isDone
-                                      ? AppColors.primaryContainer.withValues(
-                                          alpha: 0.08,
-                                        )
-                                      : AppColors.surfaceContainerHigh),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
+                          onTap: () => _goToExercise(i),
+                          borderRadius: BorderRadius.circular(8),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
                               color: isActive
-                                  ? AppColors.primaryContainer
+                                  ? AppColors.primaryContainer.withValues(
+                                      alpha: 0.22,
+                                    )
                                   : (isDone
                                         ? AppColors.primaryContainer.withValues(
-                                            alpha: 0.35,
+                                            alpha: 0.08,
                                           )
-                                        : AppColors.outlineVariant.withValues(
-                                            alpha: 0.2,
-                                          )),
-                              width: isActive ? 1.5 : 1,
+                                        : AppColors.surfaceContainerHigh),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: isActive
+                                    ? AppColors.primaryContainer
+                                    : (isDone
+                                          ? AppColors.primaryContainer
+                                                .withValues(alpha: 0.35)
+                                          : AppColors.outlineVariant.withValues(
+                                              alpha: 0.2,
+                                            )),
+                                width: isActive ? 1.5 : 1,
+                              ),
                             ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (isDone)
-                                const Padding(
-                                  padding: EdgeInsets.only(right: 5),
-                                  child: Icon(
-                                    Icons.check_circle_rounded,
-                                    size: 14,
-                                    color: AppColors.primaryContainer,
-                                  ),
-                                )
-                              else
-                                Container(
-                                  width: 16,
-                                  height: 16,
-                                  margin: const EdgeInsets.only(right: 5),
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: isActive
-                                        ? AppColors.primaryContainer
-                                        : AppColors.outlineVariant.withValues(
-                                            alpha: 0.3,
-                                          ),
-                                  ),
-                                  child: Text(
-                                    '${i + 1}',
-                                    style: TextStyle(
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (isDone)
+                                  const Padding(
+                                    padding: EdgeInsets.only(right: 5),
+                                    child: Icon(
+                                      Icons.check_circle_rounded,
+                                      size: 14,
+                                      color: AppColors.primaryContainer,
+                                    ),
+                                  )
+                                else
+                                  Container(
+                                    width: 16,
+                                    height: 16,
+                                    margin: const EdgeInsets.only(right: 5),
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
                                       color: isActive
-                                          ? AppColors.onPrimaryFixed
-                                          : AppColors.onSurfaceVariant,
-                                      fontSize: 9,
-                                      fontWeight: FontWeight.bold,
-                                      fontFamily: 'JetBrains Mono',
+                                          ? AppColors.primaryContainer
+                                          : AppColors.outlineVariant.withValues(
+                                              alpha: 0.3,
+                                            ),
+                                    ),
+                                    child: Text(
+                                      '${i + 1}',
+                                      style: TextStyle(
+                                        color: isActive
+                                            ? AppColors.onPrimaryFixed
+                                            : AppColors.onSurfaceVariant,
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.bold,
+                                        fontFamily: 'JetBrains Mono',
+                                      ),
                                     ),
                                   ),
+                                Text(
+                                  ex.exercise.name,
+                                  style: TextStyle(
+                                    color: isActive
+                                        ? AppColors.primary
+                                        : (isDone
+                                              ? AppColors.onSurfaceVariant
+                                              : AppColors.onSurfaceVariant
+                                                    .withValues(alpha: 0.7)),
+                                    fontSize: 11,
+                                    fontWeight: isActive
+                                        ? FontWeight.w800
+                                        : FontWeight.w600,
+                                    fontFamily: 'Anybody',
+                                  ),
                                 ),
-                              Text(
-                                ex.exercise.name,
-                                style: TextStyle(
-                                  color: isActive
-                                      ? AppColors.primary
-                                      : (isDone
-                                            ? AppColors.onSurfaceVariant
-                                            : AppColors.onSurfaceVariant
-                                                  .withValues(alpha: 0.7)),
-                                  fontSize: 11,
-                                  fontWeight: isActive
-                                      ? FontWeight.w800
-                                      : FontWeight.w600,
-                                  fontFamily: 'Anybody',
-                                ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
-                      );
-                    },
+                        );
+                      },
+                    ),
+                  ),
+
+                // Exercise display (with smooth animated slide and fade switcher)
+                Expanded(
+                  key: const ValueKey('activeExerciseEditor'),
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 300),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    transitionBuilder:
+                        (Widget child, Animation<double> animation) {
+                          return FadeTransition(
+                            opacity: animation,
+                            child: SlideTransition(
+                              position: Tween<Offset>(
+                                begin: const Offset(0.1, 0.0),
+                                end: Offset.zero,
+                              ).animate(animation),
+                              child: child,
+                            ),
+                          );
+                        },
+                    child: SingleChildScrollView(
+                      key: ValueKey<int>(_currentExerciseIndex),
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      padding: EdgeInsets.only(
+                        left: 16,
+                        right: 16,
+                        top: keyboardOpen ? 8 : 16,
+                        bottom: keyboardOpen ? 24 : 16,
+                      ),
+                      child: _buildExerciseCard(
+                        _exercises[_currentExerciseIndex],
+                        _currentExerciseIndex,
+                      ),
+                    ),
                   ),
                 ),
 
-                // Exercise display (with smooth animated slide and fade switcher)
-                Builder(
-                  builder: (context) {
-                    final bool isKeyboardOpen =
-                        MediaQuery.of(context).viewInsets.bottom > 0;
-                    return Expanded(
-                      child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 300),
-                        switchInCurve: Curves.easeOutCubic,
-                        switchOutCurve: Curves.easeInCubic,
-                        transitionBuilder:
-                            (Widget child, Animation<double> animation) {
-                              return FadeTransition(
-                                opacity: animation,
-                                child: SlideTransition(
-                                  position: Tween<Offset>(
-                                    begin: const Offset(0.1, 0.0),
-                                    end: Offset.zero,
-                                  ).animate(animation),
-                                  child: child,
-                                ),
-                              );
-                            },
-                        child: SingleChildScrollView(
-                          key: ValueKey<int>(_currentExerciseIndex),
-                          padding: EdgeInsets.only(
-                            left: 16,
-                            right: 16,
-                            top: 16,
-                            bottom: isKeyboardOpen ? 140 : 16,
-                          ),
-                          child: _buildExerciseCard(
-                            _exercises[_currentExerciseIndex],
-                            _currentExerciseIndex,
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-
-                // Bottom control panel (only when rest timer is NOT active and keyboard is NOT open)
-                Builder(
-                  builder: (context) {
-                    final bool isKeyboardOpen =
-                        MediaQuery.of(context).viewInsets.bottom > 0;
-                    if (!_isRestTimerActive && !isKeyboardOpen) {
-                      return _buildControlPanel();
-                    }
-                    return const SizedBox.shrink();
-                  },
-                ),
+                // Bottom control panel (only when rest timer is NOT active and
+                // the keyboard is closed)
+                if (!_isRestTimerActive && !keyboardOpen) _buildControlPanel(),
               ],
             ),
 
             // Full-screen rest timer overlay
-            if (_isRestTimerActive) _buildRestOverlay(),
+            if (_isRestTimerActive) Positioned.fill(child: _buildRestOverlay()),
           ],
         ),
       ),
@@ -1728,6 +1727,8 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
                       children: [
                         Text(
                           'PROGRESSO DO EXERCÍCIO',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: AppColors.onSurfaceVariant.withValues(
                               alpha: 0.8,
@@ -1737,13 +1738,19 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
                             letterSpacing: 0.6,
                           ),
                         ),
-                        Text(
-                          '$completedCount de ${ex.sets.length} séries concluídas',
-                          style: const TextStyle(
-                            color: AppColors.primaryContainer,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            fontFamily: 'Anybody',
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            '$completedCount de ${ex.sets.length} séries concluídas',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.end,
+                            style: const TextStyle(
+                              color: AppColors.primaryContainer,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              fontFamily: 'Anybody',
+                            ),
                           ),
                         ),
                       ],
@@ -1938,6 +1945,7 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
                                                 : setItem.weight
                                                       .toStringAsFixed(1)),
                                       label: 'KG',
+                                      allowDecimal: true,
                                       placeholder: lastWeight != null
                                           ? (lastWeight ==
                                                     lastWeight.roundToDouble()
@@ -2624,150 +2632,168 @@ class _ActiveGymScreenState extends State<ActiveGymScreen> {
         : 'PRÓXIMO EXERCÍCIO';
 
     return Container(
+      key: const ValueKey('restTimerOverlay'),
       color: AppColors.background,
       child: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
-          child: Column(
-            children: [
-              // Rest label
-              Text(
-                _isRestBetweenExercises
-                    ? 'DESCANSO ENTRE EXERCÍCIOS'
-                    : 'DESCANSO ENTRE SÉRIES',
-                style: const TextStyle(
-                  color: AppColors.primaryContainer,
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 2.0,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            const verticalPadding = 24.0 + 32.0;
+            return SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: (constraints.maxHeight - verticalPadding).clamp(
+                    0.0,
+                    double.infinity,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                _isRestBetweenExercises ? nextExerciseName : 'PRÓXIMA SÉRIE',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: _isRestBetweenExercises
-                      ? AppColors.primary
-                      : AppColors.onSurfaceVariant,
-                  fontFamily: _isRestBetweenExercises ? 'Anybody' : null,
-                  fontSize: _isRestBetweenExercises ? 22 : 16,
-                  fontWeight: _isRestBetweenExercises
-                      ? FontWeight.w900
-                      : FontWeight.w500,
-                  letterSpacing: _isRestBetweenExercises ? 0.6 : 0,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 12),
-              if (_isRestBetweenExercises) _buildNextExerciseLastSetHint(),
-              const SizedBox(height: 24),
-              // Large circular timer
-              SizedBox(
-                width: 170,
-                height: 170,
-                child: Stack(
-                  alignment: Alignment.center,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    SizedBox.expand(
-                      child: CircularProgressIndicator(
-                        value: progress,
-                        strokeWidth: 8,
+                    // Rest label
+                    Text(
+                      _isRestBetweenExercises
+                          ? 'DESCANSO ENTRE EXERCÍCIOS'
+                          : 'DESCANSO ENTRE SÉRIES',
+                      style: const TextStyle(
                         color: AppColors.primaryContainer,
-                        backgroundColor: AppColors.surfaceContainerHigh,
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 2.0,
                       ),
                     ),
+                    const SizedBox(height: 4),
                     Text(
-                      timerStr,
-                      style: const TextStyle(
-                        fontFamily: 'JetBrains Mono',
-                        fontSize: 36,
+                      _isRestBetweenExercises
+                          ? nextExerciseName
+                          : 'PRÓXIMA SÉRIE',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: _isRestBetweenExercises
+                            ? AppColors.primary
+                            : AppColors.onSurfaceVariant,
+                        fontFamily: _isRestBetweenExercises ? 'Anybody' : null,
+                        fontSize: _isRestBetweenExercises ? 22 : 16,
+                        fontWeight: _isRestBetweenExercises
+                            ? FontWeight.w900
+                            : FontWeight.w500,
+                        letterSpacing: _isRestBetweenExercises ? 0.6 : 0,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    if (_isRestBetweenExercises)
+                      _buildNextExerciseLastSetHint(),
+                    const SizedBox(height: 24),
+                    // Large circular timer
+                    SizedBox(
+                      width: 170,
+                      height: 170,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          SizedBox.expand(
+                            child: CircularProgressIndicator(
+                              value: progress,
+                              strokeWidth: 8,
+                              color: AppColors.primaryContainer,
+                              backgroundColor: AppColors.surfaceContainerHigh,
+                            ),
+                          ),
+                          Text(
+                            timerStr,
+                            style: const TextStyle(
+                              fontFamily: 'JetBrains Mono',
+                              fontSize: 36,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'DESCANSO ATIVO',
+                      style: TextStyle(
+                        color: AppColors.onSurfaceVariant,
+                        fontSize: 12,
                         fontWeight: FontWeight.bold,
-                        color: AppColors.primary,
+                        letterSpacing: 1.0,
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    // Time adjustment
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        IconButton(
+                          icon: const Icon(
+                            Icons.remove_circle_outline,
+                            color: AppColors.onSurfaceVariant,
+                            size: 32,
+                          ),
+                          onPressed: () => _adjustRestTimer(-15),
+                        ),
+                        const SizedBox(width: 8),
+                        const Text(
+                          'AJUSTAR -15s',
+                          style: TextStyle(
+                            color: AppColors.onSurfaceVariant,
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        const Text(
+                          '+15s',
+                          style: TextStyle(
+                            color: AppColors.onSurfaceVariant,
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        IconButton(
+                          icon: const Icon(
+                            Icons.add_circle_outline,
+                            color: AppColors.onSurfaceVariant,
+                            size: 32,
+                          ),
+                          onPressed: () => _adjustRestTimer(15),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                    // Skip button
+                    ElevatedButton(
+                      onPressed: _skipRestTimer,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primaryContainer,
+                        foregroundColor: AppColors.onPrimaryFixed,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 48,
+                          vertical: 16,
+                        ),
+                      ),
+                      child: const Text(
+                        'PULAR DESCANSO',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                          letterSpacing: 1.0,
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 8),
-              const Text(
-                'DESCANSO ATIVO',
-                style: TextStyle(
-                  color: AppColors.onSurfaceVariant,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1.0,
-                ),
-              ),
-              const SizedBox(height: 24),
-              // Time adjustment
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  IconButton(
-                    icon: const Icon(
-                      Icons.remove_circle_outline,
-                      color: AppColors.onSurfaceVariant,
-                      size: 32,
-                    ),
-                    onPressed: () => _adjustRestTimer(-15),
-                  ),
-                  const SizedBox(width: 8),
-                  const Text(
-                    'AJUSTAR -15s',
-                    style: TextStyle(
-                      color: AppColors.onSurfaceVariant,
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  const Text(
-                    '+15s',
-                    style: TextStyle(
-                      color: AppColors.onSurfaceVariant,
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton(
-                    icon: const Icon(
-                      Icons.add_circle_outline,
-                      color: AppColors.onSurfaceVariant,
-                      size: 32,
-                    ),
-                    onPressed: () => _adjustRestTimer(15),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              // Skip button
-              ElevatedButton(
-                onPressed: _skipRestTimer,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primaryContainer,
-                  foregroundColor: AppColors.onPrimaryFixed,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 48,
-                    vertical: 16,
-                  ),
-                ),
-                child: const Text(
-                  'PULAR DESCANSO',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                    letterSpacing: 1.0,
-                  ),
-                ),
-              ),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );
@@ -2848,6 +2874,7 @@ class GymActiveInput extends StatefulWidget {
   final String value;
   final String label;
   final String placeholder;
+  final bool allowDecimal;
   final String? lastValue;
   final bool isCompleted;
   final ValueChanged<String> onChanged;
@@ -2857,6 +2884,7 @@ class GymActiveInput extends StatefulWidget {
     required this.value,
     required this.label,
     required this.placeholder,
+    this.allowDecimal = false,
     this.lastValue,
     required this.isCompleted,
     required this.onChanged,
@@ -2869,6 +2897,7 @@ class GymActiveInput extends StatefulWidget {
 class _GymActiveInputState extends State<GymActiveInput> {
   late TextEditingController _controller;
   late FocusNode _focusNode;
+  String? _inputError;
 
   @override
   void initState() {
@@ -2897,13 +2926,39 @@ class _GymActiveInputState extends State<GymActiveInput> {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 56, // Increased from 42 to 56 for standard premium height
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 56),
       child: TextFormField(
         controller: _controller,
         focusNode: _focusNode,
         enabled: !widget.isCompleted,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        keyboardType: TextInputType.numberWithOptions(
+          decimal: widget.allowDecimal,
+        ),
+        inputFormatters: [
+          TextInputFormatter.withFunction((oldValue, newValue) {
+            final text = newValue.text;
+            final valid =
+                text.isEmpty ||
+                (widget.allowDecimal
+                    ? RegExp(r'^\d+(\.\d*)?$').hasMatch(text) &&
+                          (double.tryParse(text)?.isFinite ?? false)
+                    : RegExp(r'^\d+$').hasMatch(text) &&
+                          int.tryParse(text) != null);
+            setState(() {
+              _inputError = valid
+                  ? null
+                  : widget.allowDecimal
+                  ? 'Use ponto: 12.5'
+                  : 'Use apenas inteiros';
+            });
+            if (!valid) HapticFeedback.selectionClick();
+            return valid ? newValue : oldValue;
+          }),
+        ],
+        textInputAction: TextInputAction.done,
+        onTapOutside: (_) => _focusNode.unfocus(),
+        onFieldSubmitted: (_) => _focusNode.unfocus(),
         onChanged: widget.onChanged,
         scrollPadding: EdgeInsets.only(
           bottom: MediaQuery.of(context).viewInsets.bottom + 120,
@@ -2920,6 +2975,8 @@ class _GymActiveInputState extends State<GymActiveInput> {
         ),
         decoration: InputDecoration(
           isDense: true,
+          errorText: _inputError,
+          helperText: widget.allowDecimal ? 'Decimal: 12.5' : null,
           labelText: widget.lastValue != null
               ? '${widget.label} (últ: ${widget.lastValue})'
               : widget.label,

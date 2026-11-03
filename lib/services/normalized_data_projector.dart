@@ -43,7 +43,13 @@ List<ProjectedEntity> buildProjectedEntities(Map<String, dynamic> data) {
   }
 
   add('profile', 'profile', data['profile']);
-  add('goal', 'goal', data['goal']);
+  final goal = data['goal'];
+  if (goal is Map) {
+    add('goal', 'goal', {
+      'weeklyGoalKm': (goal['weeklyGoalKm'] as num?)?.toDouble() ?? 0.0,
+      'weeklyTrainingDays': (goal['weeklyTrainingDays'] as num?)?.toInt() ?? 4,
+    });
+  }
   add('quick_activity_shortcuts', 'shortcuts', data['quickActivityShortcuts']);
 
   final routine = data['weeklyRoutine'];
@@ -259,7 +265,16 @@ void _applyProjectedEntity(Map<String, dynamic> data, ProjectedEntity entity) {
       _setTopLevel(data, 'profile', mapPayload, entity.deleted);
       break;
     case 'goal':
-      _setTopLevel(data, 'goal', mapPayload, entity.deleted);
+      if (entity.deleted) {
+        data.remove('goal');
+      } else {
+        final current = data['goal'];
+        final merged = current is Map
+            ? Map<String, dynamic>.from(current)
+            : <String, dynamic>{};
+        merged.addAll(mapPayload);
+        data['goal'] = merged;
+      }
       break;
     case 'quick_activity_shortcuts':
       if (entity.deleted) {
@@ -753,7 +768,9 @@ class NormalizedDataProjector {
         didUpload = true;
       } else if (remoteEntity.hash != previousHash) {
         remoteChanges.add(_toProjectedEntity(remoteEntity));
-        newIndex[indexKey] = remoteEntity.deleted ? 'deleted' : remoteEntity.hash;
+        newIndex[indexKey] = remoteEntity.deleted
+            ? 'deleted'
+            : remoteEntity.hash;
       }
     }
 
@@ -930,8 +947,7 @@ class NormalizedDataProjector {
             if (map['gymExerciseDetails'] != null)
               'gymExerciseDetails': jsonEncode(map['gymExerciseDetails']),
             if (map['intervalsCompleted'] != null)
-              'intervalsCompleted':
-                  (map['intervalsCompleted'] as num).toInt(),
+              'intervalsCompleted': (map['intervalsCompleted'] as num).toInt(),
             if (map['totalIntervals'] != null)
               'totalIntervals': (map['totalIntervals'] as num).toInt(),
             'deleted': deleted,
@@ -940,7 +956,8 @@ class NormalizedDataProjector {
         );
 
       case 'gym_sheet':
-        final sheetId = map['id'] ??
+        final sheetId =
+            map['id'] ??
             (entity.key.startsWith('gym_sheet_')
                 ? entity.key.substring('gym_sheet_'.length)
                 : entity.key);
@@ -963,7 +980,8 @@ class NormalizedDataProjector {
         );
 
       case 'gym_custom_exercise':
-        final exerciseId = map['id'] ??
+        final exerciseId =
+            map['id'] ??
             (entity.key.startsWith('gym_exercise_')
                 ? entity.key.substring('gym_exercise_'.length)
                 : entity.key);
@@ -996,8 +1014,7 @@ class NormalizedDataProjector {
             if (map['sheetId'] != null) 'sheetId': map['sheetId'],
             'sheetName': map['sheetName'] ?? '',
             'date': map['completedAt'] ?? map['date'] ?? '',
-            'durationSeconds':
-                (map['durationSeconds'] as num?)?.toInt() ?? 0,
+            'durationSeconds': (map['durationSeconds'] as num?)?.toInt() ?? 0,
             'performedExercises': jsonEncode(map['exercises'] ?? []),
             if (map['notes'] != null) 'notes': map['notes'],
             'deleted': deleted,
@@ -1112,12 +1129,9 @@ class NormalizedDataProjector {
               'weightKg': (map['weightKg'] as num).toDouble(),
             if (map['bodyFat'] != null)
               'bodyFat': (map['bodyFat'] as num).toDouble(),
-            if (map['chest'] != null)
-              'chest': (map['chest'] as num).toDouble(),
-            if (map['waist'] != null)
-              'waist': (map['waist'] as num).toDouble(),
-            if (map['arms'] != null)
-              'arms': (map['arms'] as num).toDouble(),
+            if (map['chest'] != null) 'chest': (map['chest'] as num).toDouble(),
+            if (map['waist'] != null) 'waist': (map['waist'] as num).toDouble(),
+            if (map['arms'] != null) 'arms': (map['arms'] as num).toDouble(),
             if (map['calves'] != null)
               'calves': (map['calves'] as num).toDouble(),
             if (map['thighs'] != null)
@@ -1137,8 +1151,7 @@ class NormalizedDataProjector {
             'shoeId': map['id'] ?? entity.key,
             'name': map['name'] ?? '',
             'brand': map['brand'] ?? '',
-            'totalDistanceKm':
-                (map['distanceKm'] as num?)?.toDouble() ?? 0.0,
+            'totalDistanceKm': (map['distanceKm'] as num?)?.toDouble() ?? 0.0,
             'maxDistanceKm':
                 (map['maxDistanceKm'] as num?)?.toDouble() ?? 600.0,
             'isRetired': map['isRetired'] == true,
@@ -1158,7 +1171,8 @@ class NormalizedDataProjector {
             'dayOfWeek': (map['dayIndex'] as num?)?.toInt() ?? 0,
             'focus': title.toString(),
             'isRestDay': isRest,
-            if (map['planTitle'] != null) 'planTitle': map['planTitle'].toString(),
+            if (map['planTitle'] != null)
+              'planTitle': map['planTitle'].toString(),
             if (map['notes'] != null) 'notes': map['notes'].toString(),
             'payload': jsonEncode(map),
             'updatedAt': updatedAt,
@@ -1186,8 +1200,9 @@ class NormalizedDataProjector {
           rowId: _safeRowId('goal'),
           data: {
             'userId': userId,
-            'weeklyGoalKm':
-                (map['weeklyGoalKm'] as num?)?.toDouble() ?? 0.0,
+            'weeklyGoalKm': (map['weeklyGoalKm'] as num?)?.toDouble() ?? 0.0,
+            'weeklyTrainingDays':
+                (map['weeklyTrainingDays'] as num?)?.toInt() ?? 4,
             'updatedAt': updatedAt,
           },
         );
@@ -1249,8 +1264,7 @@ class NormalizedDataProjector {
             'gymExerciseNames': jsonDecode(d['gymExerciseNames'] as String),
           if (d['gymExerciseDetails'] != null &&
               '${d['gymExerciseDetails']}'.isNotEmpty)
-            'gymExerciseDetails':
-                jsonDecode(d['gymExerciseDetails'] as String),
+            'gymExerciseDetails': jsonDecode(d['gymExerciseDetails'] as String),
           if (d['intervalsCompleted'] != null)
             'intervalsCompleted': d['intervalsCompleted'],
           if (d['totalIntervals'] != null)
@@ -1270,7 +1284,8 @@ class NormalizedDataProjector {
             ? rawSheetId
             : 'gym_sheet_$rawSheetId';
         final payload = {
-          'id': d['sheetId'] ??
+          'id':
+              d['sheetId'] ??
               (key.startsWith('gym_sheet_')
                   ? key.substring('gym_sheet_'.length)
                   : key),
@@ -1294,7 +1309,8 @@ class NormalizedDataProjector {
             ? rawExerciseId
             : 'gym_exercise_$rawExerciseId';
         final payload = {
-          'id': d['exerciseId'] ??
+          'id':
+              d['exerciseId'] ??
               (key.startsWith('gym_exercise_')
                   ? key.substring('gym_exercise_'.length)
                   : key),
@@ -1322,8 +1338,7 @@ class NormalizedDataProjector {
           'sheetName': d['sheetName'],
           'completedAt': d['date'],
           'durationSeconds': d['durationSeconds'],
-          'exercises':
-              jsonDecode(d['performedExercises'] as String? ?? '[]'),
+          'exercises': jsonDecode(d['performedExercises'] as String? ?? '[]'),
           if (d['notes'] != null) 'notes': d['notes'],
         };
         return _RemoteEntity(
@@ -1340,13 +1355,11 @@ class NormalizedDataProjector {
           if (d['heightCm'] != null) 'heightCm': d['heightCm'],
           if (d['age'] != null) 'age': d['age'],
           if (d['gender'] != null) 'gender': d['gender'],
-          if (d['activityLevel'] != null)
-            'activityLevel': d['activityLevel'],
+          if (d['activityLevel'] != null) 'activityLevel': d['activityLevel'],
           if (d['goalType'] != null) 'goalType': d['goalType'],
           if (d['targetCalories'] != null)
             'targetCalories': d['targetCalories'],
-          if (d['targetProtein'] != null)
-            'targetProtein': d['targetProtein'],
+          if (d['targetProtein'] != null) 'targetProtein': d['targetProtein'],
           if (d['targetCarbs'] != null) 'targetCarbs': d['targetCarbs'],
           if (d['targetFat'] != null) 'targetFat': d['targetFat'],
         };
@@ -1473,7 +1486,9 @@ class NormalizedDataProjector {
           final title = (d['focus'] ?? d['title'] ?? 'Treino').toString();
           payload = {
             'dayIndex': day,
-            'title': title.isNotEmpty ? title : (isRest ? 'Descanso' : 'Treino'),
+            'title': title.isNotEmpty
+                ? title
+                : (isRest ? 'Descanso' : 'Treino'),
             'type': isRest ? 'rest' : 'custom',
             'focus': title,
             'isRestDay': isRest,
@@ -1508,6 +1523,7 @@ class NormalizedDataProjector {
       case 'goals':
         final payload = {
           'weeklyGoalKm': d['weeklyGoalKm'] ?? 0.0,
+          'weeklyTrainingDays': (d['weeklyTrainingDays'] as num?)?.toInt() ?? 4,
         };
         return _RemoteEntity(
           type: 'goal',
@@ -1538,8 +1554,7 @@ class NormalizedDataProjector {
         final settingKey = d['settingKey'] as String? ?? '';
         final colon = settingKey.indexOf(':');
         final type = colon >= 0 ? settingKey.substring(0, colon) : 'setting';
-        final key =
-            colon >= 0 ? settingKey.substring(colon + 1) : settingKey;
+        final key = colon >= 0 ? settingKey.substring(colon + 1) : settingKey;
         final payload = jsonDecode(d['payload'] as String? ?? '{}');
         return _RemoteEntity(
           type: type,
@@ -1556,4 +1571,3 @@ class NormalizedDataProjector {
     }
   }
 }
-

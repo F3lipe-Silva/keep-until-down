@@ -27,6 +27,7 @@ class ExerciseLibraryView extends StatefulWidget {
 
 class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
   final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocus = FocusNode();
   final List<GymExercise> _selectedExercises = [];
   final List<String> _muscleGroups = [
     'Todos',
@@ -41,6 +42,10 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
   String _selectedGroup = 'Todos';
   String _selectedType = 'Todos';
 
+  /// Quando o teclado está aberto os filtros ficam recolhidos por padrão para
+  /// liberar espaço para a lista. Este flag controla a expansão manual.
+  bool _filtersExpanded = false;
+
   @override
   void initState() {
     super.initState();
@@ -48,6 +53,9 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
       _selectedExercises.addAll(widget.initialSelected!);
     }
     _searchController.addListener(() => setState(() {}));
+    _searchFocus.addListener(() {
+      if (mounted) setState(() {});
+    });
   }
 
   void _toggleExerciseSelection(GymExercise exercise) {
@@ -64,6 +72,7 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
   @override
   void dispose() {
     _searchController.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
@@ -79,17 +88,25 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.camera_alt_outlined,
-                  color: AppColors.primaryContainer),
-              title: const Text('Tirar foto',
-                  style: TextStyle(color: AppColors.primary)),
+              leading: const Icon(
+                Icons.camera_alt_outlined,
+                color: AppColors.primaryContainer,
+              ),
+              title: const Text(
+                'Tirar foto',
+                style: TextStyle(color: AppColors.primary),
+              ),
               onTap: () => Navigator.pop(ctx, ImageSource.camera),
             ),
             ListTile(
-              leading: const Icon(Icons.photo_library_outlined,
-                  color: AppColors.primaryContainer),
-              title: const Text('Escolher da galeria',
-                  style: TextStyle(color: AppColors.primary)),
+              leading: const Icon(
+                Icons.photo_library_outlined,
+                color: AppColors.primaryContainer,
+              ),
+              title: const Text(
+                'Escolher da galeria',
+                style: TextStyle(color: AppColors.primary),
+              ),
               onTap: () => Navigator.pop(ctx, ImageSource.gallery),
             ),
           ],
@@ -109,7 +126,9 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
       if (picked == null) return null;
 
       final appDir = await getApplicationDocumentsDirectory();
-      final ext = p.extension(picked.path).isEmpty ? '.jpg' : p.extension(picked.path);
+      final ext = p.extension(picked.path).isEmpty
+          ? '.jpg'
+          : p.extension(picked.path);
       final filename = 'ex_${DateTime.now().millisecondsSinceEpoch}$ext';
       final savedFile = File('${appDir.path}/$filename');
       await File(picked.path).copy(savedFile.path);
@@ -252,13 +271,19 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                                   width: 64,
                                   height: 64,
                                   child: imageUrl!.startsWith('http')
-                                      ? Image.network(imageUrl!,
-                                          fit: BoxFit.cover)
+                                      ? Image.network(
+                                          imageUrl!,
+                                          fit: BoxFit.cover,
+                                        )
                                       : imageUrl!.startsWith('assets/')
-                                          ? Image.asset(imageUrl!,
-                                              fit: BoxFit.cover)
-                                          : Image.file(File(imageUrl!),
-                                              fit: BoxFit.cover),
+                                      ? Image.asset(
+                                          imageUrl!,
+                                          fit: BoxFit.cover,
+                                        )
+                                      : Image.file(
+                                          File(imageUrl!),
+                                          fit: BoxFit.cover,
+                                        ),
                                 ),
                               ),
                               const SizedBox(width: 12),
@@ -273,8 +298,11 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                                 ),
                               ),
                               IconButton(
-                                icon: const Icon(Icons.delete_outline,
-                                    color: Colors.redAccent, size: 20),
+                                icon: const Icon(
+                                  Icons.delete_outline,
+                                  color: Colors.redAccent,
+                                  size: 20,
+                                ),
                                 onPressed: () =>
                                     setDialogState(() => imageUrl = null),
                               ),
@@ -283,8 +311,11 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                         : const Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.add_photo_alternate_outlined,
-                                  color: AppColors.primaryContainer, size: 20),
+                              Icon(
+                                Icons.add_photo_alternate_outlined,
+                                color: AppColors.primaryContainer,
+                                size: 20,
+                              ),
                               SizedBox(width: 8),
                               Text(
                                 'Adicionar foto do exercício',
@@ -759,13 +790,19 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                                   width: 64,
                                   height: 64,
                                   child: imageUrl!.startsWith('http')
-                                      ? Image.network(imageUrl!,
-                                          fit: BoxFit.cover)
+                                      ? Image.network(
+                                          imageUrl!,
+                                          fit: BoxFit.cover,
+                                        )
                                       : imageUrl!.startsWith('assets/')
-                                          ? Image.asset(imageUrl!,
-                                              fit: BoxFit.cover)
-                                          : Image.file(File(imageUrl!),
-                                              fit: BoxFit.cover),
+                                      ? Image.asset(
+                                          imageUrl!,
+                                          fit: BoxFit.cover,
+                                        )
+                                      : Image.file(
+                                          File(imageUrl!),
+                                          fit: BoxFit.cover,
+                                        ),
                                 ),
                               ),
                               const SizedBox(width: 12),
@@ -780,8 +817,11 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                                 ),
                               ),
                               IconButton(
-                                icon: const Icon(Icons.delete_outline,
-                                    color: Colors.redAccent, size: 20),
+                                icon: const Icon(
+                                  Icons.delete_outline,
+                                  color: Colors.redAccent,
+                                  size: 20,
+                                ),
                                 onPressed: () =>
                                     setDialogState(() => imageUrl = null),
                               ),
@@ -790,8 +830,11 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                         : const Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.add_photo_alternate_outlined,
-                                  color: AppColors.primaryContainer, size: 20),
+                              Icon(
+                                Icons.add_photo_alternate_outlined,
+                                color: AppColors.primaryContainer,
+                                size: 20,
+                              ),
                               SizedBox(width: 8),
                               Text(
                                 'Alterar foto do exercício',
@@ -1222,6 +1265,158 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
     return list;
   }
 
+  String _activeFilterSummary() {
+    final parts = <String>[];
+    if (_selectedType != 'Todos') parts.add(_selectedType);
+    if (_selectedGroup != 'Todos') parts.add(_selectedGroup);
+    return parts.join(' · ');
+  }
+
+  Widget _buildCompactToggleChip({required bool expanded}) {
+    final hasFilter = _activeFilterSummary().isNotEmpty;
+    final highlighted = hasFilter || expanded;
+
+    return InkWell(
+      onTap: () => setState(() => _filtersExpanded = !expanded),
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        decoration: BoxDecoration(
+          color: highlighted
+              ? AppColors.primaryContainer.withValues(alpha: 0.15)
+              : AppColors.surfaceContainer,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: highlighted
+                ? AppColors.primaryContainer
+                : AppColors.outlineVariant.withValues(alpha: 0.3),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.tune,
+              size: 15,
+              color: highlighted
+                  ? AppColors.primaryContainer
+                  : AppColors.onSurfaceVariant,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              expanded ? 'OCULTAR' : 'FILTROS',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 0.6,
+                fontFamily: 'Anybody',
+                color: highlighted
+                    ? AppColors.primary
+                    : AppColors.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCompactChip({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: ChoiceChip(
+        showCheckmark: false,
+        label: Text(label),
+        labelStyle: TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 12,
+          fontWeight: FontWeight.bold,
+          color: selected
+              ? AppColors.onPrimaryFixed
+              : AppColors.onSurfaceVariant,
+        ),
+        selected: selected,
+        onSelected: (_) => onTap(),
+        backgroundColor: AppColors.surfaceContainer,
+        selectedColor: AppColors.primaryContainer,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(
+            color: selected
+                ? AppColors.primaryContainer
+                : AppColors.outlineVariant.withValues(alpha: 0.3),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Versão de uma única linha dos filtros, usada enquanto o teclado está
+  /// aberto. Recolhida mostra só o resumo; expandida libera todos os chips na
+  /// mesma linha.
+  Widget _buildCompactFilterBar() {
+    final summary = _activeFilterSummary();
+
+    if (!_filtersExpanded) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 2),
+        child: Row(
+          children: [
+            _buildCompactToggleChip(expanded: false),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                summary.isEmpty ? 'Nenhum filtro aplicado' : summary,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: summary.isEmpty
+                      ? AppColors.onSurfaceVariant.withValues(alpha: 0.6)
+                      : AppColors.primary,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 2),
+      child: Row(
+        children: [
+          _buildCompactToggleChip(expanded: true),
+          const SizedBox(width: 10),
+          for (final type in ['Todos', 'Musculação', 'Calistenia'])
+            _buildCompactChip(
+              label: type,
+              selected: _selectedType == type,
+              onTap: () => setState(() => _selectedType = type),
+            ),
+          Container(
+            width: 1,
+            height: 20,
+            margin: const EdgeInsets.only(right: 8, top: 4, bottom: 4),
+            color: AppColors.outlineVariant.withValues(alpha: 0.4),
+          ),
+          for (final group in _muscleGroups)
+            _buildCompactChip(
+              label: group,
+              selected: _selectedGroup == group,
+              onTap: () => setState(() => _selectedGroup = group),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final filtered = _getFilteredExercises();
@@ -1231,22 +1426,33 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
       grouped.putIfAbsent(ex.muscleGroup, () => []).add(ex);
     }
 
+    // Com o teclado aberto, cabeçalho e filtros são compactados para que a
+    // lista continue visível e utilizável.
+    final keyboardOpen =
+        _searchFocus.hasFocus || MediaQuery.viewInsetsOf(context).bottom > 0;
+    final compactFilters = keyboardOpen && !_filtersExpanded;
+
     return Column(
       children: [
         // Search bar and add button
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+          padding: EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: keyboardOpen ? 4 : 10,
+          ),
           child: Row(
             children: [
               Expanded(
                 child: TextField(
                   controller: _searchController,
+                  focusNode: _searchFocus,
                   style: const TextStyle(color: AppColors.primary),
                   decoration: InputDecoration(
                     hintText: 'Buscar exercício...',
                     hintStyle: const TextStyle(
                       color: AppColors.onSurfaceVariant,
                     ),
+                    isDense: keyboardOpen,
                     prefixIcon: const Icon(
                       Icons.search,
                       color: AppColors.onSurfaceVariant,
@@ -1299,90 +1505,102 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
           ),
         ),
 
-        // Exercise Type filter chips
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-          child: Row(
-            children: ['Todos', 'Musculação', 'Calistenia'].map((type) {
-              final isSelected = _selectedType == type;
-              return Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: ChoiceChip(
-                  showCheckmark: false,
-                  label: Text(type),
-                  labelStyle: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: isSelected
-                        ? AppColors.onPrimaryFixed
-                        : AppColors.onSurfaceVariant,
-                  ),
-                  selected: isSelected,
-                  onSelected: (_) {
-                    setState(() {
-                      _selectedType = type;
-                    });
-                  },
-                  backgroundColor: AppColors.surfaceContainer,
-                  selectedColor: AppColors.primaryContainer,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
-                    side: BorderSide(
+        // Filtros: recolhidos em uma linha compacta enquanto o teclado está
+        // aberto; expansíveis pelo próprio usuário.
+        if (compactFilters)
+          _buildCompactFilterBar()
+        else ...[
+          // Exercise Type filter chips
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: EdgeInsets.symmetric(
+              horizontal: 20,
+              vertical: keyboardOpen ? 2 : 4,
+            ),
+            child: Row(
+              children: ['Todos', 'Musculação', 'Calistenia'].map((type) {
+                final isSelected = _selectedType == type;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    showCheckmark: false,
+                    label: Text(type),
+                    labelStyle: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
                       color: isSelected
-                          ? AppColors.primaryContainer
-                          : AppColors.outlineVariant.withValues(alpha: 0.3),
+                          ? AppColors.onPrimaryFixed
+                          : AppColors.onSurfaceVariant,
+                    ),
+                    selected: isSelected,
+                    onSelected: (_) {
+                      setState(() {
+                        _selectedType = type;
+                      });
+                    },
+                    backgroundColor: AppColors.surfaceContainer,
+                    selectedColor: AppColors.primaryContainer,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20),
+                      side: BorderSide(
+                        color: isSelected
+                            ? AppColors.primaryContainer
+                            : AppColors.outlineVariant.withValues(alpha: 0.3),
+                      ),
                     ),
                   ),
-                ),
-              );
-            }).toList(),
+                );
+              }).toList(),
+            ),
           ),
-        ),
 
-        // Muscle Group filter chips
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-          child: Row(
-            children: _muscleGroups.map((group) {
-              final isSelected = _selectedGroup == group;
-              return Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: FilterChip(
-                  showCheckmark: false,
-                  label: Text(group),
-                  labelStyle: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: isSelected
-                        ? AppColors.onPrimaryFixed
-                        : AppColors.onSurfaceVariant,
-                  ),
-                  selected: isSelected,
-                  onSelected: (_) {
-                    setState(() {
-                      _selectedGroup = group;
-                    });
-                  },
-                  backgroundColor: AppColors.surfaceContainer,
-                  selectedColor: AppColors.primaryContainer,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
-                    side: BorderSide(
+          // Muscle Group filter chips
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: EdgeInsets.symmetric(
+              horizontal: 20,
+              vertical: keyboardOpen ? 2 : 6,
+            ),
+            child: Row(
+              children: _muscleGroups.map((group) {
+                final isSelected = _selectedGroup == group;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: FilterChip(
+                    showCheckmark: false,
+                    label: Text(group),
+                    labelStyle: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
                       color: isSelected
-                          ? AppColors.primaryContainer
-                          : AppColors.outlineVariant.withValues(alpha: 0.3),
+                          ? AppColors.onPrimaryFixed
+                          : AppColors.onSurfaceVariant,
+                    ),
+                    selected: isSelected,
+                    onSelected: (_) {
+                      setState(() {
+                        _selectedGroup = group;
+                      });
+                    },
+                    backgroundColor: AppColors.surfaceContainer,
+                    selectedColor: AppColors.primaryContainer,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20),
+                      side: BorderSide(
+                        color: isSelected
+                            ? AppColors.primaryContainer
+                            : AppColors.outlineVariant.withValues(alpha: 0.3),
+                      ),
                     ),
                   ),
-                ),
-              );
-            }).toList(),
+                );
+              }).toList(),
+            ),
           ),
-        ),
-        const SizedBox(height: 12),
+        ],
+        SizedBox(height: keyboardOpen ? 4 : 12),
 
         // Exercises list
         Expanded(
@@ -1408,9 +1626,11 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                   ],
                 )
               : ListView.builder(
-                  padding: const EdgeInsets.symmetric(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: EdgeInsets.symmetric(
                     horizontal: 20,
-                    vertical: 8,
+                    vertical: keyboardOpen ? 4 : 8,
                   ),
                   itemCount: grouped.keys.length,
                   itemBuilder: (context, idx) {
@@ -1610,8 +1830,10 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
             padding: EdgeInsets.only(
               left: 16,
               right: 16,
-              top: 12,
-              bottom: MediaQuery.of(context).padding.bottom + 12,
+              top: keyboardOpen ? 8 : 12,
+              bottom: keyboardOpen
+                  ? 8
+                  : MediaQuery.of(context).padding.bottom + 12,
             ),
             decoration: BoxDecoration(
               color: AppColors.surfaceContainerHigh,
@@ -1632,7 +1854,7 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (_selectedExercises.isNotEmpty) ...[
+                if (_selectedExercises.isNotEmpty && !keyboardOpen) ...[
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -1781,7 +2003,7 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                     disabledBackgroundColor: AppColors.surfaceContainer,
                     disabledForegroundColor: AppColors.onSurfaceVariant
                         .withValues(alpha: 0.4),
-                    minimumSize: const Size(double.infinity, 50),
+                    minimumSize: Size(double.infinity, keyboardOpen ? 46 : 50),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -1797,15 +2019,20 @@ class _ExerciseLibraryViewState extends State<ExerciseLibraryView> {
                         size: 20,
                       ),
                       const SizedBox(width: 8),
-                      Text(
-                        _selectedExercises.isEmpty
-                            ? 'TOQUE NOS EXERCÍCIOS PARA SELECIONAR'
-                            : 'CONFIRMAR (${_selectedExercises.length}) EXERCÍCIO${_selectedExercises.length > 1 ? 'S' : ''}',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                          letterSpacing: 0.5,
-                          fontFamily: 'Anybody',
+                      Flexible(
+                        child: Text(
+                          _selectedExercises.isEmpty
+                              ? 'TOQUE NOS EXERCÍCIOS PARA SELECIONAR'
+                              : 'CONFIRMAR (${_selectedExercises.length}) EXERCÍCIO${_selectedExercises.length > 1 ? 'S' : ''}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                            letterSpacing: 0.5,
+                            fontFamily: 'Anybody',
+                          ),
                         ),
                       ),
                     ],

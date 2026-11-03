@@ -13,6 +13,19 @@ flutter run
 
 Para executar no navegador: `flutter run -d chrome`. Para gerar a versão Web: `flutter build web`.
 
+## Endpoint Appwrite
+
+Web, Android e desktop usam `https://api.nozdog.xyz/v1` por padrão, com validação
+normal do certificado HTTPS. O projeto e o banco existentes são mantidos; o IP
+da rede local não é necessário para acessar a API. A configuração fica em
+`lib/services/appwrite_service.dart`.
+
+Para apontar uma compilação para outra instância, use
+`--dart-define=APPWRITE_ENDPOINT=https://outro-servidor/v1` e, se necessário,
+`--dart-define=APPWRITE_PROJECT_ID=...`. `APPWRITE_SELF_SIGNED` é desativado por
+padrão. Builds anteriores precisam ser recompilados para usar o novo endereço;
+uma sessão associada ao IP anterior pode exigir login novamente no domínio.
+
 ## Armazenamento local
 
 A versão atual abre diretamente no aplicativo e **não solicita conta, banco de dados ou conexão com o Appwrite**. Treinos, fichas, alimentação, rotinas, metas e perfil são gravados no dispositivo usando `LocalStorageService`.

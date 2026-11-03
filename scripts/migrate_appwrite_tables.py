@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 import time
 import sys
+import os
 from appwrite.client import Client
 from appwrite.services.tables_db import TablesDB
 from appwrite.exception import AppwriteException
 
 DATABASE_ID = "keepuntildown"
-ENDPOINT = "http://192.168.1.109/v1"
-PROJECT_ID = "6ae61143000585bdedde"
-API_KEY = "standard_210c972af57a1bf5e43167893c5a129e6c6143da536f5a265f49c243bfdce8868eb2d9f15cfde603f0dfe207e276eb635815f203236007bda6f14cf895fc3ab30ab74a030c7b239e1994d2a9e24db7bfd3b093ad090df3ab9bac31cb0eff45a6e511025e8d165fa927e9d4e199bd7a79167680f82e0fc0eaa66358943d28e3a3"
+ENDPOINT = os.environ.get("APPWRITE_ENDPOINT", "https://api.nozdog.xyz/v1")
+PROJECT_ID = os.environ.get("APPWRITE_PROJECT_ID", "6ae61143000585bdedde")
+API_KEY = os.environ.get("APPWRITE_API_KEY")
+if not API_KEY:
+    raise SystemExit("Defina APPWRITE_API_KEY no ambiente antes de executar a migracao.")
 
 client = Client()
 client.set_endpoint(ENDPOINT)
@@ -206,6 +209,7 @@ TABLE_DEFINITIONS = [
         "columns": [
             ("varchar", "userId", 64, True, None),
             ("float", "weeklyGoalKm", None, False, 0.0),
+            ("integer", "weeklyTrainingDays", None, False, 4),
             ("varchar", "updatedAt", 64, True, None),
         ]
     },

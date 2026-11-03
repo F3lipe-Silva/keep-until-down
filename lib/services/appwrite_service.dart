@@ -5,18 +5,17 @@ import 'appwrite_client_web.dart'
 
 /// Central Appwrite configuration for the Stride Pro app.
 ///
-/// The defaults point at the self-hosted Appwrite instance used during
-/// development. For a production build, override them with:
+/// The defaults use the public HTTPS endpoint of the self-hosted instance.
+/// For another instance, override them with:
 ///
 /// `flutter build ... --dart-define=APPWRITE_ENDPOINT=https://... \
 ///   --dart-define=APPWRITE_PROJECT_ID=...`
 ///
-/// App data is stored record by record in the `user_entities` table, with
-/// chunked payloads and row-level permissions per account.
+/// App data is stored in domain tables with row-level permissions per account.
 class AppwriteService {
   static const String endpoint = String.fromEnvironment(
     'APPWRITE_ENDPOINT',
-    defaultValue: 'https://192.168.1.109/v1',
+    defaultValue: 'https://api.nozdog.xyz/v1',
   );
   static const String projectId = String.fromEnvironment(
     'APPWRITE_PROJECT_ID',
@@ -24,7 +23,7 @@ class AppwriteService {
   );
   static const bool selfSigned = bool.fromEnvironment(
     'APPWRITE_SELF_SIGNED',
-    defaultValue: true,
+    defaultValue: false,
   );
   static const String databaseId = 'keepuntildown';
 
